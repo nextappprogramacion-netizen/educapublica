@@ -3,7 +3,7 @@
     import Sparkles from '@lucide/svelte/icons/sparkles';
 </script>
 
-<div class="relative mt-auto pt-8 group-data-[collapsible=icon]:hidden">
+<div class="relative mt-auto pt-7 group-data-[collapsible=icon]:hidden">
     <!-- Blue Card Container -->
     <div
         class="relative rounded-3xl bg-blue-600 p-4 text-white shadow-lg shadow-blue-500/20"
@@ -22,7 +22,9 @@
 
         <!-- Title and subtitle -->
         <div class="relative z-10 max-w-[56%]">
-            <h3 class="text-sm font-bold leading-tight tracking-tight text-white">
+            <h3
+                class="text-sm font-bold leading-tight tracking-tight text-white"
+            >
                 Unlock full version
             </h3>
             <p class="mt-0.5 text-[11px] font-medium text-blue-100">
@@ -30,26 +32,36 @@
             </p>
         </div>
 
-        <!-- Action button pill -->
-        <div class="relative z-10 mt-3">
-            <span
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-neutral-950/90 px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-sm transition-all hover:scale-[1.02] hover:bg-neutral-950 active:scale-[0.98]"
-            >
-                <span>Gestión 2026</span>
-                <ArrowUpRight class="size-3" />
-            </span>
+        <!-- Spacer matching button height to keep card dimensions -->
+        <div class="mt-3">
+            <div class="h-6"></div>
         </div>
+    </div>
 
-        <!-- Student photo popping out above container (por encima de su contenedor) -->
+    <!-- Transparent Container with student photo inside (z-20) -->
+    <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 top-7 z-20 overflow-visible rounded-3xl bg-transparent"
+    >
+        <!-- Student photo popping -->
         <div
-            class="pointer-events-none absolute -top-8 -right-0 bottom-0 z-20 flex translate-y-[1px] items-end justify-end"
+            class="absolute -top-7 right-0 bottom-0 flex translate-y-[1px] items-end justify-end"
         >
             <img
                 src="/images/promo-student.png"
                 alt="Estudiante"
-                class="h-45 w-auto max-w-[130px] select-none object-contain object-bottom drop-shadow-xl"
+                class="h-44 w-auto max-w-[125px] select-none object-contain object-bottom drop-shadow-lg"
                 loading="lazy"
             />
         </div>
+    </div>
+
+    <!-- Action button [Gestión 2026] placed ENCIMA on top of everything (z-30) -->
+    <div class="absolute bottom-4 left-4 z-30">
+        <span
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-neutral-950/90 px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-sm transition-all hover:scale-[1.02] hover:bg-neutral-950 active:scale-[0.98]"
+        >
+            <span>Gestión 2026</span>
+            <ArrowUpRight class="size-3" />
+        </span>
     </div>
 </div>

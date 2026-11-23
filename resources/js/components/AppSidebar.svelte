@@ -88,7 +88,7 @@
             <h2
                 class="text-2xl font-bold tracking-tight text-neutral-900 leading-[1.15] dark:text-white"
             >
-                Welcome<br />Back, {firstName}!
+                Bienvenido<br />Prof. {firstName}!
             </h2>
             <p class="mt-1 text-xs font-medium text-neutral-400">
                 Panel de gestión escolar
@@ -96,13 +96,13 @@
         </div>
     </SidebarHeader>
 
-    <SidebarContent class="flex flex-col justify-between px-3 py-2">
+    <SidebarContent class="flex flex-col justify-between px-3 py-2 overflow-x-hidden">
         <div>
             <NavMain sections={navSections} />
         </div>
 
-        <!-- Promo card at bottom of content -->
-        <div class="pt-4">
+        <!-- Promo card at bottom of content matching exact item width -->
+        <div class="px-1 pt-2">
             <SidebarPromoCard />
         </div>
     </SidebarContent>

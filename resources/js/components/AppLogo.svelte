@@ -21,6 +21,6 @@
     <span
         class="truncate text-base font-bold tracking-tight text-neutral-900 dark:text-white group-data-[collapsible=icon]:hidden"
     >
-        {name}
+        EDUCA
     </span>
 </div>
