@@ -2,6 +2,7 @@
     import { Link, page } from '@inertiajs/svelte';
     import BookOpen from '@lucide/svelte/icons/book-open';
     import Folder from '@lucide/svelte/icons/folder';
+    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import Menu from '@lucide/svelte/icons/menu';
     import Search from '@lucide/svelte/icons/search';
@@ -43,6 +44,7 @@
     import { getInitials } from '@/lib/initials';
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
+    import students from '@/routes/students';
     import type { BreadcrumbItem, NavItem } from '@/types';
 
     let {
@@ -62,6 +64,11 @@
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
+        },
+        {
+            title: 'Gestión de Alumnos',
+            href: students.index(),
+            icon: GraduationCap,
         },
     ];
 
