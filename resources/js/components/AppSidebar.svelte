@@ -1,14 +1,12 @@
 <script lang="ts">
-    import { Link } from '@inertiajs/svelte';
-    import BookOpen from '@lucide/svelte/icons/book-open';
-    import FolderGit2 from '@lucide/svelte/icons/folder-git-2';
+    import { Link, page } from '@inertiajs/svelte';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import type { Snippet } from 'svelte';
     import AppLogo from '@/components/AppLogo.svelte';
-    import NavFooter from '@/components/NavFooter.svelte';
     import NavMain from '@/components/NavMain.svelte';
     import NavUser from '@/components/NavUser.svelte';
+    import SidebarPromoCard from '@/components/SidebarPromoCard.svelte';
     import {
         Sidebar,
         SidebarContent,
@@ -29,38 +27,49 @@
         children?: Snippet;
     } = $props();
 
-    const mainNavItems: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-            icon: LayoutGrid,
-        },
-        {
-            title: 'Gestión de Alumnos',
-            href: students.index(),
-            icon: GraduationCap,
-        },
-    ];
+    const user = $derived(page.props.auth?.user);
+    const firstName = $derived(
+        user?.name ? user.name.split(' ')[0] : 'Daniel',
+    );
 
-    const footerNavItems: NavItem[] = [
+    const navSections = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/svelte-starter-kit',
-            icon: FolderGit2,
+            label: 'Home',
+            items: [
+                {
+                    title: 'Dashboard',
+                    href: dashboard(),
+                    icon: LayoutGrid,
+                },
+            ],
         },
         {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#svelte',
-            icon: BookOpen,
+            label: 'Gestión',
+            actionBadge: true,
+            items: [
+                {
+                    title: 'Gestión de Alumnos',
+                    href: students.index(),
+                    icon: GraduationCap,
+                },
+            ],
         },
     ];
 </script>
 
-<Sidebar collapsible="icon" variant="inset">
-    <SidebarHeader>
+<Sidebar
+    collapsible="icon"
+    variant="inset"
+    class="border-r border-neutral-200/80 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+>
+    <SidebarHeader class="p-4 pb-2">
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild>
+                <SidebarMenuButton
+                    size="lg"
+                    asChild
+                    class="h-auto p-0 hover:bg-transparent"
+                >
                     {#snippet children(props)}
                         <Link
                             {...props}
@@ -73,14 +82,32 @@
                 </SidebarMenuButton>
             </SidebarMenuItem>
         </SidebarMenu>
+
+        <!-- Welcome Banner matching design reference -->
+        <div class="px-1 pt-4 pb-1 group-data-[collapsible=icon]:hidden">
+            <h2
+                class="text-2xl font-bold tracking-tight text-neutral-900 leading-[1.15] dark:text-white"
+            >
+                Welcome<br />Back, {firstName}!
+            </h2>
+            <p class="mt-1 text-xs font-medium text-neutral-400">
+                Panel de gestión escolar
+            </p>
+        </div>
     </SidebarHeader>
 
-    <SidebarContent>
-        <NavMain items={mainNavItems} />
+    <SidebarContent class="flex flex-col justify-between px-3 py-2">
+        <div>
+            <NavMain sections={navSections} />
+        </div>
+
+        <!-- Promo card at bottom of content -->
+        <div class="pt-4">
+            <SidebarPromoCard />
+        </div>
     </SidebarContent>
 
-    <SidebarFooter>
-        <NavFooter items={footerNavItems} />
+    <SidebarFooter class="p-4 pt-2">
         <NavUser />
     </SidebarFooter>
 </Sidebar>

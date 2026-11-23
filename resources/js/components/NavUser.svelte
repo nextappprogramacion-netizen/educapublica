@@ -27,14 +27,14 @@
                     {#snippet children(props)}
                         <SidebarMenuButton
                             size="lg"
-                            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                            class="rounded-full border border-neutral-200/80 bg-neutral-50/80 px-3 py-2 transition-all hover:border-neutral-300 hover:bg-neutral-100 data-[state=open]:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/80 dark:hover:bg-neutral-800 dark:data-[state=open]:bg-neutral-800 group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:border-0"
                             data-test="sidebar-menu-button"
                             onclick={props.onclick}
                             aria-expanded={props['aria-expanded']}
                             data-state={props['data-state']}
                         >
                             <UserInfo {user} />
-                            <ChevronsUpDown class="ml-auto size-4" />
+                            <ChevronsUpDown class="ml-auto size-4 text-neutral-400 group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     {/snippet}
                 </DropdownMenuTrigger>
