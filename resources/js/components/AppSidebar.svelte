@@ -1,7 +1,5 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
-    import Building2 from '@lucide/svelte/icons/building-2';
-    import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import History from '@lucide/svelte/icons/history';
     import Landmark from '@lucide/svelte/icons/landmark';
@@ -66,6 +64,11 @@
                     href: qr.index(),
                     icon: QrCode,
                 },
+                {
+                    title: 'Gestión Institucional',
+                    href: institutional.dashboard(),
+                    icon: Landmark,
+                },
             ],
         },
         {
@@ -80,36 +83,6 @@
                     title: 'Historial de Asistencia',
                     href: attendance.history(),
                     icon: History,
-                },
-            ],
-        },
-        {
-            label: 'Gestión Institucional',
-            items: [
-                {
-                    title: 'Panel Institucional',
-                    href: institutional.dashboard(),
-                    icon: Landmark,
-                },
-                {
-                    title: 'Datos del Colegio',
-                    href: institutional.settings.edit(),
-                    icon: Building2,
-                },
-                {
-                    title: 'Años Escolares',
-                    href: institutional.schoolYears.index(),
-                    icon: CalendarDays,
-                },
-                {
-                    title: 'Estructura Educativa',
-                    href: institutional.structure.index(),
-                    icon: GraduationCap,
-                },
-                {
-                    title: 'Calendario Escolar',
-                    href: institutional.calendar.index(),
-                    icon: CalendarDays,
                 },
             ],
         },
