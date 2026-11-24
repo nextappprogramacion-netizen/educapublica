@@ -25,10 +25,10 @@
             <h3
                 class="text-sm font-bold leading-tight tracking-tight text-white"
             >
-                Unlock full version
+               Asistencia escolar
             </h3>
             <p class="mt-0.5 text-[11px] font-medium text-blue-100">
-                20+ métricas
+                600+ Alumnos
             </p>
         </div>
 
