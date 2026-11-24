@@ -33,6 +33,7 @@
     import StudentAvatar from '@/components/students/StudentAvatar.svelte';
     import StudentEnrollmentForm from '@/components/students/StudentEnrollmentForm.svelte';
     import StudentStatusBadge from '@/components/students/StudentStatusBadge.svelte';
+    import qrRoutes from '@/routes/qr';
     import type { Student, StudentFormData } from '@/types';
 
     let {
@@ -134,6 +135,14 @@
         </Link>
 
         <div class="flex items-center gap-2">
+            <Link
+                href={qrRoutes.show({ student: student.id })}
+                class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+            >
+                <QrCode class="size-3.5 text-blue-600" />
+                Identificación QR
+            </Link>
+
             <button
                 type="button"
                 onclick={openStatusModal}
@@ -229,7 +238,7 @@
                         <Mail class="size-4 shrink-0 text-neutral-400 mt-0.5" />
                         <div>
                             <dt class="font-medium text-neutral-400">Correo Electrónico</dt>
-                            <dd class="text-neutral-800 font-medium dark:text-neutral-200">{student.email || 'No registrado'}</dd>
+                            <dd class="text-neutral-800 font-medium dark:text-neutral-200 lowercase">{student.email || 'No registrado'}</dd>
                         </div>
                     </div>
                     <div class="flex items-start gap-2">
@@ -286,7 +295,7 @@
                         {#if student.guardian_email}
                             <div>
                                 <dt class="text-neutral-400 font-medium">Correo Electrónico</dt>
-                                <dd class="text-neutral-700 dark:text-neutral-300">{student.guardian_email}</dd>
+                                <dd class="text-neutral-700 dark:text-neutral-300 lowercase">{student.guardian_email}</dd>
                             </div>
                         {/if}
                     </dl>

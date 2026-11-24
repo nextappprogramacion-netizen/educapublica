@@ -2,6 +2,13 @@
 
 namespace App\Providers;
 
+use App\Modules\Attendance\Commands\ClosePendingDeparturesCommand;
+use App\Modules\Attendance\Models\AttendanceEvent;
+use App\Modules\Attendance\Policies\AttendancePolicy;
+use App\Modules\InstitutionalManagement\Models\Institution;
+use App\Modules\InstitutionalManagement\Policies\InstitutionalPolicy;
+use App\Modules\QrIdentification\Models\StudentQrCode;
+use App\Modules\QrIdentification\Policies\StudentQrPolicy;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Policies\StudentPolicy;
 use Carbon\CarbonImmutable;
@@ -29,6 +36,15 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
 
         Gate::policy(Student::class, StudentPolicy::class);
+        Gate::policy(StudentQrCode::class, StudentQrPolicy::class);
+        Gate::policy(AttendanceEvent::class, AttendancePolicy::class);
+        Gate::policy(Institution::class, InstitutionalPolicy::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                ClosePendingDeparturesCommand::class,
+            ]);
+        }
     }
 
     /**

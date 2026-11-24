@@ -16,7 +16,7 @@ class UpdateStudentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $fields = [
+        $upperFields = [
             'code',
             'document_type',
             'document_number',
@@ -25,18 +25,27 @@ class UpdateStudentRequest extends FormRequest
             'gender',
             'address',
             'phone',
-            'email',
             'guardian_name',
             'guardian_relationship',
             'guardian_phone',
             'guardian_document_number',
+        ];
+
+        $lowerFields = [
+            'email',
             'guardian_email',
         ];
 
         $input = [];
-        foreach ($fields as $field) {
+        foreach ($upperFields as $field) {
             if ($this->has($field) && is_string($this->input($field))) {
                 $input[$field] = mb_strtoupper(trim($this->input($field)), 'UTF-8');
+            }
+        }
+
+        foreach ($lowerFields as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $input[$field] = mb_strtolower(trim($this->input($field)), 'UTF-8');
             }
         }
 

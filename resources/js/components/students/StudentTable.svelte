@@ -75,7 +75,7 @@
                                     {student.last_name}, {student.first_name}
                                 </div>
                                 {#if student.email}
-                                    <div class="text-[11px] text-neutral-400">
+                                    <div class="text-[11px] text-neutral-400 lowercase">
                                         {student.email}
                                     </div>
                                 {/if}

@@ -1,7 +1,13 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
+    import Building2 from '@lucide/svelte/icons/building-2';
+    import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+    import History from '@lucide/svelte/icons/history';
+    import Landmark from '@lucide/svelte/icons/landmark';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+    import QrCode from '@lucide/svelte/icons/qr-code';
+    import ScanLine from '@lucide/svelte/icons/scan-line';
     import type { Snippet } from 'svelte';
     import AppLogo from '@/components/AppLogo.svelte';
     import NavMain from '@/components/NavMain.svelte';
@@ -18,6 +24,9 @@
     } from '@/components/ui/sidebar';
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
+    import attendance from '@/routes/attendance';
+    import institutional from '@/routes/institutional';
+    import qr from '@/routes/qr';
     import students from '@/routes/students';
     import type { NavItem } from '@/types';
 
@@ -51,6 +60,56 @@
                     title: 'Gestión de Alumnos',
                     href: students.index(),
                     icon: GraduationCap,
+                },
+                {
+                    title: 'Identificación QR',
+                    href: qr.index(),
+                    icon: QrCode,
+                },
+            ],
+        },
+        {
+            label: 'Control de Asistencia',
+            items: [
+                {
+                    title: 'Terminal de Asistencia',
+                    href: attendance.scan(),
+                    icon: ScanLine,
+                },
+                {
+                    title: 'Historial de Asistencia',
+                    href: attendance.history(),
+                    icon: History,
+                },
+            ],
+        },
+        {
+            label: 'Gestión Institucional',
+            items: [
+                {
+                    title: 'Panel Institucional',
+                    href: institutional.dashboard(),
+                    icon: Landmark,
+                },
+                {
+                    title: 'Datos del Colegio',
+                    href: institutional.settings.edit(),
+                    icon: Building2,
+                },
+                {
+                    title: 'Años Escolares',
+                    href: institutional.schoolYears.index(),
+                    icon: CalendarDays,
+                },
+                {
+                    title: 'Estructura Educativa',
+                    href: institutional.structure.index(),
+                    icon: GraduationCap,
+                },
+                {
+                    title: 'Calendario Escolar',
+                    href: institutional.calendar.index(),
+                    icon: CalendarDays,
                 },
             ],
         },

@@ -25,5 +25,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(AcademicStructureSeeder::class);
+        $this->call(StudentSeeder::class);
     }
 }

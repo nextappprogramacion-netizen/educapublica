@@ -160,14 +160,14 @@
             Aulas (Grados y Secciones)
         </Link>
         <Link
-            href={academic.levels.index()}
+            href={students.levels.index()}
             class="flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
         >
             <Layers class="size-4" />
             Niveles Educativos
         </Link>
         <Link
-            href={academic.schoolYears.index()}
+            href={students.schoolYears.index()}
             class="flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
         >
             <Calendar class="size-4" />

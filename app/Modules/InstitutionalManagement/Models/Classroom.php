@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Modules\InstitutionalManagement\Models;
+
+use App\Modules\Students\Models\StudentEnrollment;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * @property int $id
+ * @property int $educational_level_id
+ * @property int|null $grade_id
+ * @property int|null $school_shift_id
+ * @property string $grade
+ * @property string $section
+ * @property string|null $code
+ * @property int|null $capacity
+ * @property string|null $description
+ * @property bool $is_active
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read string $full_name
+ * @property-read EducationalLevel|null $educationalLevel
+ * @property-read Grade|null $gradeModel
+ * @property-read SchoolShift|null $shift
+ */
+class Classroom extends Model
+{
+    use HasFactory;
+
+    protected $table = 'classrooms';
+
+    protected $fillable = [
+        'educational_level_id',
+        'grade_id',
+        'school_shift_id',
+        'grade',
+        'section',
+        'code',
+        'capacity',
+        'description',
+        'is_active',
+    ];
+
+    protected $appends = [
+        'full_name',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Classroom $classroom) {
+            foreach (['grade', 'section', 'description', 'code'] as $field) {
+                if (isset($classroom->attributes[$field]) && is_string($classroom->attributes[$field])) {
+                    $classroom->attributes[$field] = mb_strtoupper(trim($classroom->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'educational_level_id' => 'integer',
+            'grade_id' => 'integer',
+            'school_shift_id' => 'integer',
+            'capacity' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<EducationalLevel, $this>
+     */
+    public function educationalLevel(): BelongsTo
+    {
+        return $this->belongsTo(EducationalLevel::class, 'educational_level_id');
+    }
+
+    /**
+     * @return BelongsTo<Grade, $this>
+     */
+    public function gradeModel(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class, 'grade_id');
+    }
+
+    /**
+     * @return BelongsTo<SchoolShift, $this>
+     */
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(SchoolShift::class, 'school_shift_id');
+    }
+
+    /**
+     * @return HasMany<StudentEnrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class, 'classroom_id');
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
+    /**
+     * Formatted classroom name e.g. "Primaria - 1.º Grado - A"
+     */
+    protected function fullName(): Attribute
+    {
+        return Attribute::make(
+            get: function () {
+                $levelName = $this->educationalLevel?->name ?? '';
+                if ($levelName !== '') {
+                    return "{$levelName} - {$this->grade} - {$this->section}";
+                }
+
+                return "{$this->grade} - {$this->section}";
+            }
+        );
+    }
+}

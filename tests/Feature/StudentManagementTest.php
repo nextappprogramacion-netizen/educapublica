@@ -88,7 +88,7 @@ test('can create and update a student with guardian information', function () {
         ->and($student->guardian_relationship)->toBe('PADRE')
         ->and($student->guardian_phone)->toBe('987654321')
         ->and($student->guardian_document_number)->toBe('09876543')
-        ->and($student->guardian_email)->toBe('ROBERTO.MORALES@EXAMPLE.COM');
+        ->and($student->guardian_email)->toBe('roberto.morales@example.com');
 
     // Update guardian info
     $updateResponse = $this->put(route('students.update', $student), [
@@ -105,6 +105,27 @@ test('can create and update a student with guardian information', function () {
     expect($student->guardian_name)->toBe('CARMEN TORRES VEGA')
         ->and($student->guardian_relationship)->toBe('MADRE')
         ->and($student->guardian_phone)->toBe('912345678');
+});
+
+test('student and guardian email are stored and saved in lowercase', function () {
+    $this->actingAs($this->admin);
+
+    $response = $this->post(route('students.store'), [
+        'code' => 'EST-TEST-EMAIL',
+        'document_type' => 'DNI',
+        'document_number' => '88990011',
+        'first_name' => 'Luis',
+        'last_name' => 'Paredes',
+        'email' => 'LUIS.PAREDES@EXAMPLE.COM',
+        'guardian_email' => 'PADRE.LUIS@EXAMPLE.COM',
+    ]);
+
+    $response->assertSessionHasNoErrors();
+
+    $student = Student::where('code', 'EST-TEST-EMAIL')->first();
+    expect($student)->not->toBeNull()
+        ->and($student->email)->toBe('luis.paredes@example.com')
+        ->and($student->guardian_email)->toBe('padre.luis@example.com');
 });
 
 test('prevents duplicate student code', function () {

@@ -23,6 +23,20 @@ test('classrooms route is accessible via students/classrooms and redirects from 
     $this->get('/academic/classrooms')->assertRedirect('/students/classrooms');
 });
 
+test('levels route is accessible via students/levels and redirects from academic/levels', function () {
+    $this->actingAs($this->admin);
+
+    $this->get('/students/levels')->assertOk();
+    $this->get('/academic/levels')->assertRedirect('/students/levels');
+});
+
+test('school-years route is accessible via students/school-years and redirects from academic/school-years', function () {
+    $this->actingAs($this->admin);
+
+    $this->get('/students/school-years')->assertOk();
+    $this->get('/academic/school-years')->assertRedirect('/students/school-years');
+});
+
 test('can create and update educational levels', function () {
     $this->actingAs($this->admin);
 

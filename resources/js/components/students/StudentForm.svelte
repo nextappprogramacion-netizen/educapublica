@@ -16,6 +16,8 @@
         suggestedCode = '',
         errors = {},
         isSubmitting = false,
+        showBottomActions = true,
+        formId = 'student-form',
         onSubmit,
     }: {
         student?: Student | null;
@@ -23,6 +25,8 @@
         suggestedCode?: string;
         errors?: Record<string, string>;
         isSubmitting?: boolean;
+        showBottomActions?: boolean;
+        formId?: string;
         onSubmit: (data: {
             code: string;
             document_type: string;
@@ -47,6 +51,48 @@
         }) => void;
     } = $props();
 
+    type TabId = 'student' | 'guardian' | 'enrollment';
+    let activeTab = $state<TabId>('student');
+
+    const hasStudentErrors = $derived(
+        Boolean(
+            errors.code ||
+            errors.first_name ||
+            errors.last_name ||
+            errors.document_number ||
+            errors.birth_date ||
+            errors.email ||
+            errors.phone ||
+            errors.photo
+        )
+    );
+    const hasGuardianErrors = $derived(
+        Boolean(
+            errors.guardian_name ||
+            errors.guardian_relationship ||
+            errors.guardian_phone ||
+            errors.guardian_document_number ||
+            errors.guardian_email
+        )
+    );
+    const hasEnrollmentErrors = $derived(
+        Boolean(
+            errors.classroom_id ||
+            errors.school_year_id ||
+            errors.enrolled_at
+        )
+    );
+
+    $effect(() => {
+        if (hasStudentErrors) {
+            activeTab = 'student';
+        } else if (hasGuardianErrors) {
+            activeTab = 'guardian';
+        } else if (hasEnrollmentErrors) {
+            activeTab = 'enrollment';
+        }
+    });
+
     // Form fields state - Student
     let code = $state(student?.code || suggestedCode || '');
     let documentType = $state(student?.document_type || 'DNI');
@@ -57,14 +103,14 @@
     let gender = $state(student?.gender || 'MALE');
     let address = $state(student?.address || '');
     let phone = $state(student?.phone || '');
-    let email = $state(student?.email || '');
+    let email = $state(student?.email ? student.email.toLowerCase() : '');
 
     // Form fields state - Apoderado / Tutor
     let guardianName = $state(student?.guardian_name || '');
     let guardianRelationship = $state(student?.guardian_relationship || 'Madre');
     let guardianPhone = $state(student?.guardian_phone || '');
     let guardianDocumentNumber = $state(student?.guardian_document_number || '');
-    let guardianEmail = $state(student?.guardian_email || '');
+    let guardianEmail = $state(student?.guardian_email ? student.guardian_email.toLowerCase() : '');
 
     // Photo state
     let photoFile = $state<File | null>(null);
@@ -97,12 +143,12 @@
             gender: gender.toUpperCase(),
             address: address.trim().toUpperCase(),
             phone: phone.trim().toUpperCase(),
-            email: email.trim().toUpperCase(),
+            email: email.trim().toLowerCase(),
             guardian_name: guardianName.trim().toUpperCase(),
             guardian_relationship: guardianRelationship.trim().toUpperCase(),
             guardian_phone: guardianPhone.trim().toUpperCase(),
             guardian_document_number: guardianDocumentNumber.trim().toUpperCase(),
-            guardian_email: guardianEmail.trim().toUpperCase(),
+            guardian_email: guardianEmail.trim().toLowerCase(),
             photo: photoFile,
             remove_photo: removePhoto,
             classroom_id: selectedClassroomId || undefined,
@@ -112,17 +158,101 @@
     }
 </script>
 
-<form onsubmit={handleSubmit} class="space-y-6">
-    <!-- Section 1: Personal Information -->
+<form id={formId} onsubmit={handleSubmit} class="space-y-6">
+    <!-- Tabs Header -->
+    <div class="border-b border-neutral-200 dark:border-neutral-800">
+        <nav class="-mb-px flex flex-wrap gap-2 md:gap-4" aria-label="Pestañas del formulario">
+            <!-- Tab 1: Datos del Alumno -->
+            <button
+                type="button"
+                onclick={() => (activeTab = 'student')}
+                class="group inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer {activeTab === 'student'
+                    ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                    : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-700 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-200'}"
+            >
+                <User class="size-4 {activeTab === 'student' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-300'}" />
+                <span>Datos del Alumno</span>
+                {#if hasStudentErrors}
+                    <span class="size-2 rounded-full bg-rose-500" title="Hay errores en esta pestaña"></span>
+                {/if}
+            </button>
+
+            <!-- Tab 2: Datos del Apoderado / Contacto de Emergencia -->
+            <button
+                type="button"
+                onclick={() => (activeTab = 'guardian')}
+                class="group inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer {activeTab === 'guardian'
+                    ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                    : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-700 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-200'}"
+            >
+                <Users class="size-4 {activeTab === 'guardian' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-300'}" />
+                <span>Datos del Apoderado / Contacto de Emergencia</span>
+                {#if hasGuardianErrors}
+                    <span class="size-2 rounded-full bg-rose-500" title="Hay errores en esta pestaña"></span>
+                {/if}
+            </button>
+
+            <!-- Tab 3: Asignación Escolar Inicial (Opcional) -->
+            {#if !student}
+                <button
+                    type="button"
+                    onclick={() => (activeTab = 'enrollment')}
+                    class="group inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer {activeTab === 'enrollment'
+                        ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                        : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-700 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-200'}"
+                >
+                    <GraduationCap class="size-4 {activeTab === 'enrollment' ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-300'}" />
+                    <span>Asignación Escolar Inicial (Opcional)</span>
+                    {#if hasEnrollmentErrors}
+                        <span class="size-2 rounded-full bg-rose-500" title="Hay errores en esta pestaña"></span>
+                    {/if}
+                </button>
+            {/if}
+        </nav>
+    </div>
+
+    <!-- TAB 1: Datos del Alumno -->
+    <div class={activeTab === 'student' ? 'space-y-6' : 'hidden'}>
+        <!-- Section 1: Personal Information -->
     <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
         <div class="mb-5 flex items-center gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
             <span class="rounded-lg bg-blue-50 p-2 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
                 <User class="size-4.5" />
             </span>
             <div>
-                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">1. Datos del Alumno</h3>
+                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Datos del Alumno</h3>
                 <p class="text-xs text-neutral-500">Información básica y de identificación del estudiante</p>
             </div>
+        </div>
+
+        <!-- Fotografía del Alumno -->
+        <div class="mb-6 rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-4 dark:border-neutral-800 dark:bg-neutral-950/40">
+            <div class="mb-3 flex items-center gap-2 border-b border-neutral-200/60 pb-2 dark:border-neutral-800">
+                <span class="rounded-lg bg-emerald-50 p-1.5 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                    <Image class="size-4" />
+                </span>
+                <div>
+                    <h4 class="text-xs font-bold text-neutral-900 dark:text-white">Fotografía del Alumno</h4>
+                    <p class="text-[11px] text-neutral-500 dark:text-neutral-400">Se utilizará para validación visual en el escaneo de asistencia QR</p>
+                </div>
+            </div>
+
+            <StudentPhotoUpload
+                photoUrl={student?.photo_url}
+                name="{lastName} {firstName}"
+                onPhotoChange={(file) => {
+                    photoFile = file;
+                    removePhoto = false;
+                }}
+                onPhotoRemove={() => {
+                    photoFile = null;
+                    removePhoto = true;
+                }}
+            />
+
+            {#if errors.photo}
+                <p class="mt-2 text-xs text-rose-500">{errors.photo}</p>
+            {/if}
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -261,7 +391,6 @@
                     >
                         <option value="MALE">MASCULINO</option>
                         <option value="FEMALE">FEMENINO</option>
-                        <option value="OTHER">OTRO</option>
                     </select>
                 </div>
             </div>
@@ -293,9 +422,9 @@
                         id="email"
                         type="email"
                         bind:value={email}
-                        oninput={(e) => (email = e.currentTarget.value.toUpperCase())}
-                        placeholder="ALUMNO@EJEMPLO.COM"
-                        class="h-9 w-full rounded-lg border {errors.email ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
+                        oninput={(e) => (email = e.currentTarget.value.toLowerCase())}
+                        placeholder="alumno@ejemplo.com"
+                        class="h-9 w-full rounded-lg border {errors.email ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white lowercase"
                     />
                 </div>
                 {#if errors.email}
@@ -321,7 +450,10 @@
             </div>
         </div>
     </div>
+</div>
 
+<!-- TAB 2: Datos del Apoderado / Contacto de Emergencia -->
+<div class={activeTab === 'guardian' ? 'space-y-6' : 'hidden'}>
     <!-- Section 2: Guardian / Apoderado Information -->
     <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
         <div class="mb-5 flex items-center gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
@@ -329,7 +461,7 @@
                 <Users class="size-4.5" />
             </span>
             <div>
-                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">2. Datos del Apoderado / Contacto de Emergencia</h3>
+                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Datos del Apoderado / Contacto de Emergencia</h3>
                 <p class="text-xs text-neutral-500">Padre, madre o tutor responsable para avisos de control de asistencia</p>
             </div>
         </div>
@@ -418,54 +550,26 @@
                         id="guardian_email"
                         type="email"
                         bind:value={guardianEmail}
-                        oninput={(e) => (guardianEmail = e.currentTarget.value.toUpperCase())}
-                        placeholder="APODERADO@EJEMPLO.COM"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
+                        oninput={(e) => (guardianEmail = e.currentTarget.value.toLowerCase())}
+                        placeholder="apoderado@ejemplo.com"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white lowercase"
                     />
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Section 3: Photo Management -->
-    <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-        <div class="mb-5 flex items-center gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-            <span class="rounded-lg bg-emerald-50 p-2 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-                <Image class="size-4.5" />
-            </span>
-            <div>
-                <h3 class="text-sm font-bold text-neutral-900 dark:text-white">3. Fotografía del Alumno</h3>
-                <p class="text-xs text-neutral-500">Se utilizará para validación visual en el escaneo de asistencia QR</p>
-            </div>
-        </div>
-
-        <StudentPhotoUpload
-            photoUrl={student?.photo_url}
-            name="{lastName} {firstName}"
-            onPhotoChange={(file) => {
-                photoFile = file;
-                removePhoto = false;
-            }}
-            onPhotoRemove={() => {
-                photoFile = null;
-                removePhoto = true;
-            }}
-        />
-
-        {#if errors.photo}
-            <p class="mt-2 text-xs text-rose-500">{errors.photo}</p>
-        {/if}
-    </div>
-
-    <!-- Section 4: Initial Enrollment (Only for Create mode) -->
-    {#if !student}
+<!-- TAB 3: Asignación Escolar Inicial (Opcional) -->
+{#if !student}
+    <div class={activeTab === 'enrollment' ? 'space-y-6' : 'hidden'}>
         <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
             <div class="mb-5 flex items-center gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
                 <span class="rounded-lg bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
                     <GraduationCap class="size-4.5" />
                 </span>
                 <div>
-                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white">4. Asignación Escolar Inicial (Opcional)</h3>
+                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Asignación Escolar Inicial (Opcional)</h3>
                     <p class="text-xs text-neutral-500">Asigna inmediatamente el alumno a su grado y sección</p>
                 </div>
             </div>
@@ -541,24 +645,27 @@
                 </div>
             </div>
         </div>
-    {/if}
-
-    <!-- Submit buttons -->
-    <div class="flex items-center justify-end gap-3 pt-2">
-        <Link
-            href={studentsRoutes.index()}
-            class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-        >
-            <ArrowLeft class="size-3.5" />
-            Cancelar
-        </Link>
-        <button
-            type="submit"
-            disabled={isSubmitting}
-            class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
-        >
-            <Check class="size-3.5" />
-            {isSubmitting ? 'Guardando...' : student ? 'Actualizar Alumno' : 'Registrar Alumno'}
-        </button>
     </div>
+{/if}
+
+    {#if showBottomActions}
+        <!-- Submit buttons -->
+        <div class="flex items-center justify-end gap-3 pt-2">
+            <Link
+                href={studentsRoutes.index()}
+                class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            >
+                <ArrowLeft class="size-3.5" />
+                Cancelar
+            </Link>
+            <button
+                type="submit"
+                disabled={isSubmitting}
+                class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+            >
+                <Check class="size-3.5" />
+                {isSubmitting ? 'Guardando...' : student ? 'Actualizar Alumno' : 'Registrar Alumno'}
+            </button>
+        </div>
+    {/if}
 </form>

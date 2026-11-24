@@ -77,7 +77,7 @@
         };
 
         if (editingLevel) {
-            router.put(academic.levels.update({ level: editingLevel.id }), payload, {
+            router.put(students.levels.update({ level: editingLevel.id }), payload, {
                 onSuccess: () => {
                     modalOpen = false;
                     isSubmitting = false;
@@ -88,7 +88,7 @@
                 },
             });
         } else {
-            router.post(academic.levels.store(), payload, {
+            router.post(students.levels.store(), payload, {
                 onSuccess: () => {
                     modalOpen = false;
                     isSubmitting = false;
@@ -143,14 +143,14 @@
             Aulas (Grados y Secciones)
         </Link>
         <Link
-            href={academic.levels.index()}
+            href={students.levels.index()}
             class="flex items-center gap-1.5 border-b-2 border-blue-600 px-3 pb-2.5 text-blue-600 dark:border-blue-400 dark:text-blue-400"
         >
             <Layers class="size-4" />
             Niveles Educativos
         </Link>
         <Link
-            href={academic.schoolYears.index()}
+            href={students.schoolYears.index()}
             class="flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
         >
             <Calendar class="size-4" />

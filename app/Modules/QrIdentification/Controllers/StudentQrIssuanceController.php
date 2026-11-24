@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Modules\QrIdentification\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\AcademicStructure\Models\Classroom;
+use App\Modules\AcademicStructure\Models\EducationalLevel;
+use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\QrIdentification\Actions\GenerateStudentQr;
+use App\Modules\QrIdentification\Enums\BatchStatus;
+use App\Modules\QrIdentification\Jobs\GenerateStudentCardsJob;
+use App\Modules\QrIdentification\Models\QrIssuanceBatch;
+use App\Modules\QrIdentification\Models\StudentQrCode;
+use App\Modules\QrIdentification\Requests\BulkIssueQrRequest;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class StudentQrIssuanceController extends Controller
+{
+    /**
+     * Show the bulk issuance wizard page.
+     */
+    public function create(Request $request): Response
+    {
+        Gate::authorize('generateBulk', StudentQrCode::class);
+
+        $formData = [
+            'levels' => EducationalLevel::where('is_active', true)->orderBy('id')->get(),
+            'classrooms' => Classroom::with('educationalLevel')->where('is_active', true)->orderBy('grade')->orderBy('section')->get(),
+            'schoolYears' => SchoolYear::orderByDesc('starts_at')->get(),
+            'activeYear' => SchoolYear::where('is_active', true)->first(),
+        ];
+
+        return Inertia::render('qr/BulkIssue', [
+            'formData' => $formData,
+        ]);
+    }
+
+    /**
+     * Query eligible students for preview in the bulk issuance wizard.
+     */
+    public function candidates(Request $request): JsonResponse
+    {
+        Gate::authorize('generateBulk', StudentQrCode::class);
+
+        $query = Student::query()
+            ->with(['currentEnrollment.classroom.educationalLevel', 'activeQrCode'])
+            ->where('status', StudentStatus::Active);
+
+        if ($request->filled('classroom_id')) {
+            $query->whereHas('enrollments', function ($q) use ($request) {
+                $q->where('classroom_id', $request->classroom_id)
+                    ->where('status', 'ACTIVE');
+            });
+        } elseif ($request->filled('educational_level_id')) {
+            $query->whereHas('enrollments.classroom', function ($q) use ($request) {
+                $q->where('educational_level_id', $request->educational_level_id)
+                    ->where('status', 'ACTIVE');
+            });
+        }
+
+        $allStudents = $query->orderBy('last_name')->orderBy('first_name')->get();
+
+        $withoutQr = $allStudents->filter(fn (Student $s) => ! $s->activeQrCode);
+        $withActiveQr = $allStudents->filter(fn (Student $s) => (bool) $s->activeQrCode);
+
+        return response()->json([
+            'total_selected' => $allStudents->count(),
+            'without_qr_count' => $withoutQr->count(),
+            'with_active_qr_count' => $withActiveQr->count(),
+            'eligible_students' => $withoutQr->map(fn (Student $s) => [
+                'id' => $s->id,
+                'code' => $s->code,
+                'full_name' => $s->full_name,
+                'classroom_name' => $s->currentEnrollment?->classroom->full_name ?? 'Sin aula',
+                'photo_url' => $s->photo_url,
+                'has_photo' => ! empty($s->photo_path),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Process bulk QR issuance.
+     */
+    public function bulkIssue(BulkIssueQrRequest $request, GenerateStudentQr $generateAction): RedirectResponse
+    {
+        $studentIds = $request->input('student_ids', []);
+
+        if (empty($studentIds)) {
+            // Auto-resolve students from classroom/level filters if no manual selection
+            $query = Student::query()->where('status', StudentStatus::Active)->whereDoesntHave('activeQrCode');
+
+            if ($request->filled('classroom_id')) {
+                $query->whereHas('enrollments', function ($q) use ($request) {
+                    $q->where('classroom_id', $request->classroom_id)->where('status', 'ACTIVE');
+                });
+            } elseif ($request->filled('educational_level_id')) {
+                $query->whereHas('enrollments.classroom', function ($q) use ($request) {
+                    $q->where('educational_level_id', $request->educational_level_id)->where('status', 'ACTIVE');
+                });
+            }
+
+            $studentIds = $query->pluck('id')->toArray();
+        }
+
+        if (empty($studentIds)) {
+            return redirect()->back()->with('error', 'No se encontraron alumnos elegibles sin código QR activo para emitir.');
+        }
+
+        $batchName = $request->input('batch_name') ?: 'Emisión Masiva - '.now()->format('d/m/Y H:i');
+
+        $batch = QrIssuanceBatch::create([
+            'name' => $batchName,
+            'total_students' => count($studentIds),
+            'successful_count' => 0,
+            'failed_count' => 0,
+            'status' => BatchStatus::PENDING,
+            'created_by' => $request->user()?->id,
+        ]);
+
+        // Process directly or via queue:
+        // For synchronous responsiveness when <= 50 students, process immediately
+        if (count($studentIds) <= 50) {
+            $job = new GenerateStudentCardsJob($batch, $studentIds, $request->user()?->id);
+            $job->handle($generateAction);
+
+            return redirect()->route('qr.batches.show', $batch)
+                ->with('success', "Proceso de emisión completado: {$batch->successful_count} identificaciones emitidas.");
+        }
+
+        // For large sets, dispatch to queue
+        GenerateStudentCardsJob::dispatch($batch, $studentIds, $request->user()?->id);
+
+        return redirect()->route('qr.batches.show', $batch)
+            ->with('success', 'El lote de emisión masiva ha sido puesto en cola para su procesamiento.');
+    }
+
+    /**
+     * List issuance batches.
+     */
+    public function batches(Request $request): Response
+    {
+        Gate::authorize('generateBulk', StudentQrCode::class);
+
+        $batches = QrIssuanceBatch::with('creator')
+            ->latest()
+            ->paginate(15);
+
+        return Inertia::render('qr/Batches', [
+            'batches' => $batches,
+        ]);
+    }
+
+    /**
+     * Show single batch details and progress.
+     */
+    public function showBatch(QrIssuanceBatch $batch): Response
+    {
+        Gate::authorize('generateBulk', StudentQrCode::class);
+
+        $batch->load('creator');
+
+        return Inertia::render('qr/BatchDetail', [
+            'batch' => $batch,
+        ]);
+    }
+}

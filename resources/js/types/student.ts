@@ -1,3 +1,5 @@
+import type { StudentQrCode } from './student-qr';
+
 export type StudentStatus = 'ACTIVE' | 'INACTIVE' | 'WITHDRAWN';
 
 export type EnrollmentStatus = 'ACTIVE' | 'WITHDRAWN' | 'TRANSFERRED';
@@ -90,6 +92,8 @@ export interface Student {
     current_enrollment?: StudentEnrollment | null;
     enrollments?: StudentEnrollment[];
     status_logs?: StudentStatusLog[];
+    active_qr_code?: StudentQrCode | null;
+    qr_codes?: StudentQrCode[];
     created_at?: string;
     updated_at?: string;
 }

@@ -18,10 +18,17 @@
     const currentPath = $derived(page.url.split('?')[0]);
     const isImportActive = $derived(currentPath.startsWith('/students/import'));
     const isClassroomsActive = $derived(
-        currentPath.startsWith('/students/classrooms') || currentPath.startsWith('/academic'),
+        currentPath.startsWith('/students/classrooms') ||
+        currentPath.startsWith('/students/levels') ||
+        currentPath.startsWith('/students/school-years') ||
+        currentPath.startsWith('/academic'),
     );
     const isStudentsActive = $derived(
-        currentPath.startsWith('/students') && !isImportActive && !currentPath.startsWith('/students/classrooms'),
+        currentPath.startsWith('/students') &&
+        !isImportActive &&
+        !currentPath.startsWith('/students/classrooms') &&
+        !currentPath.startsWith('/students/levels') &&
+        !currentPath.startsWith('/students/school-years'),
     );
     const isStudentOrAcademicModule = $derived(
         currentPath.startsWith('/students') || currentPath.startsWith('/academic'),

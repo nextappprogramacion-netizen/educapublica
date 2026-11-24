@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Modules\InstitutionalManagement\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreGradeRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'educational_level_id' => ['required', 'exists:educational_levels,id'],
+            'name' => ['required', 'string', 'max:100'],
+            'code' => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('grades')->where('educational_level_id', $this->educational_level_id),
+            ],
+            'display_order' => ['nullable', 'integer'],
+            'is_active' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'educational_level_id.required' => 'El nivel educativo es obligatorio.',
+            'name.required' => 'El nombre del grado es obligatorio.',
+            'code.required' => 'El código del grado es obligatorio.',
+            'code.unique' => 'Ya existe un grado con ese código dentro del mismo nivel educativo.',
+        ];
+    }
+}

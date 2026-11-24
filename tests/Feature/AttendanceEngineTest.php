@@ -1,0 +1,414 @@
+<?php
+
+use App\Models\User;
+use App\Modules\AcademicStructure\Models\Classroom;
+use App\Modules\AcademicStructure\Models\EducationalLevel;
+use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\Attendance\Enums\AttendanceRejectReason;
+use App\Modules\Attendance\Enums\StudentAttendanceState;
+use App\Modules\Attendance\Models\AttendanceEvent;
+use App\Modules\Attendance\Models\AttendanceEventAdjustment;
+use App\Modules\Attendance\Models\AttendanceGate;
+use App\Modules\Attendance\Services\AttendanceStateService;
+use App\Modules\QrIdentification\Actions\GenerateStudentQr;
+use App\Modules\QrIdentification\Enums\QrCodeStatus;
+use App\Modules\Students\Enums\EnrollmentStatus;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->admin = User::factory()->create([
+        'role' => 'admin',
+        'permissions' => ['*'],
+    ]);
+
+    $this->operator = User::factory()->create([
+        'role' => 'operator',
+        'permissions' => [
+            'attendance.scan',
+            'attendance.register_entry',
+            'attendance.register_exit',
+            'attendance.history',
+            'attendance.view',
+            'attendance.void',
+        ],
+    ]);
+
+    $this->unauthorizedUser = User::factory()->create([
+        'role' => 'guest',
+        'permissions' => [],
+    ]);
+
+    $this->gate = AttendanceGate::firstOrCreate(
+        ['code' => 'GATE-TEST-01'],
+        [
+            'name' => 'Puerta Principal Pruebas',
+            'location' => 'Acceso Norte',
+            'is_active' => true,
+        ]
+    );
+
+    $this->inactiveGate = AttendanceGate::firstOrCreate(
+        ['code' => 'GATE-INACTIVE-01'],
+        [
+            'name' => 'Puerta Clausurada',
+            'location' => 'Oeste',
+            'is_active' => false,
+        ]
+    );
+
+    $this->level = EducationalLevel::firstOrCreate(
+        ['code' => 'SEC'],
+        ['name' => 'Secundaria', 'is_active' => true]
+    );
+
+    $this->year = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_active' => true]
+    );
+
+    $this->classroom = Classroom::firstOrCreate(
+        [
+            'educational_level_id' => $this->level->id,
+            'grade' => '3.º grado',
+            'section' => 'B',
+        ],
+        ['is_active' => true]
+    );
+
+    $this->student = Student::create([
+        'code' => 'ALU-ATT-001',
+        'first_name' => 'Mario',
+        'last_name' => 'Vargas Llosa',
+        'document_type' => 'DNI',
+        'document_number' => '12345678',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $this->student->id,
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => now(),
+    ]);
+
+    $generator = app(GenerateStudentQr::class);
+    $this->qrGeneration = $generator->execute($this->student, $this->admin);
+    $this->plainToken = $this->qrGeneration['plainToken'];
+    $this->qrCode = $this->qrGeneration['qrCode'];
+});
+
+test('terminal view loads properly for authorized operator', function () {
+    $response = $this->actingAs($this->operator)->get(route('attendance.scan'));
+
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('attendance/Scan')
+        ->has('gates')
+        ->has('metrics')
+        ->has('recentEvents')
+    );
+});
+
+test('unauthorized user cannot view terminal or scan', function () {
+    $response = $this->actingAs($this->unauthorizedUser)->get(route('attendance.scan'));
+    $response->assertForbidden();
+
+    $postResponse = $this->actingAs($this->unauthorizedUser)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+    ]);
+    $postResponse->assertForbidden();
+});
+
+test('registers ENTRY successfully when student is outside', function () {
+    $idempotencyKey = (string) Str::uuid();
+
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => $idempotencyKey,
+    ]);
+
+    $response->assertOk();
+    $response->assertJson([
+        'success' => true,
+        'status' => 'SUCCESS',
+        'current_status' => 'INSIDE',
+        'is_duplicate' => false,
+    ]);
+
+    $this->assertDatabaseHas('attendance_events', [
+        'student_id' => $this->student->id,
+        'attendance_gate_id' => $this->gate->id,
+        'event_type' => 'ENTRY',
+        'idempotency_key' => $idempotencyKey,
+    ]);
+
+    $stateService = app(AttendanceStateService::class);
+    expect($stateService->getCurrentStatus($this->student->id))->toBe(StudentAttendanceState::INSIDE);
+});
+
+test('rejects consecutive ENTRY when student is already inside', function () {
+    // 1. First entry
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    // 2. Second entry attempt
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::STUDENT_ALREADY_INSIDE->value,
+    ]);
+
+    expect(AttendanceEvent::where('student_id', $this->student->id)->count())->toBe(1);
+});
+
+test('registers EXIT successfully when student is inside', function () {
+    // Entry
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    // Exit
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'EXIT',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $response->assertOk();
+    $response->assertJson([
+        'success' => true,
+        'status' => 'SUCCESS',
+        'current_status' => 'OUTSIDE',
+    ]);
+
+    $stateService = app(AttendanceStateService::class);
+    expect($stateService->getCurrentStatus($this->student->id))->toBe(StudentAttendanceState::OUTSIDE);
+    expect(AttendanceEvent::where('student_id', $this->student->id)->count())->toBe(2);
+});
+
+test('rejects EXIT when student is not inside', function () {
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'EXIT',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::STUDENT_NOT_INSIDE->value,
+    ]);
+
+    expect(AttendanceEvent::where('student_id', $this->student->id)->count())->toBe(0);
+});
+
+test('rejects scan when student is inactive', function () {
+    $this->student->update(['status' => StudentStatus::Inactive]);
+
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::STUDENT_INACTIVE->value,
+    ]);
+});
+
+test('rejects scan when QR code is revoked', function () {
+    $this->qrCode->update([
+        'status' => QrCodeStatus::REVOKED->value,
+        'revoked_at' => now(),
+        'revoked_by' => $this->admin->id,
+        'revocation_reason' => 'Carnet extraviado',
+    ]);
+
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::QR_REVOKED->value,
+    ]);
+});
+
+test('rejects scan when QR code is expired', function () {
+    $this->qrCode->update([
+        'expires_at' => now()->subDay(),
+    ]);
+
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::QR_EXPIRED->value,
+    ]);
+});
+
+test('rejects scan when gate is inactive', function () {
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->inactiveGate->id,
+    ]);
+
+    $response->assertStatus(422);
+    $response->assertJson([
+        'success' => false,
+        'status' => 'REJECTED',
+        'reject_reason' => AttendanceRejectReason::GATE_INACTIVE->value,
+    ]);
+});
+
+test('handles idempotency key safely and ignores duplicate requests', function () {
+    $idempotencyKey = (string) Str::uuid();
+
+    // 1st request
+    $firstResponse = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => $idempotencyKey,
+    ]);
+    $firstResponse->assertOk();
+    $firstResponse->assertJson(['is_duplicate' => false]);
+
+    // 2nd request with EXACT same idempotency key
+    $secondResponse = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => $idempotencyKey,
+    ]);
+    $secondResponse->assertOk();
+    $secondResponse->assertJson([
+        'success' => true,
+        'is_duplicate' => true,
+    ]);
+
+    expect(AttendanceEvent::where('idempotency_key', $idempotencyKey)->count())->toBe(1);
+});
+
+test('allows administrative void of an attendance event and recalculates student status', function () {
+    // 1. Register entry
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $event = AttendanceEvent::where('student_id', $this->student->id)->firstOrFail();
+    $stateService = app(AttendanceStateService::class);
+    expect($stateService->getCurrentStatus($this->student->id))->toBe(StudentAttendanceState::INSIDE);
+
+    // 2. Void the entry
+    $voidResponse = $this->actingAs($this->admin)->post(route('attendance.events.void', $event), [
+        'reason' => 'Escaneo por error del carnet de otro estudiante',
+    ]);
+    $voidResponse->assertRedirect();
+
+    $this->assertDatabaseHas('attendance_event_adjustments', [
+        'attendance_event_id' => $event->id,
+        'adjustment_type' => 'VOID',
+        'created_by' => $this->admin->id,
+    ]);
+
+    // 3. Since the entry was voided, student's state is now OUTSIDE again!
+    expect($stateService->getCurrentStatus($this->student->id))->toBe(StudentAttendanceState::OUTSIDE);
+
+    // 4. An entry can now be registered again cleanly
+    $newEntryResponse = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    $newEntryResponse->assertOk();
+});
+
+test('prevents voiding an event twice', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $event = AttendanceEvent::where('student_id', $this->student->id)->firstOrFail();
+
+    // First void
+    $this->actingAs($this->admin)->post(route('attendance.events.void', $event), [
+        'reason' => 'Motivo de anulación válido número 1',
+    ])->assertRedirect();
+
+    // Second void attempt should fail
+    $secondResponse = $this->actingAs($this->admin)->post(route('attendance.events.void', $event), [
+        'reason' => 'Intento repetido de anular el mismo movimiento',
+    ]);
+    $secondResponse->assertForbidden();
+
+    expect(AttendanceEventAdjustment::where('attendance_event_id', $event->id)->count())->toBe(1);
+});
+
+test('history view lists and filters events correctly', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $response = $this->actingAs($this->operator)->get(route('attendance.history', [
+        'event_type' => 'ENTRY',
+        'search' => 'Mario',
+    ]));
+
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('attendance/History')
+        ->has('events.data', 1)
+        ->where('events.data.0.student.code', $this->student->code)
+    );
+});

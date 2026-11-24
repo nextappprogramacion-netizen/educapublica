@@ -1,0 +1,270 @@
+<?php
+
+use App\Models\User;
+use App\Modules\AcademicStructure\Models\Classroom;
+use App\Modules\AcademicStructure\Models\EducationalLevel;
+use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\QrIdentification\Actions\GenerateStudentQr;
+use App\Modules\QrIdentification\Models\QrIssuanceBatch;
+use App\Modules\Students\Enums\EnrollmentStatus;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    Storage::fake('local');
+    Storage::fake('public');
+
+    $this->admin = User::factory()->create([
+        'role' => 'admin',
+        'permissions' => ['*'],
+    ]);
+
+    $this->operator = User::factory()->create([
+        'role' => 'operator',
+        'permissions' => ['qr.view', 'qr.generate', 'qr.generate_bulk', 'qr.print', 'qr.download', 'qr.revoke', 'qr.regenerate', 'qr.history'],
+    ]);
+
+    $this->unauthorizedUser = User::factory()->create([
+        'role' => 'guest',
+        'permissions' => [],
+    ]);
+
+    $this->level = EducationalLevel::firstOrCreate(
+        ['code' => 'PRI'],
+        ['name' => 'Primaria', 'is_active' => true]
+    );
+
+    $this->year = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_active' => true]
+    );
+
+    $this->classroom = Classroom::firstOrCreate(
+        [
+            'educational_level_id' => $this->level->id,
+            'grade' => '4.º grado',
+            'section' => 'A',
+        ],
+        ['is_active' => true]
+    );
+
+    $this->student = Student::create([
+        'code' => 'ALU-2026-0045',
+        'first_name' => 'Jose',
+        'last_name' => 'Maria Arguedas',
+        'document_type' => 'DNI',
+        'document_number' => '40918273',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $this->student->id,
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => now(),
+    ]);
+});
+
+test('unauthenticated users cannot access QR routes', function () {
+    $this->get(route('qr.index'))->assertRedirect(route('login'));
+    $this->get(route('qr.show', $this->student))->assertRedirect(route('login'));
+    $this->post(route('qr.generate', $this->student))->assertRedirect(route('login'));
+});
+
+test('unauthorized users without qr permissions receive 403 Forbidden', function () {
+    $this->actingAs($this->unauthorizedUser);
+
+    $this->get(route('qr.index'))->assertForbidden();
+    $this->get(route('qr.show', $this->student))->assertForbidden();
+    $this->post(route('qr.generate', $this->student))->assertForbidden();
+    $this->get(route('qr.bulk.create'))->assertForbidden();
+    $this->get(route('qr.history'))->assertForbidden();
+});
+
+test('authorized user can view QR management index with statistics', function () {
+    $this->actingAs($this->operator);
+
+    $response = $this->get(route('qr.index'));
+
+    $response->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('qr/Index')
+            ->has('students')
+            ->has('metrics')
+            ->has('formData')
+        );
+});
+
+test('can generate QR identification for a student', function () {
+    $this->actingAs($this->operator);
+
+    $response = $this->post(route('qr.generate', $this->student));
+
+    $response->assertRedirect()
+        ->assertSessionHas('success')
+        ->assertSessionHas('issued_qr');
+
+    $this->assertDatabaseHas('student_qr_codes', [
+        'student_id' => $this->student->id,
+        'status' => 'ACTIVE',
+        'created_by' => $this->operator->id,
+    ]);
+});
+
+test('can view student QR show page with card preview data', function () {
+    $this->actingAs($this->operator);
+
+    // Issue QR first
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    $response = $this->get(route('qr.show', $this->student));
+
+    $response->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('qr/Show')
+            ->has('student')
+            ->has('card')
+        );
+});
+
+test('can revoke active QR code requiring a reason', function () {
+    $this->actingAs($this->operator);
+
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    // Attempt without reason must fail validation
+    $badResponse = $this->post(route('qr.revoke', $this->student), ['reason' => '']);
+    $badResponse->assertSessionHasErrors('reason');
+
+    // With valid reason
+    $response = $this->post(route('qr.revoke', $this->student), [
+        'reason' => 'Carnet perdido por el titular',
+    ]);
+
+    $response->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('student_qr_codes', [
+        'student_id' => $this->student->id,
+        'status' => 'REVOKED',
+        'revoked_by' => $this->operator->id,
+        'revocation_reason' => 'Carnet perdido por el titular',
+    ]);
+});
+
+test('can regenerate QR code with reason', function () {
+    $this->actingAs($this->operator);
+
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    $response = $this->post(route('qr.regenerate', $this->student), [
+        'reason' => 'Desgaste severo del plástico',
+    ]);
+
+    $response->assertRedirect()
+        ->assertSessionHas('success')
+        ->assertSessionHas('issued_qr');
+
+    // Should have 1 REVOKED and 1 ACTIVE
+    expect($this->student->qrCodes()->where('status', 'REVOKED')->count())->toBe(1);
+    expect($this->student->qrCodes()->where('status', 'ACTIVE')->count())->toBe(1);
+});
+
+test('can view and download card PDF', function () {
+    $this->actingAs($this->operator);
+
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    // View card screen
+    $cardView = $this->get(route('qr.card', $this->student));
+    $cardView->assertOk()
+        ->assertInertia(fn ($page) => $page->component('qr/PrintPreview'));
+
+    // Download PDF
+    $pdfResponse = $this->get(route('qr.card.pdf', $this->student));
+    $pdfResponse->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+});
+
+test('can query candidates for bulk issuance wizard', function () {
+    $this->actingAs($this->operator);
+
+    $response = $this->get(route('qr.bulk.candidates', [
+        'classroom_id' => $this->classroom->id,
+    ]));
+
+    $response->assertOk()
+        ->assertJsonStructure([
+            'total_selected',
+            'without_qr_count',
+            'with_active_qr_count',
+            'eligible_students',
+        ]);
+});
+
+test('can process bulk issuance and create batch record', function () {
+    $this->actingAs($this->operator);
+
+    // Create a second student
+    $student2 = Student::create([
+        'code' => 'ALU-2026-0046',
+        'first_name' => 'Clorinda',
+        'last_name' => 'Matto de Turner',
+        'document_type' => 'DNI',
+        'document_number' => '40918274',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $student2->id,
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => now(),
+    ]);
+
+    $response = $this->post(route('qr.bulk.store'), [
+        'student_ids' => [$this->student->id, $student2->id],
+        'batch_name' => 'Lote de Prueba',
+    ]);
+
+    $response->assertRedirect();
+
+    $batch = QrIssuanceBatch::where('name', 'Lote de Prueba')->first();
+    expect($batch)->not->toBeNull()
+        ->and($batch->successful_count)->toBe(2)
+        ->and($batch->status->value)->toBe('COMPLETED');
+
+    expect($this->student->fresh()->hasActiveQr())->toBeTrue();
+    expect($student2->fresh()->hasActiveQr())->toBeTrue();
+});
+
+test('can export multiple active cards as a single PDF', function () {
+    $this->actingAs($this->operator);
+
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    $response = $this->get(route('qr.export.cards', [
+        'student_ids' => [$this->student->id],
+    ]));
+
+    $response->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+});
+
+test('can view global QR audit history', function () {
+    $this->actingAs($this->operator);
+
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    $response = $this->get(route('qr.history'));
+
+    $response->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('qr/History')
+            ->has('records')
+        );
+});
