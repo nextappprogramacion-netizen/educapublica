@@ -1,6 +1,5 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
-    import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Plus from '@lucide/svelte/icons/plus';
     import { currentUrlState } from '@/lib/currentUrl.svelte';
     import { toUrl } from '@/lib/utils';
@@ -56,28 +55,27 @@
 
             <div class="flex flex-col gap-1">
                 {#each section.items as item (toUrl(item.href))}
-                    {@const isActive = url.isCurrentUrl(item.href, url.currentUrl)}
+                    {@const resolvedHref = toUrl(item.href)}
+                    {@const isActive =
+                        resolvedHref === '/dashboard' || resolvedHref === '/'
+                            ? url.isCurrentUrl(item.href, url.currentUrl)
+                            : url.isCurrentOrParentUrl(item.href, url.currentUrl)}
                     <Link
-                        href={toUrl(item.href)}
+                        href={resolvedHref}
                         class={isActive
-                            ? 'group flex h-11 w-full items-center gap-3 rounded-full bg-neutral-900 px-4 text-sm font-medium text-white shadow-sm transition-all dark:bg-white dark:text-neutral-950 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
+                            ? 'group flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm font-semibold text-blue-600 transition-colors hover:bg-neutral-100 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-neutral-800/60 dark:hover:text-blue-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
                             : 'group flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/60 dark:hover:text-white group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'}
                     >
                         {#if item.icon}
                             <item.icon
                                 class={isActive
-                                    ? 'size-4.5 shrink-0 text-white dark:text-neutral-950'
+                                    ? 'size-4.5 shrink-0 text-blue-600 dark:text-blue-400'
                                     : 'size-4.5 shrink-0 text-neutral-500 transition-colors group-hover:text-neutral-900 dark:text-neutral-400 dark:group-hover:text-white'}
                             />
                         {/if}
                         <span class="truncate group-data-[collapsible=icon]:hidden">
                             {item.title}
                         </span>
-                        {#if isActive}
-                            <ChevronDown
-                                class="ml-auto size-4 shrink-0 text-white/80 dark:text-neutral-950/80 group-data-[collapsible=icon]:hidden"
-                            />
-                        {/if}
                     </Link>
                 {/each}
             </div>

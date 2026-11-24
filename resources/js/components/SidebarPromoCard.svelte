@@ -25,7 +25,7 @@
             <h3
                 class="text-sm font-bold leading-tight tracking-tight text-white"
             >
-               Asistencia escolar
+               Asistencia de alumnos
             </h3>
             <p class="mt-0.5 text-[11px] font-medium text-blue-100">
                 600+ Alumnos

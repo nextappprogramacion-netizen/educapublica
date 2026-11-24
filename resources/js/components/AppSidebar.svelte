@@ -29,7 +29,7 @@
 
     const user = $derived(page.props.auth?.user);
     const firstName = $derived(
-        user?.name ? user.name.split(' ')[0] : 'Daniel',
+        user?.name ? user.name.split(' ')[0] : 'Profesor',
     );
 
     const navSections = [
