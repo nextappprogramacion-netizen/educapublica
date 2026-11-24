@@ -184,11 +184,11 @@
             id="filter-by-level"
             bind:value={filterLevel}
             onchange={handleFilterLevelChange}
-            class="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+            class="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 uppercase"
         >
-            <option value="">Todos los niveles</option>
+            <option value="">TODOS LOS NIVELES</option>
             {#each levels as lvl (lvl.id)}
-                <option value={String(lvl.id)}>{lvl.name}</option>
+                <option value={String(lvl.id)}>{lvl.name.toUpperCase()}</option>
             {/each}
         </select>
     </div>
@@ -277,10 +277,10 @@
                         id="c_level"
                         bind:value={educationalLevelId}
                         required
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
                         {#each levels as lvl (lvl.id)}
-                            <option value={String(lvl.id)}>{lvl.name}</option>
+                            <option value={String(lvl.id)}>{lvl.name.toUpperCase()}</option>
                         {/each}
                     </select>
                 </div>
@@ -294,9 +294,10 @@
                             id="c_grade"
                             type="text"
                             bind:value={grade}
-                            placeholder="Ej. 1.º grado, 3 años"
+                            oninput={(e) => (grade = e.currentTarget.value.toUpperCase())}
+                            placeholder="EJ. 1.º GRADO, 3 AÑOS"
                             required
-                            class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                            class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                         />
                     </div>
                     <div>
@@ -307,7 +308,8 @@
                             id="c_sec"
                             type="text"
                             bind:value={section}
-                            placeholder="Ej. A, B, C"
+                            oninput={(e) => (section = e.currentTarget.value.toUpperCase())}
+                            placeholder="EJ. A, B, C"
                             required
                             class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                         />
@@ -322,8 +324,9 @@
                         id="c_desc"
                         type="text"
                         bind:value={description}
-                        placeholder="Ej. Pabellón B - Aula 201"
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (description = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. PABELLÓN B - AULA 201"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
 

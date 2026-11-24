@@ -21,6 +21,15 @@ class StudentStatusLog extends Model
         'changed_by',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (StudentStatusLog $log) {
+            if (isset($log->attributes['reason']) && is_string($log->attributes['reason'])) {
+                $log->attributes['reason'] = mb_strtoupper(trim($log->attributes['reason']), 'UTF-8');
+            }
+        });
+    }
+
     /**
      * @return BelongsTo<Student, $this>
      */

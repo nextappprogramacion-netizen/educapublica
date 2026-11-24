@@ -14,6 +14,37 @@ class UpdateStudentRequest extends FormRequest
         return $this->user()?->can('update', $student) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $fields = [
+            'code',
+            'document_type',
+            'document_number',
+            'first_name',
+            'last_name',
+            'gender',
+            'address',
+            'phone',
+            'email',
+            'guardian_name',
+            'guardian_relationship',
+            'guardian_phone',
+            'guardian_document_number',
+            'guardian_email',
+        ];
+
+        $input = [];
+        foreach ($fields as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $input[$field] = mb_strtoupper(trim($this->input($field)), 'UTF-8');
+            }
+        }
+
+        if (! empty($input)) {
+            $this->merge($input);
+        }
+    }
+
     public function rules(): array
     {
         $studentId = $this->route('student')?->id ?? $this->route('student');

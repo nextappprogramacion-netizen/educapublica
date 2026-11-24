@@ -12,6 +12,19 @@ class StoreClassroomRequest extends FormRequest
         return $this->user()?->hasPermission('academic.manage') ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $input = [];
+        foreach (['grade', 'section', 'description'] as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $input[$field] = mb_strtoupper(trim($this->input($field)), 'UTF-8');
+            }
+        }
+        if (! empty($input)) {
+            $this->merge($input);
+        }
+    }
+
     public function rules(): array
     {
         return [

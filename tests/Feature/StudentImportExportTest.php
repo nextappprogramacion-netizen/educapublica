@@ -96,12 +96,12 @@ test('can preview and confirm excel import with validation and batch logging', f
     // Verify imported students
     $student1 = Student::where('code', 'ALU-IMP-001')->first();
     expect($student1)->not->toBeNull()
-        ->and($student1->first_name)->toBe('Rodrigo')
-        ->and($student1->last_name)->toBe('Paz Soldán');
+        ->and($student1->first_name)->toBe('RODRIGO')
+        ->and($student1->last_name)->toBe('PAZ SOLDÁN');
 
     $student2 = Student::where('document_number', '88776656')->first();
     expect($student2)->not->toBeNull()
-        ->and($student2->first_name)->toBe('Valeria')
+        ->and($student2->first_name)->toBe('VALERIA')
         ->and($student2->code)->toStartWith('ALU-'); // Auto-generated code
 
     // Verify batch log

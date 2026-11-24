@@ -27,6 +27,17 @@ class Classroom extends Model
         'full_name',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Classroom $classroom) {
+            foreach (['grade', 'section', 'description'] as $field) {
+                if (isset($classroom->attributes[$field]) && is_string($classroom->attributes[$field])) {
+                    $classroom->attributes[$field] = mb_strtoupper(trim($classroom->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

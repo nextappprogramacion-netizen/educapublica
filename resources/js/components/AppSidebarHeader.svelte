@@ -29,53 +29,76 @@
 </script>
 
 <header
-    class="flex h-16 shrink-0 items-center justify-start gap-3.5 border-b border-sidebar-border/70 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
+    class="flex h-16 shrink-0 items-center justify-between gap-3.5 border-b border-sidebar-border/70 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
 >
-    <div class="flex items-center gap-2 shrink-0">
-        <SidebarTrigger class="-ml-1 shrink-0" />
-        {#if breadcrumbs && breadcrumbs.length > 0}
-            <div class="hidden sm:flex items-center">
-                <Breadcrumbs {breadcrumbs} />
-            </div>
+    <div class="flex items-center gap-3.5 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+            <SidebarTrigger class="-ml-1 shrink-0" />
+            {#if breadcrumbs && breadcrumbs.length > 0}
+                <div class="hidden sm:flex items-center">
+                    <Breadcrumbs {breadcrumbs} />
+                </div>
+            {/if}
+        </div>
+
+        {#if isStudentOrAcademicModule}
+            <div class="hidden sm:block h-4 w-px bg-neutral-200 dark:bg-neutral-800 shrink-0"></div>
+
+            <nav
+                class="flex items-center gap-1 rounded-xl border border-neutral-200/80 bg-neutral-100/90 p-1 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900/90 shrink-0"
+                aria-label="Navegación del módulo"
+            >
+                <Link
+                    href={toUrl(students.index())}
+                    class="group relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 {isStudentsActive
+                        ? 'bg-white text-neutral-900 shadow-xs ring-1 ring-black/5 dark:bg-neutral-800 dark:text-white dark:ring-white/10'
+                        : 'text-neutral-500 hover:bg-white/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-white'}"
+                >
+                    <GraduationCap
+                        class="size-3.5 shrink-0 transition-colors {isStudentsActive
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-300'}"
+                    />
+                    <span>Alumnos</span>
+                    {#if isStudentsActive}
+                        <span class="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                    {/if}
+                </Link>
+
+                <Link
+                    href={toUrl(students.classrooms.index())}
+                    class="group relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 {isClassroomsActive
+                        ? 'bg-white text-neutral-900 shadow-xs ring-1 ring-black/5 dark:bg-neutral-800 dark:text-white dark:ring-white/10'
+                        : 'text-neutral-500 hover:bg-white/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-white'}"
+                >
+                    <School
+                        class="size-3.5 shrink-0 transition-colors {isClassroomsActive
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-300'}"
+                    />
+                    <span>Estructura Escolar</span>
+                    {#if isClassroomsActive}
+                        <span class="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                    {/if}
+                </Link>
+
+                <Link
+                    href={toUrl(students.import.index())}
+                    class="group relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 {isImportActive
+                        ? 'bg-white text-neutral-900 shadow-xs ring-1 ring-black/5 dark:bg-neutral-800 dark:text-white dark:ring-white/10'
+                        : 'text-neutral-500 hover:bg-white/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-white'}"
+                >
+                    <FileSpreadsheet
+                        class="size-3.5 shrink-0 transition-colors {isImportActive
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-300'}"
+                    />
+                    <span>Importación</span>
+                    {#if isImportActive}
+                        <span class="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                    {/if}
+                </Link>
+            </nav>
         {/if}
     </div>
-
-    {#if isStudentOrAcademicModule}
-        <div class="hidden sm:block h-4 w-px bg-neutral-200 dark:bg-neutral-800 shrink-0"></div>
-
-        <nav
-            class="flex items-center gap-1 rounded-xl border border-neutral-200/80 bg-neutral-100/90 p-1 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900 shrink-0"
-            aria-label="Navegación del módulo"
-        >
-            <Link
-                href={toUrl(students.index())}
-                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all {isStudentsActive
-                    ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                    : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'}"
-            >
-                <GraduationCap class="size-3.5" />
-                <span>ALUMNOS</span>
-            </Link>
-
-            <Link
-                href={toUrl(students.classrooms.index())}
-                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all {isClassroomsActive
-                    ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                    : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'}"
-            >
-                <School class="size-3.5" />
-                <span>Estructura Escolar</span>
-            </Link>
-
-            <Link
-                href={toUrl(students.import.index())}
-                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all {isImportActive
-                    ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                    : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'}"
-            >
-                <FileSpreadsheet class="size-3.5" />
-                <span>Importación</span>
-            </Link>
-        </nav>
-    {/if}
 </header>

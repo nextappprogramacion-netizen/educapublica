@@ -62,7 +62,7 @@ test('can create classrooms and rejects duplicate grade and section for the same
     ]);
 
     $response->assertSessionHasNoErrors();
-    expect(Classroom::where('educational_level_id', $level->id)->where('grade', '6.º grado')->where('section', 'C')->exists())->toBeTrue();
+    expect(Classroom::where('educational_level_id', $level->id)->where('grade', '6.º GRADO')->where('section', 'C')->exists())->toBeTrue();
 
     // Duplicate attempt
     $duplicateResponse = $this->post(route('academic.classrooms.store'), [

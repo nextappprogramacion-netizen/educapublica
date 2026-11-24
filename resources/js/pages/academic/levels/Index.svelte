@@ -226,9 +226,10 @@
                         id="lvl_name"
                         type="text"
                         bind:value={name}
-                        placeholder="Ej. Primaria"
+                        oninput={(e) => (name = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. PRIMARIA"
                         required
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
 
@@ -240,9 +241,10 @@
                         id="lvl_code"
                         type="text"
                         bind:value={code}
-                        placeholder="Ej. PRI"
+                        oninput={(e) => (code = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. PRI"
                         required
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 font-mono text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 font-mono text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
 
@@ -253,8 +255,9 @@
                     <textarea
                         id="lvl_desc"
                         bind:value={description}
+                        oninput={(e) => (description = e.currentTarget.value.toUpperCase())}
                         rows="2"
-                        class="mt-1 w-full rounded-lg border border-neutral-300 bg-white p-2 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 w-full rounded-lg border border-neutral-300 bg-white p-2 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     ></textarea>
                 </div>
 

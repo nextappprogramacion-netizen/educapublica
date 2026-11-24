@@ -43,6 +43,34 @@ class Student extends Model
         'photo_url',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Student $student) {
+            $upperFields = [
+                'code',
+                'document_type',
+                'document_number',
+                'first_name',
+                'last_name',
+                'gender',
+                'address',
+                'phone',
+                'email',
+                'guardian_name',
+                'guardian_relationship',
+                'guardian_phone',
+                'guardian_document_number',
+                'guardian_email',
+            ];
+
+            foreach ($upperFields as $field) {
+                if (isset($student->attributes[$field]) && is_string($student->attributes[$field])) {
+                    $student->attributes[$field] = mb_strtoupper(trim($student->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

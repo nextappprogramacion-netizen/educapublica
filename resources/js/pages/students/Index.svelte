@@ -72,7 +72,7 @@
             studentsRoutes.status.update({ student: selectedStudent.id }),
             {
                 status: newStatus,
-                reason: statusReason.trim(),
+                reason: statusReason.trim().toUpperCase(),
             },
             {
                 preserveScroll: true,
@@ -222,11 +222,11 @@
                     <select
                         id="new_status"
                         bind:value={newStatus}
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="ACTIVE">ACTIVE (Habilitado para asistencia)</option>
-                        <option value="INACTIVE">INACTIVE (Temporalmente inhabilitado)</option>
-                        <option value="WITHDRAWN">WITHDRAWN (Retirado de la institución)</option>
+                        <option value="ACTIVE">ACTIVE (HABILITADO PARA ASISTENCIA)</option>
+                        <option value="INACTIVE">INACTIVE (TEMPORALMENTE INHABILITADO)</option>
+                        <option value="WITHDRAWN">WITHDRAWN (RETIRADO DE LA INSTITUCIÓN)</option>
                     </select>
                 </div>
 
@@ -237,9 +237,10 @@
                     <textarea
                         id="status_reason"
                         bind:value={statusReason}
+                        oninput={(e) => (statusReason = e.currentTarget.value.toUpperCase())}
                         rows="3"
-                        placeholder="Indique la justificación administrativa de este cambio..."
-                        class="mt-1 w-full rounded-lg border border-neutral-300 bg-white p-2.5 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        placeholder="INDIQUE LA JUSTIFICACIÓN ADMINISTRATIVA DE ESTE CAMBIO..."
+                        class="mt-1 w-full rounded-lg border border-neutral-300 bg-white p-2.5 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     ></textarea>
                 </div>
 

@@ -52,11 +52,11 @@
                 id="enroll-year"
                 bind:value={selectedYearId}
                 required
-                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
             >
                 {#each formData.school_years as year (year.id)}
                     <option value={String(year.id)}>
-                        {year.name} {year.is_active ? '(Activo)' : ''}
+                        {year.name.toUpperCase()} {year.is_active ? '(ACTIVO)' : ''}
                     </option>
                 {/each}
             </select>
@@ -72,11 +72,11 @@
                 bind:value={selectedLevelId}
                 onchange={() => (selectedClassroomId = '')}
                 required
-                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
             >
-                <option value="">Seleccione nivel...</option>
+                <option value="">SELECCIONE NIVEL...</option>
                 {#each formData.educational_levels as level (level.id)}
-                    <option value={String(level.id)}>{level.name}</option>
+                    <option value={String(level.id)}>{level.name.toUpperCase()}</option>
                 {/each}
             </select>
         </div>
@@ -91,12 +91,12 @@
                 bind:value={selectedClassroomId}
                 disabled={!selectedLevelId}
                 required
-                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
             >
-                <option value="">Seleccione aula...</option>
+                <option value="">SELECCIONE AULA...</option>
                 {#each availableClassrooms() as c (c.id)}
                     <option value={String(c.id)}>
-                        {c.grade} - Sección {c.section}
+                        {c.grade.toUpperCase()} - SECCIÓN {c.section.toUpperCase()}
                     </option>
                 {/each}
             </select>

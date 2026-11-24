@@ -54,8 +54,8 @@ test('can create a student with auto-generated code and initial enrollment', fun
 
     $student = Student::where('document_number', '10293847')->first();
     expect($student)->not->toBeNull()
-        ->and($student->first_name)->toBe('Mario')
-        ->and($student->last_name)->toBe('Vargas Llosa')
+        ->and($student->first_name)->toBe('MARIO')
+        ->and($student->last_name)->toBe('VARGAS LLOSA')
         ->and($student->code)->toStartWith('ALU-')
         ->and($student->status)->toBe(StudentStatus::Active);
 
@@ -84,11 +84,11 @@ test('can create and update a student with guardian information', function () {
 
     $student = Student::where('document_number', '72839102')->first();
     expect($student)->not->toBeNull()
-        ->and($student->guardian_name)->toBe('Roberto Morales Torres')
-        ->and($student->guardian_relationship)->toBe('Padre')
+        ->and($student->guardian_name)->toBe('ROBERTO MORALES TORRES')
+        ->and($student->guardian_relationship)->toBe('PADRE')
         ->and($student->guardian_phone)->toBe('987654321')
         ->and($student->guardian_document_number)->toBe('09876543')
-        ->and($student->guardian_email)->toBe('roberto.morales@example.com');
+        ->and($student->guardian_email)->toBe('ROBERTO.MORALES@EXAMPLE.COM');
 
     // Update guardian info
     $updateResponse = $this->put(route('students.update', $student), [
@@ -102,8 +102,8 @@ test('can create and update a student with guardian information', function () {
     $updateResponse->assertSessionHasNoErrors();
 
     $student->refresh();
-    expect($student->guardian_name)->toBe('Carmen Torres Vega')
-        ->and($student->guardian_relationship)->toBe('Madre')
+    expect($student->guardian_name)->toBe('CARMEN TORRES VEGA')
+        ->and($student->guardian_relationship)->toBe('MADRE')
         ->and($student->guardian_phone)->toBe('912345678');
 });
 
@@ -162,7 +162,7 @@ test('can upload student photo and reject invalid mime types', function () {
     ]);
 
     $response->assertSessionHasNoErrors();
-    $student = Student::where('first_name', 'Lucía')->first();
+    $student = Student::where('first_name', 'LUCÍA')->first();
     expect($student->photo_path)->not->toBeNull();
     Storage::disk('public')->assertExists($student->photo_path);
 
@@ -206,7 +206,7 @@ test('can update student information and change photo', function () {
     $response->assertSessionHasNoErrors();
 
     $student->refresh();
-    expect($student->first_name)->toBe('Updated')
+    expect($student->first_name)->toBe('UPDATED')
         ->and($student->phone)->toBe('999888777')
         ->and($student->photo_path)->not->toBe($oldPath);
 
@@ -240,7 +240,7 @@ test('can change student status and creates auditable log', function () {
     expect($log)->not->toBeNull()
         ->and($log->previous_status)->toBe('ACTIVE')
         ->and($log->new_status)->toBe('INACTIVE')
-        ->and($log->reason)->toBe('Licencia médica temporal de 30 días')
+        ->and($log->reason)->toBe('LICENCIA MÉDICA TEMPORAL DE 30 DÍAS')
         ->and($log->changed_by)->toBe($this->admin->id);
 });
 

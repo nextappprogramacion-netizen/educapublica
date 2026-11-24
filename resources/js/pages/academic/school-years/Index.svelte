@@ -217,9 +217,10 @@
                         id="sy_name"
                         type="text"
                         bind:value={name}
-                        placeholder="Ej. 2027"
+                        oninput={(e) => (name = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. 2027"
                         required
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
 

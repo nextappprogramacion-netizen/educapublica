@@ -70,9 +70,10 @@
                     id="filter-search"
                     type="text"
                     bind:value={search}
+                    oninput={(e) => (search = e.currentTarget.value.toUpperCase())}
                     onkeydown={handleKeyDown}
-                    placeholder="Buscar por nombre, código o DNI..."
-                    class="h-9 w-full rounded-lg border border-neutral-300 bg-white pl-9 pr-3 text-xs placeholder-neutral-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                    placeholder="BUSCAR POR NOMBRE, CÓDIGO O DNI..."
+                    class="h-9 w-full rounded-lg border border-neutral-300 bg-white pl-9 pr-3 text-xs placeholder-neutral-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 uppercase"
                 />
             </div>
         </div>
@@ -89,11 +90,11 @@
                     selectedClassroomId = '';
                     applyFilters();
                 }}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
             >
-                <option value="">Todos los niveles</option>
+                <option value="">TODOS LOS NIVELES</option>
                 {#each formData.educational_levels as level (level.id)}
-                    <option value={String(level.id)}>{level.name}</option>
+                    <option value={String(level.id)}>{level.name.toUpperCase()}</option>
                 {/each}
             </select>
         </div>
@@ -107,12 +108,12 @@
                 id="filter-classroom"
                 bind:value={selectedClassroomId}
                 onchange={applyFilters}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
             >
-                <option value="">Todas las aulas</option>
+                <option value="">TODAS LAS AULAS</option>
                 {#each availableClassrooms() as classroom (classroom.id)}
                     <option value={String(classroom.id)}>
-                        {classroom.grade} - Sec. {classroom.section}
+                        {classroom.grade.toUpperCase()} - SEC. {classroom.section.toUpperCase()}
                     </option>
                 {/each}
             </select>
@@ -127,12 +128,12 @@
                 id="filter-year"
                 bind:value={selectedYearId}
                 onchange={applyFilters}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
             >
-                <option value="">Todos los años</option>
+                <option value="">TODOS LOS AÑOS</option>
                 {#each formData.school_years as year (year.id)}
                     <option value={String(year.id)}>
-                        {year.name} {year.is_active ? '(Vigente)' : ''}
+                        {year.name.toUpperCase()} {year.is_active ? '(VIGENTE)' : ''}
                     </option>
                 {/each}
             </select>
@@ -148,12 +149,12 @@
                     id="filter-status"
                     bind:value={selectedStatus}
                     onchange={applyFilters}
-                    class="h-9 flex-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                    class="h-9 flex-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
                 >
-                    <option value="">Todos</option>
-                    <option value="ACTIVE">Activos</option>
-                    <option value="INACTIVE">Inactivos</option>
-                    <option value="WITHDRAWN">Retirados</option>
+                    <option value="">TODOS</option>
+                    <option value="ACTIVE">ACTIVOS</option>
+                    <option value="INACTIVE">INACTIVOS</option>
+                    <option value="WITHDRAWN">RETIRADOS</option>
                 </select>
 
                 <button

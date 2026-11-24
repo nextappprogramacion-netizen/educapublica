@@ -7,10 +7,6 @@
                 title: 'Gestión de Alumnos',
                 href: studentsRoutes.index(),
             },
-            {
-                title: 'Ficha del Alumno',
-                href: '#',
-            },
         ],
     };
 </script>

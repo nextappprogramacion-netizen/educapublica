@@ -13,6 +13,20 @@ class ChangeStatusRequest extends FormRequest
         return $this->user()?->can('changeStatus', $student) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $input = [];
+        if ($this->has('status') && is_string($this->input('status'))) {
+            $input['status'] = strtoupper(trim($this->input('status')));
+        }
+        if ($this->has('reason') && is_string($this->input('reason'))) {
+            $input['reason'] = mb_strtoupper(trim($this->input('reason')), 'UTF-8');
+        }
+        if (! empty($input)) {
+            $this->merge($input);
+        }
+    }
+
     public function rules(): array
     {
         return [

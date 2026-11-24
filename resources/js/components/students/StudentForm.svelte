@@ -88,21 +88,21 @@
     function handleSubmit(e: SubmitEvent) {
         e.preventDefault();
         onSubmit({
-            code: code.trim(),
-            document_type: documentType,
-            document_number: documentNumber.trim(),
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
+            code: code.trim().toUpperCase(),
+            document_type: documentType.toUpperCase(),
+            document_number: documentNumber.trim().toUpperCase(),
+            first_name: firstName.trim().toUpperCase(),
+            last_name: lastName.trim().toUpperCase(),
             birth_date: birthDate,
-            gender,
-            address: address.trim(),
-            phone: phone.trim(),
-            email: email.trim(),
-            guardian_name: guardianName.trim(),
-            guardian_relationship: guardianRelationship,
-            guardian_phone: guardianPhone.trim(),
-            guardian_document_number: guardianDocumentNumber.trim(),
-            guardian_email: guardianEmail.trim(),
+            gender: gender.toUpperCase(),
+            address: address.trim().toUpperCase(),
+            phone: phone.trim().toUpperCase(),
+            email: email.trim().toUpperCase(),
+            guardian_name: guardianName.trim().toUpperCase(),
+            guardian_relationship: guardianRelationship.trim().toUpperCase(),
+            guardian_phone: guardianPhone.trim().toUpperCase(),
+            guardian_document_number: guardianDocumentNumber.trim().toUpperCase(),
+            guardian_email: guardianEmail.trim().toUpperCase(),
             photo: photoFile,
             remove_photo: removePhoto,
             classroom_id: selectedClassroomId || undefined,
@@ -136,9 +136,10 @@
                         id="code"
                         type="text"
                         bind:value={code}
+                        oninput={(e) => (code = e.currentTarget.value.toUpperCase())}
                         placeholder="Ej. ALU-2026-00001"
                         required
-                        class="h-9 w-full rounded-lg border {errors.code ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 font-mono text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border {errors.code ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 font-mono text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 {#if errors.code}
@@ -157,12 +158,12 @@
                     <select
                         id="document_type"
                         bind:value={documentType}
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="DNI">DNI (Documento Nacional de Identidad)</option>
-                        <option value="CE">CE (Carné de Extranjería)</option>
-                        <option value="PASSPORT">Pasaporte</option>
-                        <option value="OTHER">Otro</option>
+                        <option value="DNI">DNI (DOCUMENTO NACIONAL DE IDENTIDAD)</option>
+                        <option value="CE">CE (CARNÉ DE EXTRANJERÍA)</option>
+                        <option value="PASSPORT">PASAPORTE</option>
+                        <option value="OTHER">OTRO</option>
                     </select>
                 </div>
             </div>
@@ -177,8 +178,9 @@
                         id="document_number"
                         type="text"
                         bind:value={documentNumber}
-                        placeholder="8 dígitos (opcional)"
-                        class="h-9 w-full rounded-lg border {errors.document_number ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (documentNumber = e.currentTarget.value.toUpperCase())}
+                        placeholder="8 DÍGITOS (OPCIONAL)"
+                        class="h-9 w-full rounded-lg border {errors.document_number ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 {#if errors.document_number}
@@ -196,9 +198,10 @@
                         id="first_name"
                         type="text"
                         bind:value={firstName}
-                        placeholder="Ej. Juan Carlos"
+                        oninput={(e) => (firstName = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. JUAN CARLOS"
                         required
-                        class="h-9 w-full rounded-lg border {errors.first_name ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border {errors.first_name ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 {#if errors.first_name}
@@ -216,9 +219,10 @@
                         id="last_name"
                         type="text"
                         bind:value={lastName}
-                        placeholder="Ej. Pérez Gómez"
+                        oninput={(e) => (lastName = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. PÉREZ GÓMEZ"
                         required
-                        class="h-9 w-full rounded-lg border {errors.last_name ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border {errors.last_name ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 {#if errors.last_name}
@@ -253,11 +257,11 @@
                     <select
                         id="gender"
                         bind:value={gender}
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="MALE">Masculino</option>
-                        <option value="FEMALE">Femenino</option>
-                        <option value="OTHER">Otro</option>
+                        <option value="MALE">MASCULINO</option>
+                        <option value="FEMALE">FEMENINO</option>
+                        <option value="OTHER">OTRO</option>
                     </select>
                 </div>
             </div>
@@ -272,8 +276,9 @@
                         id="phone"
                         type="tel"
                         bind:value={phone}
-                        placeholder="Ej. 987654321"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (phone = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. 987654321"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
             </div>
@@ -288,8 +293,9 @@
                         id="email"
                         type="email"
                         bind:value={email}
-                        placeholder="alumno@ejemplo.com"
-                        class="h-9 w-full rounded-lg border {errors.email ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (email = e.currentTarget.value.toUpperCase())}
+                        placeholder="ALUMNO@EJEMPLO.COM"
+                        class="h-9 w-full rounded-lg border {errors.email ? 'border-rose-400' : 'border-neutral-300'} bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 {#if errors.email}
@@ -307,8 +313,9 @@
                         id="address"
                         type="text"
                         bind:value={address}
-                        placeholder="Av. / Jr. / Calle, N.°, Urbanización o Distrito"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (address = e.currentTarget.value.toUpperCase())}
+                        placeholder="AV. / JR. / CALLE, N.°, URBANIZACIÓN O DISTRITO"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
             </div>
@@ -338,8 +345,9 @@
                         id="guardian_name"
                         type="text"
                         bind:value={guardianName}
-                        placeholder="Ej. Roberto Morales Torres"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (guardianName = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. ROBERTO MORALES TORRES"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
             </div>
@@ -353,14 +361,14 @@
                     <select
                         id="guardian_relationship"
                         bind:value={guardianRelationship}
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="Madre">Madre</option>
-                        <option value="Padre">Padre</option>
-                        <option value="Tutor Legal">Tutor Legal</option>
-                        <option value="Abuelo/a">Abuelo / Abuela</option>
-                        <option value="Tío/a">Tío / Tía</option>
-                        <option value="Otro">Otro Familiar</option>
+                        <option value="MADRE">MADRE</option>
+                        <option value="PADRE">PADRE</option>
+                        <option value="TUTOR LEGAL">TUTOR LEGAL</option>
+                        <option value="ABUELO/A">ABUELO / ABUELA</option>
+                        <option value="TÍO/A">TÍO / TÍA</option>
+                        <option value="OTRO">OTRO FAMILIAR</option>
                     </select>
                 </div>
             </div>
@@ -375,8 +383,9 @@
                         id="guardian_document_number"
                         type="text"
                         bind:value={guardianDocumentNumber}
-                        placeholder="8 dígitos"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (guardianDocumentNumber = e.currentTarget.value.toUpperCase())}
+                        placeholder="8 DÍGITOS"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
             </div>
@@ -391,8 +400,9 @@
                         id="guardian_phone"
                         type="tel"
                         bind:value={guardianPhone}
-                        placeholder="Ej. 987654321 (notificaciones WhatsApp / SMS)"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (guardianPhone = e.currentTarget.value.toUpperCase())}
+                        placeholder="EJ. 987654321"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
                 <p class="mt-1 text-[10px] text-neutral-400">Contacto principal para notificaciones de ingreso y salida</p>
@@ -408,8 +418,9 @@
                         id="guardian_email"
                         type="email"
                         bind:value={guardianEmail}
-                        placeholder="apoderado@ejemplo.com"
-                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        oninput={(e) => (guardianEmail = e.currentTarget.value.toUpperCase())}
+                        placeholder="APODERADO@EJEMPLO.COM"
+                        class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     />
                 </div>
             </div>
@@ -468,11 +479,11 @@
                     <select
                         id="school_year_id"
                         bind:value={selectedYearId}
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
                         {#each formData.school_years as year (year.id)}
                             <option value={String(year.id)}>
-                                {year.name} {year.is_active ? '(Activo)' : ''}
+                                {year.name.toUpperCase()} {year.is_active ? '(ACTIVO)' : ''}
                             </option>
                         {/each}
                     </select>
@@ -487,11 +498,11 @@
                         id="educational_level_id"
                         bind:value={selectedLevelId}
                         onchange={() => (selectedClassroomId = '')}
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="">Seleccione nivel...</option>
+                        <option value="">SELECCIONE NIVEL...</option>
                         {#each formData.educational_levels as level (level.id)}
-                            <option value={String(level.id)}>{level.name}</option>
+                            <option value={String(level.id)}>{level.name.toUpperCase()}</option>
                         {/each}
                     </select>
                 </div>
@@ -505,12 +516,12 @@
                         id="classroom_id"
                         bind:value={selectedClassroomId}
                         disabled={!selectedLevelId}
-                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                        class="mt-1 h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-xs text-neutral-900 disabled:opacity-50 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white uppercase"
                     >
-                        <option value="">Seleccione aula...</option>
+                        <option value="">SELECCIONE AULA...</option>
                         {#each availableClassrooms() as classroom (classroom.id)}
                             <option value={String(classroom.id)}>
-                                {classroom.grade} - Sección {classroom.section}
+                                {classroom.grade.toUpperCase()} - SECCIÓN {classroom.section.toUpperCase()}
                             </option>
                         {/each}
                     </select>
