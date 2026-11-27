@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use Illuminate\Database\Seeder;
 
 class AcademicStructureSeeder extends Seeder

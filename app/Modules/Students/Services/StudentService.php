@@ -2,8 +2,8 @@
 
 namespace App\Modules\Students\Services;
 
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Models\Student;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;

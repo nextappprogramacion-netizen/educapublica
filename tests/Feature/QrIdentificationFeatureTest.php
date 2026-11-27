@@ -1,9 +1,9 @@
 <?php
 
 use App\Models\User;
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Actions\GenerateStudentQr;
 use App\Modules\QrIdentification\Models\QrIssuanceBatch;
 use App\Modules\Students\Enums\EnrollmentStatus;

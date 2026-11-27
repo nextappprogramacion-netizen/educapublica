@@ -2,8 +2,8 @@
 
 namespace App\Modules\Students\Models;
 
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\EnrollmentStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

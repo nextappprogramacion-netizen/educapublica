@@ -10,11 +10,16 @@ use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\Institution;
+use App\Modules\InstitutionalManagement\Models\InstitutionalAudit;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
+use App\Modules\Students\Enums\EnrollmentStatus;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -74,14 +79,37 @@ beforeEach(function () {
    1. GESTIÓN DE DATOS INSTITUCIONALES Y LOGO
    ========================================================================= */
 
-test('authorized user can view institutional dashboard and settings', function () {
-    $response = $this->actingAs($this->director)->get(route('institutional.dashboard'));
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page
-        ->component('institutional/Dashboard')
-        ->has('institution')
-        ->has('metrics')
-    );
+test('authorized user can view institutional structure and settings', function () {
+    $this->actingAs($this->director)
+        ->get('/institutional')
+        ->assertRedirect('/institutional/structure/classrooms');
+
+    $this->actingAs($this->director)
+        ->get('/institutional/structure')
+        ->assertRedirect('/institutional/structure/classrooms');
+
+    $this->actingAs($this->director)
+        ->get('/institutional/dashboard')
+        ->assertNotFound();
+
+    $structurePages = [
+        ['route' => 'institutional.structure.classrooms', 'component' => 'institutional/structure/Classrooms'],
+        ['route' => 'institutional.structure.grades', 'component' => 'institutional/structure/Grades'],
+        ['route' => 'institutional.structure.levels', 'component' => 'institutional/structure/Levels'],
+        ['route' => 'institutional.structure.shifts', 'component' => 'institutional/structure/Shifts'],
+    ];
+
+    foreach ($structurePages as $pageSpec) {
+        $response = $this->actingAs($this->director)->get(route($pageSpec['route']));
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component($pageSpec['component'])
+            ->has('hierarchy')
+            ->has('levels')
+            ->has('grades')
+            ->has('shifts')
+        );
+    }
 
     $settingsResponse = $this->actingAs($this->director)->get(route('institutional.settings.edit'));
     $settingsResponse->assertOk();
@@ -303,6 +331,78 @@ test('prevents deleting a grade that has classrooms attached', function () {
     $this->assertDatabaseHas('grades', ['id' => $grade->id]);
 });
 
+test('can delete classroom when it has no enrollments', function () {
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade' => '1.º grado',
+        'section' => 'W',
+        'is_active' => true,
+    ]);
+
+    $response = $this->actingAs($this->director)->delete(route('institutional.classrooms.destroy', $classroom));
+    $response->assertRedirect();
+    $this->assertDatabaseMissing('classrooms', ['id' => $classroom->id]);
+});
+
+test('prevents deleting classroom when it has enrollments', function () {
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade' => '1.º grado',
+        'section' => 'K',
+        'is_active' => true,
+    ]);
+
+    $year = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
+    );
+
+    $student = Student::create([
+        'code' => 'ALU-DEL-CLASS-01',
+        'first_name' => 'Carlos',
+        'last_name' => 'Pérez',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $student->id,
+        'classroom_id' => $classroom->id,
+        'school_year_id' => $year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => '2026-03-01',
+    ]);
+
+    $response = $this->actingAs($this->director)->delete(route('institutional.classrooms.destroy', $classroom));
+    $response->assertSessionHasErrors(['error']);
+    $this->assertDatabaseHas('classrooms', ['id' => $classroom->id]);
+});
+
+test('automatically syncs educational level with grade on classroom creation and update', function () {
+    $otherLevel = EducationalLevel::firstOrCreate(
+        ['code' => EducationalLevelType::SECONDARY->value],
+        ['name' => 'Secundaria', 'is_active' => true]
+    );
+
+    $gradeSecondary = Grade::firstOrCreate(
+        ['educational_level_id' => $otherLevel->id, 'code' => 'SEC-G1'],
+        ['name' => '1.º Secundaria', 'display_order' => 1]
+    );
+
+    // Provide Primary level ID in request, but grade belongs to Secondary
+    $response = $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $gradeSecondary->id,
+        'grade' => 'Nombre Antiguo',
+        'section' => 'M',
+    ]);
+
+    $response->assertRedirect();
+    $classroom = Classroom::where('section', 'M')->where('grade_id', $gradeSecondary->id)->firstOrFail();
+    // Must be synced to Secondary level and grade name
+    expect($classroom->educational_level_id)->toBe($otherLevel->id)
+        ->and($classroom->grade)->toBe('1.º SECUNDARIA');
+});
+
 test('creates and updates school shifts with valid time ranges', function () {
     $response = $this->actingAs($this->director)->post(route('institutional.shifts.store'), [
         'name' => 'Extendido Vespertino',
@@ -331,6 +431,30 @@ test('creates and updates school shifts with valid time ranges', function () {
 /* =========================================================================
    4. CALENDARIO ESCOLAR, FERIADOS Y SERVICIO DE ASISTENCIA
    ========================================================================= */
+
+test('prevents creating calendar events outside school year bounds', function () {
+    $year = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
+    );
+
+    $calendar = SchoolCalendar::firstOrCreate(
+        ['school_year_id' => $year->id, 'status' => 'ACTIVE'],
+        ['name' => 'Calendario 2026']
+    );
+
+    // Attempt to register event in January 2026 (outside 2026-03-01 to 2026-12-20)
+    $response = $this->actingAs($this->director)->post(route('institutional.calendar.events.store'), [
+        'school_calendar_id' => $calendar->id,
+        'title' => 'Evento Fuera de Rango',
+        'event_type' => SchoolCalendarEventType::INSTITUTIONAL_EVENT->value,
+        'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+        'start_date' => '2026-01-10',
+        'end_date' => '2026-01-11',
+    ]);
+
+    $response->assertSessionHasErrors(['start_date', 'end_date']);
+});
 
 test('registers calendar events and holidays with attendance effect', function () {
     $year = SchoolYear::firstOrCreate(
@@ -404,4 +528,253 @@ test('SchoolCalendarService accurately determines school days and attendance imp
     $eventsOnLaborDay = $calendarService->getEventsForDate($laborDay);
     expect($eventsOnLaborDay)->toHaveCount(1)
         ->and($eventsOnLaborDay->first()->title)->toBe('Día del Trabajo');
+});
+
+/* =========================================================================
+   5. REGRESIÓN DE REGLAS DE NEGOCIO E INTEGRIDAD
+   ========================================================================= */
+
+test('school year creation forces DRAFT, prevents overlaps, and activation closes previous year', function () {
+    $year2026 = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'status' => SchoolYearStatus::ACTIVE, 'is_current' => true, 'is_active' => true]
+    );
+
+    // Overlapping range rejected
+    $overlapResponse = $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
+        'name' => '2026-B',
+        'starts_at' => '2026-11-01',
+        'ends_at' => '2027-02-28',
+    ]);
+    $overlapResponse->assertSessionHasErrors(['starts_at']);
+
+    // Submitting status=ACTIVE on store is ignored and forced to DRAFT
+    $createResponse = $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
+        'name' => '2028',
+        'starts_at' => '2028-03-01',
+        'ends_at' => '2028-12-20',
+        'status' => SchoolYearStatus::ACTIVE->value,
+    ]);
+    $createResponse->assertRedirect();
+
+    $year2028 = SchoolYear::where('name', '2028')->firstOrFail();
+    expect($year2028->status)->toBe(SchoolYearStatus::DRAFT)
+        ->and($year2028->is_current)->toBeFalse();
+
+    // Activating 2028 closes previous current year 2026
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.activate', $year2028))
+        ->assertRedirect();
+
+    $year2026->refresh();
+    $year2028->refresh();
+    expect($year2026->is_current)->toBeFalse()
+        ->and($year2026->status)->toBe(SchoolYearStatus::CLOSED)
+        ->and($year2028->is_current)->toBeTrue();
+
+    // Cannot archive current school year
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.archive', $year2028))
+        ->assertSessionHasErrors(['error']);
+
+    // Archiving closed year records real previous status in audit
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.archive', $year2026))
+        ->assertRedirect();
+
+    $archiveAudit = InstitutionalAudit::where('action', 'ARCHIVE_SCHOOL_YEAR')
+        ->where('auditable_id', $year2026->id)
+        ->latest('id')
+        ->first();
+    expect($archiveAudit?->old_values['status'] ?? null)->toBe(SchoolYearStatus::CLOSED->value);
+});
+
+test('school year update cannot shrink bounds past existing calendar events or bypass permissions', function () {
+    $year = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'status' => SchoolYearStatus::ACTIVE, 'is_current' => true, 'is_active' => true]
+    );
+    $calendar = SchoolCalendar::firstOrCreate(
+        ['school_year_id' => $year->id, 'status' => 'ACTIVE'],
+        ['name' => 'Calendario 2026']
+    );
+    SchoolCalendarEvent::create([
+        'school_calendar_id' => $calendar->id,
+        'title' => 'Clausura',
+        'event_type' => SchoolCalendarEventType::SCHOOL_END,
+        'scope' => SchoolHolidayScope::INSTITUTIONAL,
+        'start_date' => '2026-12-18',
+        'end_date' => '2026-12-18',
+        'affects_attendance' => false,
+        'status' => 'ACTIVE',
+    ]);
+
+    $this->actingAs($this->director)->put(route('institutional.school-years.update', $year), [
+        'name' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-10',
+    ])->assertSessionHasErrors(['starts_at']);
+
+    // User with only school_year.create cannot update/close/archive
+    $creatorOnly = User::factory()->create([
+        'role' => 'assistant',
+        'permissions' => ['school_year.create'],
+    ]);
+    $this->actingAs($creatorOnly)
+        ->patch(route('institutional.school-years.close', $year))
+        ->assertForbidden();
+});
+
+test('calendar service ignores non-current school year events and validates partial-day event hours', function () {
+    $currentYear = SchoolYear::firstOrCreate(
+        ['name' => '2026'],
+        ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'status' => SchoolYearStatus::ACTIVE, 'is_current' => true, 'is_active' => true]
+    );
+    $currentCalendar = SchoolCalendar::firstOrCreate(
+        ['school_year_id' => $currentYear->id, 'status' => 'ACTIVE'],
+        ['name' => 'Calendario 2026']
+    );
+
+    $draftYear = SchoolYear::create([
+        'name' => '2026-BORRADOR',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => SchoolYearStatus::DRAFT,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+    $draftCalendar = SchoolCalendar::create([
+        'school_year_id' => $draftYear->id,
+        'name' => 'Calendario Borrador',
+        'status' => 'ACTIVE',
+    ]);
+
+    // Holiday only in DRAFT year must NOT affect current school year attendance
+    SchoolCalendarEvent::create([
+        'school_calendar_id' => $draftCalendar->id,
+        'title' => 'Feriado Borrador',
+        'event_type' => SchoolCalendarEventType::HOLIDAY,
+        'scope' => SchoolHolidayScope::INSTITUTIONAL,
+        'start_date' => '2026-06-15',
+        'end_date' => '2026-06-15',
+        'affects_attendance' => true,
+        'status' => 'ACTIVE',
+    ]);
+
+    $calendarService = app(SchoolCalendarService::class);
+    $date = Carbon::parse('2026-06-15', 'America/Lima');
+    expect($calendarService->isAttendanceAffected($date))->toBeFalse()
+        ->and($calendarService->isSchoolDay($date))->toBeTrue();
+
+    // Partial-day event requires valid end_time > start_time
+    $this->actingAs($this->director)->post(route('institutional.calendar.events.store'), [
+        'school_calendar_id' => $currentCalendar->id,
+        'title' => 'Reunión Parcial',
+        'event_type' => SchoolCalendarEventType::INSTITUTIONAL_EVENT->value,
+        'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+        'start_date' => '2026-06-16',
+        'end_date' => '2026-06-16',
+        'is_all_day' => false,
+        'start_time' => '15:00',
+        'end_time' => '13:00',
+    ])->assertSessionHasErrors(['end_time']);
+});
+
+test('prevents duplicate classrooms, syncs grade rename, validates shift time range, and audits logo deletion', function () {
+    $grade = Grade::firstOrCreate(
+        ['educational_level_id' => $this->level->id, 'code' => 'SYNC-G1'],
+        ['name' => 'Grado Inicial Sync', 'display_order' => 20]
+    );
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => $grade->name,
+        'section' => 'U',
+    ])->assertRedirect();
+
+    // Duplicate classroom in same level/grade/section/shift rejected
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => $grade->name,
+        'section' => 'u',
+    ])->assertSessionHasErrors(['section']);
+
+    // Renaming grade syncs classrooms.grade
+    $this->actingAs($this->director)->put(route('institutional.grades.update', $grade), [
+        'name' => 'Grado Renombrado',
+    ])->assertRedirect();
+
+    $classroom = Classroom::where('grade_id', $grade->id)->where('section', 'U')->firstOrFail();
+    expect($classroom->grade)->toBe('GRADO RENOMBRADO');
+
+    // Cannot deactivate grade with active classrooms
+    $this->actingAs($this->director)->put(route('institutional.grades.update', $grade), [
+        'name' => 'Grado Renombrado',
+        'is_active' => false,
+    ])->assertSessionHasErrors(['error']);
+
+    // Shift with end_time <= start_time rejected
+    $this->actingAs($this->director)->post(route('institutional.shifts.store'), [
+        'name' => 'Turno Inválido',
+        'code' => 'INV-SHIFT',
+        'start_time' => '14:00',
+        'end_time' => '10:00',
+    ])->assertSessionHasErrors(['end_time']);
+
+    // Logo deletion audit captures real previous logo_path
+    $file = UploadedFile::fake()->image('audit-logo.png');
+    $path = $file->store('institution/logo', 'public');
+    $this->institution->update(['logo_path' => $path]);
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.settings.logo.delete'))
+        ->assertRedirect();
+
+    $logoAudit = InstitutionalAudit::where('action', 'DELETE_INSTITUTION_LOGO')
+        ->latest('id')
+        ->first();
+    expect($logoAudit?->old_values['logo_path'] ?? null)->toBe($path);
+});
+
+test('creates, updates, protects, and deletes educational levels', function () {
+    $this->actingAs($this->director)->post(route('institutional.levels.store'), [
+        'name' => 'Educación Básica Alternativa',
+        'code' => 'eba',
+        'description' => 'Nivel alternativo nocturno',
+    ])->assertRedirect();
+
+    $level = EducationalLevel::where('code', 'EBA')->firstOrFail();
+    expect($level->name)->toBe('Educación Básica Alternativa');
+
+    // Update level
+    $this->actingAs($this->director)->put(route('institutional.levels.update', $level), [
+        'name' => 'EBA Actualizado',
+        'code' => 'EBA',
+        'description' => 'Descripción actualizada',
+        'is_active' => true,
+    ])->assertRedirect();
+
+    $level->refresh();
+    expect($level->name)->toBe('EBA Actualizado');
+
+    // Delete level without grades/classrooms succeeds
+    $this->actingAs($this->director)
+        ->delete(route('institutional.levels.destroy', $level))
+        ->assertRedirect();
+
+    $this->assertDatabaseMissing('educational_levels', ['id' => $level->id]);
+
+    // Cannot delete level with grades attached
+    Grade::firstOrCreate(
+        ['educational_level_id' => $this->level->id, 'code' => 'LVL-PROTECT'],
+        ['name' => 'Grado Protegido', 'display_order' => 99]
+    );
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.levels.destroy', $this->level))
+        ->assertSessionHasErrors(['error']);
 });

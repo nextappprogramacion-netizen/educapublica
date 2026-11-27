@@ -3,9 +3,9 @@
 namespace App\Modules\QrIdentification\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Actions\GenerateStudentQr;
 use App\Modules\QrIdentification\Enums\BatchStatus;
 use App\Modules\QrIdentification\Jobs\GenerateStudentCardsJob;

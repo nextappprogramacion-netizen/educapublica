@@ -26,13 +26,29 @@ class InstitutionalPolicy
     }
 
     /**
+     * Determine whether the user can create a school year.
+     */
+    public function createYear(User $user): bool
+    {
+        return $user->hasPermission('school_year.create')
+            || $user->role === 'admin';
+    }
+
+    /**
+     * Determine whether the user can update, close, or archive a school year.
+     */
+    public function updateYear(User $user): bool
+    {
+        return $user->hasPermission('school_year.update')
+            || $user->role === 'admin';
+    }
+
+    /**
      * Determine whether the user can create or update school years.
      */
     public function manageYears(User $user): bool
     {
-        return $user->hasPermission('school_year.create')
-            || $user->hasPermission('school_year.update')
-            || $user->role === 'admin';
+        return $this->createYear($user) || $this->updateYear($user);
     }
 
     /**

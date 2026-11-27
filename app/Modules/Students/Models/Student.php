@@ -2,8 +2,8 @@
 
 namespace App\Modules\Students\Models;
 
-use App\Modules\AcademicStructure\Models\SchoolYear;
 use App\Modules\Attendance\Models\AttendanceEvent;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Enums\QrCodeStatus;
 use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\Students\Enums\StudentStatus;

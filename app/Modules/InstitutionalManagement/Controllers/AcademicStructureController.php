@@ -15,6 +15,7 @@ use App\Modules\InstitutionalManagement\Services\AcademicStructureService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,23 +26,116 @@ class AcademicStructureController extends Controller
     ) {}
 
     /**
-     * Educational structure hierarchy view (Nivel -> Grados -> Secciones con Turnos).
+     * Classrooms / sections independent view.
      */
-    public function index(): Response
+    public function classrooms(): Response
     {
         Gate::authorize('view', Institution::class);
 
-        $hierarchy = $this->service->getHierarchy();
-        $levels = EducationalLevel::active()->get();
-        $grades = Grade::with('level')->active()->orderBy('display_order')->get();
-        $shifts = SchoolShift::active()->get();
+        return Inertia::render('institutional/structure/Classrooms', $this->sharedStructurePayload());
+    }
 
-        return Inertia::render('institutional/AcademicStructure', [
-            'hierarchy' => $hierarchy,
-            'levels' => $levels,
-            'grades' => $grades,
-            'shifts' => $shifts,
+    /**
+     * Grades independent view.
+     */
+    public function grades(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Grades', $this->sharedStructurePayload());
+    }
+
+    /**
+     * Educational levels independent view.
+     */
+    public function levels(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Levels', $this->sharedStructurePayload());
+    }
+
+    /**
+     * School shifts independent view.
+     */
+    public function shifts(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Shifts', $this->sharedStructurePayload());
+    }
+
+    /**
+     * Shared payload for educational structure views.
+     *
+     * @return array<string, mixed>
+     */
+    protected function sharedStructurePayload(): array
+    {
+        return [
+            'hierarchy' => $this->service->getHierarchy(),
+            'levels' => EducationalLevel::active()->orderBy('id')->get(),
+            'grades' => Grade::with('level')->active()->orderBy('display_order')->get(),
+            'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
+        ];
+    }
+
+    /**
+     * Create Educational Level.
+     */
+    public function storeLevel(Request $request): RedirectResponse
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:20', 'unique:educational_levels,code'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $this->service->createLevel($validated, $request->user());
+
+        return back()->with('success', 'Nivel educativo creado correctamente.');
+    }
+
+    /**
+     * Update Educational Level.
+     */
+    public function updateLevel(Request $request, EducationalLevel $educationalLevel): RedirectResponse
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:20', Rule::unique('educational_levels', 'code')->ignore($educationalLevel->id)],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $this->service->updateLevel($educationalLevel, $validated, $request->user());
+
+            return back()->with('success', 'Nivel educativo actualizado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Delete Educational Level.
+     */
+    public function destroyLevel(EducationalLevel $educationalLevel): RedirectResponse
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        try {
+            $this->service->deleteLevel($educationalLevel, request()->user());
+
+            return back()->with('success', 'Nivel educativo eliminado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -69,9 +163,13 @@ class AcademicStructureController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $this->service->updateGrade($grade, $validated, $request->user());
+        try {
+            $this->service->updateGrade($grade, $validated, $request->user());
 
-        return back()->with('success', 'Grado académico actualizado correctamente.');
+            return back()->with('success', 'Grado académico actualizado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -107,9 +205,13 @@ class AcademicStructureController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $action->execute($validated, $request->user());
+        try {
+            $action->execute($validated, $request->user());
 
-        return back()->with('success', 'Sección o aula registrada correctamente.');
+            return back()->with('success', 'Sección o aula registrada correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['section' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -129,9 +231,29 @@ class AcademicStructureController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $this->service->updateClassroom($classroom, $validated, $request->user());
+        try {
+            $this->service->updateClassroom($classroom, $validated, $request->user());
 
-        return back()->with('success', 'Sección o aula actualizada correctamente.');
+            return back()->with('success', 'Sección o aula actualizada correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Delete Classroom / Section.
+     */
+    public function destroyClassroom(Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        try {
+            $this->service->deleteClassroom($classroom, request()->user());
+
+            return back()->with('success', 'Sección o aula eliminada correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -145,7 +267,7 @@ class AcademicStructureController extends Controller
             'name' => ['required', 'string', 'max:50'],
             'code' => ['required', 'string', 'max:20', 'unique:school_shifts,code'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'custom_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
             'custom_early_exit_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
             'description' => ['nullable', 'string'],
@@ -166,15 +288,19 @@ class AcademicStructureController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'custom_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
             'custom_early_exit_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
             'description' => ['nullable', 'string'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $this->service->updateShift($schoolShift, $validated, $request->user());
+        try {
+            $this->service->updateShift($schoolShift, $validated, $request->user());
 
-        return back()->with('success', 'Turno escolar actualizado correctamente.');
+            return back()->with('success', 'Turno escolar actualizado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 }

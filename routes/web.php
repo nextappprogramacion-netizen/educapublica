@@ -1,8 +1,5 @@
 <?php
 
-use App\Modules\AcademicStructure\Controllers\ClassroomController;
-use App\Modules\AcademicStructure\Controllers\EducationalLevelController;
-use App\Modules\AcademicStructure\Controllers\SchoolYearController;
 use App\Modules\Attendance\Controllers\AttendanceHistoryController;
 use App\Modules\Attendance\Controllers\AttendanceScanController;
 use App\Modules\InstitutionalManagement\Controllers\AcademicStructureController;
@@ -22,7 +19,7 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    // Módulo de Alumnos - Import & Export & Classrooms (must be declared before /{student})
+    // Módulo de Alumnos - Import & Export & CRUD (must be declared before /{student})
     Route::prefix('students')->name('students.')->group(function () {
         Route::get('export', [StudentController::class, 'export'])->name('export');
         Route::get('import', [StudentImportController::class, 'index'])->name('import.index');
@@ -30,21 +27,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
         Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
         Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
-
-        // Aulas (Grados y Secciones) bajo /students/classrooms
-        Route::get('classrooms', [ClassroomController::class, 'index'])->name('classrooms.index');
-        Route::post('classrooms', [ClassroomController::class, 'store'])->name('classrooms.store');
-        Route::put('classrooms/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
-
-        // Niveles Educativos bajo /students/levels
-        Route::get('levels', [EducationalLevelController::class, 'index'])->name('levels.index');
-        Route::post('levels', [EducationalLevelController::class, 'store'])->name('levels.store');
-        Route::put('levels/{level}', [EducationalLevelController::class, 'update'])->name('levels.update');
-
-        // Años Escolares bajo /students/school-years
-        Route::get('school-years', [SchoolYearController::class, 'index'])->name('school-years.index');
-        Route::post('school-years', [SchoolYearController::class, 'store'])->name('school-years.store');
-        Route::patch('school-years/{schoolYear}/activate', [SchoolYearController::class, 'activate'])->name('school-years.activate');
 
         Route::get('', [StudentController::class, 'index'])->name('index');
         Route::get('create', [StudentController::class, 'create'])->name('create');
@@ -56,24 +38,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Enrollments
         Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->name('enrollments.store');
-    });
-
-    // Módulo de Estructura Académica (Niveles, Aulas, Años Escolares)
-    Route::prefix('academic')->name('academic.')->group(function () {
-        // Redirección y compatibilidad hacia /students/levels
-        Route::get('levels', fn () => redirect()->route('students.levels.index'))->name('levels.index');
-        Route::post('levels', [EducationalLevelController::class, 'store'])->name('levels.store');
-        Route::put('levels/{level}', [EducationalLevelController::class, 'update'])->name('levels.update');
-
-        // Redirección y compatibilidad hacia /students/classrooms
-        Route::get('classrooms', fn () => redirect()->route('students.classrooms.index'))->name('classrooms.index');
-        Route::post('classrooms', [ClassroomController::class, 'store'])->name('classrooms.store');
-        Route::put('classrooms/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
-
-        // Redirección y compatibilidad hacia /students/school-years
-        Route::get('school-years', fn () => redirect()->route('students.school-years.index'))->name('school-years.index');
-        Route::post('school-years', [SchoolYearController::class, 'store'])->name('school-years.store');
-        Route::patch('school-years/{schoolYear}/activate', [SchoolYearController::class, 'activate'])->name('school-years.activate');
     });
 
     // Módulo de Identificación QR
@@ -110,8 +74,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // Módulo de Gestión Institucional
+    Route::redirect('institutional', '/institutional/structure/classrooms');
     Route::prefix('institutional')->name('institutional.')->group(function () {
-        Route::get('', [InstitutionController::class, 'dashboard'])->name('dashboard');
         Route::get('settings', [InstitutionController::class, 'edit'])->name('settings.edit');
         Route::post('settings', [InstitutionController::class, 'update'])->name('settings.update');
         Route::delete('settings/logo', [InstitutionController::class, 'deleteLogo'])->name('settings.logo.delete');
@@ -124,14 +88,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('school-years/{schoolYear}/close', [InstitutionalSchoolYearController::class, 'close'])->name('school-years.close');
         Route::patch('school-years/{schoolYear}/archive', [InstitutionalSchoolYearController::class, 'archive'])->name('school-years.archive');
 
-        // Estructura Educativa (Niveles, Grados, Secciones, Turnos)
-        Route::get('structure', [AcademicStructureController::class, 'index'])->name('structure.index');
+        // Estructura Educativa (Vistas independientes: Aulas, Grados, Niveles, Turnos)
+        Route::redirect('structure', '/institutional/structure/classrooms');
+        Route::get('structure/classrooms', [AcademicStructureController::class, 'classrooms'])->name('structure.classrooms');
+        Route::get('structure/grades', [AcademicStructureController::class, 'grades'])->name('structure.grades');
+        Route::get('structure/levels', [AcademicStructureController::class, 'levels'])->name('structure.levels');
+        Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])->name('structure.shifts');
+
+        Route::post('levels', [AcademicStructureController::class, 'storeLevel'])->name('levels.store');
+        Route::put('levels/{educationalLevel}', [AcademicStructureController::class, 'updateLevel'])->name('levels.update');
+        Route::delete('levels/{educationalLevel}', [AcademicStructureController::class, 'destroyLevel'])->name('levels.destroy');
+
         Route::post('grades', [AcademicStructureController::class, 'storeGrade'])->name('grades.store');
         Route::put('grades/{grade}', [AcademicStructureController::class, 'updateGrade'])->name('grades.update');
         Route::delete('grades/{grade}', [AcademicStructureController::class, 'destroyGrade'])->name('grades.destroy');
 
         Route::post('classrooms', [AcademicStructureController::class, 'storeClassroom'])->name('classrooms.store');
         Route::put('classrooms/{classroom}', [AcademicStructureController::class, 'updateClassroom'])->name('classrooms.update');
+        Route::delete('classrooms/{classroom}', [AcademicStructureController::class, 'destroyClassroom'])->name('classrooms.destroy');
 
         Route::post('shifts', [AcademicStructureController::class, 'storeShift'])->name('shifts.store');
         Route::put('shifts/{schoolShift}', [AcademicStructureController::class, 'updateShift'])->name('shifts.update');

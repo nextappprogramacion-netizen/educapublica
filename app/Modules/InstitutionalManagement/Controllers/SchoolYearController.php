@@ -47,7 +47,7 @@ class SchoolYearController extends Controller
         StoreSchoolYearRequest $request,
         CreateSchoolYear $action
     ): RedirectResponse {
-        Gate::authorize('manageYears', Institution::class);
+        Gate::authorize('createYear', Institution::class);
 
         $action->execute($request->validated(), $request->user());
 
@@ -61,7 +61,7 @@ class SchoolYearController extends Controller
         UpdateSchoolYearRequest $request,
         SchoolYear $schoolYear
     ): RedirectResponse {
-        Gate::authorize('manageYears', Institution::class);
+        Gate::authorize('updateYear', Institution::class);
 
         $this->service->updateYear($schoolYear, $request->validated(), $request->user());
 
@@ -96,11 +96,15 @@ class SchoolYearController extends Controller
      */
     public function close(Request $request, SchoolYear $schoolYear): RedirectResponse
     {
-        Gate::authorize('manageYears', Institution::class);
+        Gate::authorize('updateYear', Institution::class);
 
-        $this->service->closeYear($schoolYear, $request->user(), $request->input('reason'));
+        try {
+            $this->service->closeYear($schoolYear, $request->user(), $request->input('reason'));
 
-        return back()->with('success', "El año escolar {$schoolYear->name} ha sido cerrado.");
+            return back()->with('success', "El año escolar {$schoolYear->name} ha sido cerrado.");
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -108,10 +112,14 @@ class SchoolYearController extends Controller
      */
     public function archive(Request $request, SchoolYear $schoolYear): RedirectResponse
     {
-        Gate::authorize('manageYears', Institution::class);
+        Gate::authorize('updateYear', Institution::class);
 
-        $this->service->archiveYear($schoolYear, $request->user());
+        try {
+            $this->service->archiveYear($schoolYear, $request->user());
 
-        return back()->with('success', "El año escolar {$schoolYear->name} ha sido archivado.");
+            return back()->with('success', "El año escolar {$schoolYear->name} ha sido archivado.");
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 }

@@ -35,10 +35,12 @@ class SchoolCalendarService
 
         // Check if within active current school year
         $currentYear = SchoolYear::where('is_current', true)->first();
-        if ($currentYear) {
-            if ($dateString < $currentYear->starts_at->toDateString() || $dateString > $currentYear->ends_at->toDateString()) {
-                return false;
-            }
+        if (! $currentYear) {
+            return false;
+        }
+
+        if ($dateString < $currentYear->starts_at->toDateString() || $dateString > $currentYear->ends_at->toDateString()) {
+            return false;
         }
 
         // Check if there are any events affecting attendance on this date (holiday, vacation, suspension)
@@ -46,7 +48,7 @@ class SchoolCalendarService
     }
 
     /**
-     * Get all active calendar events for a specific date.
+     * Get all active calendar events for a specific date within the current school year.
      *
      * @return Collection<int, SchoolCalendarEvent>
      */
@@ -56,18 +58,26 @@ class SchoolCalendarService
 
         return SchoolCalendarEvent::with('calendar.schoolYear')
             ->active()
+            ->whereHas('calendar', function ($q) {
+                $q->where('status', 'ACTIVE')
+                    ->whereHas('schoolYear', fn ($sq) => $sq->where('is_current', true));
+            })
             ->onDate($dateString)
             ->get();
     }
 
     /**
-     * Check if a given date has active events affecting student attendance.
+     * Check if a given date has active events affecting student attendance in the current school year.
      */
     public function isAttendanceAffected(CarbonInterface $date): bool
     {
         $dateString = Carbon::parse($date)->setTimezone('America/Lima')->toDateString();
 
         return SchoolCalendarEvent::active()
+            ->whereHas('calendar', function ($q) {
+                $q->where('status', 'ACTIVE')
+                    ->whereHas('schoolYear', fn ($sq) => $sq->where('is_current', true));
+            })
             ->onDate($dateString)
             ->where('affects_attendance', true)
             ->exists();
@@ -78,8 +88,13 @@ class SchoolCalendarService
      *
      * @return Collection<int, SchoolCalendarEvent>
      */
-    public function getEventsForMonth(int $year, int $month, ?int $schoolYearId = null): Collection
-    {
+    public function getEventsForMonth(
+        int $year,
+        int $month,
+        ?int $schoolYearId = null,
+        ?string $eventType = null,
+        ?string $scope = null
+    ): Collection {
         $startOfMonth = Carbon::createFromDate($year, $month, 1, 'America/Lima')->startOfMonth()->toDateString();
         $endOfMonth = Carbon::createFromDate($year, $month, 1, 'America/Lima')->endOfMonth()->toDateString();
 
@@ -90,7 +105,15 @@ class SchoolCalendarService
             ->orderBy('start_date');
 
         if ($schoolYearId) {
-            $query->whereHas('calendar', fn ($q) => $q->where('school_year_id', $schoolYearId));
+            $query->whereHas('calendar', fn ($q) => $q->where('school_year_id', $schoolYearId)->where('status', 'ACTIVE'));
+        }
+
+        if ($eventType) {
+            $query->where('event_type', $eventType);
+        }
+
+        if ($scope) {
+            $query->where('scope', $scope);
         }
 
         return $query->get();

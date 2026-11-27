@@ -4,8 +4,10 @@ namespace App\Modules\InstitutionalManagement\Requests;
 
 use App\Modules\InstitutionalManagement\Enums\SchoolCalendarEventType;
 use App\Modules\InstitutionalManagement\Enums\SchoolHolidayScope;
+use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreCalendarEventRequest extends FormRequest
 {
@@ -32,6 +34,47 @@ class StoreCalendarEventRequest extends FormRequest
             'end_time' => ['nullable', 'date_format:H:i'],
             'affects_attendance' => ['nullable', 'boolean'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v) {
+            $calendarId = $this->input('school_calendar_id');
+            $startDate = $this->input('start_date');
+            $endDate = $this->input('end_date');
+
+            if ($calendarId && $startDate && $endDate) {
+                $calendar = SchoolCalendar::with('schoolYear')->find($calendarId);
+                if ($calendar?->schoolYear) {
+                    $yearStart = $calendar->schoolYear->starts_at->toDateString();
+                    $yearEnd = $calendar->schoolYear->ends_at->toDateString();
+
+                    if ($startDate < $yearStart || $startDate > $yearEnd) {
+                        $v->errors()->add('start_date', "La fecha de inicio debe estar dentro del año escolar ({$calendar->schoolYear->name}: {$yearStart} al {$yearEnd}).");
+                    }
+                    if ($endDate < $yearStart || $endDate > $yearEnd) {
+                        $v->errors()->add('end_date', "La fecha de fin debe estar dentro del año escolar ({$calendar->schoolYear->name}: {$yearStart} al {$yearEnd}).");
+                    }
+                }
+            }
+
+            $isAllDay = $this->has('is_all_day') ? $this->boolean('is_all_day') : true;
+            $startTime = $this->input('start_time');
+            $endTime = $this->input('end_time');
+
+            if (! $isAllDay) {
+                if (! $startTime) {
+                    $v->errors()->add('start_time', 'La hora de inicio es obligatoria cuando el evento no es de todo el día.');
+                }
+                if (! $endTime) {
+                    $v->errors()->add('end_time', 'La hora de fin es obligatoria cuando el evento no es de todo el día.');
+                }
+            }
+
+            if ($startTime && $endTime && $endTime <= $startTime) {
+                $v->errors()->add('end_time', 'La hora de fin debe ser posterior a la hora de inicio.');
+            }
+        });
     }
 
     /**

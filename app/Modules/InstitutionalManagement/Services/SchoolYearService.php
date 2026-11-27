@@ -42,7 +42,7 @@ class SchoolYearService
     public function createYear(array $data, ?User $user = null): SchoolYear
     {
         return DB::transaction(function () use ($data, $user) {
-            $data['status'] = $data['status'] ?? SchoolYearStatus::DRAFT->value;
+            $data['status'] = SchoolYearStatus::DRAFT->value;
             $data['is_current'] = false;
             $data['is_active'] = false;
 
@@ -79,8 +79,8 @@ class SchoolYearService
         return DB::transaction(function () use ($year, $data, $user) {
             $oldValues = $year->toArray();
 
-            // Prevent changing is_current via basic update (must use activateYear)
-            unset($data['is_current'], $data['is_active']);
+            // Prevent changing lifecycle flags via basic update (must use activateYear / closeYear / archiveYear)
+            unset($data['is_current'], $data['is_active'], $data['status']);
 
             $year->update($data);
 
@@ -113,20 +113,33 @@ class SchoolYearService
                 ->first();
 
             if ($previousCurrent) {
+                $previousOldValues = [
+                    'is_current' => $previousCurrent->is_current,
+                    'is_active' => $previousCurrent->is_active,
+                    'status' => $previousCurrent->status->value,
+                ];
+
                 $previousCurrent->update([
                     'is_current' => false,
                     'is_active' => false,
+                    'status' => SchoolYearStatus::CLOSED,
                 ]);
 
                 $this->auditService->log(
                     action: 'DEACTIVATE_SCHOOL_YEAR',
                     auditable: $previousCurrent,
-                    oldValues: ['is_current' => true, 'is_active' => true],
-                    newValues: ['is_current' => false, 'is_active' => false],
+                    oldValues: $previousOldValues,
+                    newValues: ['is_current' => false, 'is_active' => false, 'status' => SchoolYearStatus::CLOSED->value],
                     user: $user,
                     reason: "Desactivado por activación del año escolar {$year->name}"
                 );
             }
+
+            $oldYearValues = [
+                'is_current' => $year->is_current,
+                'is_active' => $year->is_active,
+                'status' => $year->status->value,
+            ];
 
             $year->update([
                 'is_current' => true,
@@ -137,8 +150,8 @@ class SchoolYearService
             $this->auditService->log(
                 action: 'ACTIVATE_SCHOOL_YEAR',
                 auditable: $year,
-                oldValues: ['is_current' => false, 'is_active' => false],
-                newValues: ['is_current' => true, 'is_active' => true, 'status' => 'ACTIVE'],
+                oldValues: $oldYearValues,
+                newValues: ['is_current' => true, 'is_active' => true, 'status' => SchoolYearStatus::ACTIVE->value],
                 user: $user,
                 reason: $reason ?? "Activación del año escolar {$year->name} como año lectivo vigente"
             );
@@ -153,6 +166,16 @@ class SchoolYearService
     public function closeYear(SchoolYear $year, ?User $user = null, ?string $reason = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $user, $reason) {
+            if ($year->status === SchoolYearStatus::ARCHIVED) {
+                throw new InvalidArgumentException('No se puede cerrar un año escolar que ya se encuentra archivado.');
+            }
+
+            $oldValues = [
+                'status' => $year->status->value,
+                'is_current' => $year->is_current,
+                'is_active' => $year->is_active,
+            ];
+
             $year->update([
                 'status' => SchoolYearStatus::CLOSED,
                 'is_current' => false,
@@ -162,8 +185,8 @@ class SchoolYearService
             $this->auditService->log(
                 action: 'CLOSE_SCHOOL_YEAR',
                 auditable: $year,
-                oldValues: ['status' => 'ACTIVE'],
-                newValues: ['status' => 'CLOSED', 'is_current' => false],
+                oldValues: $oldValues,
+                newValues: ['status' => SchoolYearStatus::CLOSED->value, 'is_current' => false, 'is_active' => false],
                 user: $user,
                 reason: $reason ?? "Cierre formal del año escolar {$year->name}"
             );
@@ -178,6 +201,16 @@ class SchoolYearService
     public function archiveYear(SchoolYear $year, ?User $user = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $user) {
+            if ($year->is_current) {
+                throw new InvalidArgumentException('No se puede archivar el año escolar vigente. Ciérrelo o active otro año primero.');
+            }
+
+            $oldValues = [
+                'status' => $year->status->value,
+                'is_current' => $year->is_current,
+                'is_active' => $year->is_active,
+            ];
+
             $year->update([
                 'status' => SchoolYearStatus::ARCHIVED,
                 'is_current' => false,
@@ -187,8 +220,8 @@ class SchoolYearService
             $this->auditService->log(
                 action: 'ARCHIVE_SCHOOL_YEAR',
                 auditable: $year,
-                oldValues: ['status' => $year->getOriginal('status')],
-                newValues: ['status' => 'ARCHIVED'],
+                oldValues: $oldValues,
+                newValues: ['status' => SchoolYearStatus::ARCHIVED->value, 'is_current' => false, 'is_active' => false],
                 user: $user,
                 reason: "Archivado del año escolar {$year->name}"
             );

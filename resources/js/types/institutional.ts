@@ -25,6 +25,7 @@ export interface Institution {
     logo_path?: string | null;
     logo_url?: string | null;
     is_active: boolean;
+    created_at?: string | null;
 }
 
 export type SchoolYearStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'ARCHIVED';

@@ -61,26 +61,40 @@ class InstitutionService
                 'unclosed_departure_policy',
             ]);
 
-            if ($logo) {
-                // Delete old logo if exists
-                if ($institution->logo_path && Storage::disk('public')->exists($institution->logo_path)) {
-                    Storage::disk('public')->delete($institution->logo_path);
-                }
+            $oldLogoPath = $institution->logo_path;
+            $newLogoPath = null;
 
-                $path = $logo->store('institution/logo', 'public');
-                $data['logo_path'] = $path;
+            if ($logo) {
+                $newLogoPath = $logo->store('institution/logo', 'public');
+                $data['logo_path'] = $newLogoPath;
             }
 
-            $institution->update($data);
+            try {
+                $institution->update($data);
 
-            $this->auditService->log(
-                action: 'UPDATE_INSTITUTION',
-                auditable: $institution,
-                oldValues: $oldValues,
-                newValues: $institution->only(array_keys($oldValues)),
-                user: $user,
-                reason: $reason
-            );
+                $this->auditService->log(
+                    action: 'UPDATE_INSTITUTION',
+                    auditable: $institution,
+                    oldValues: $oldValues,
+                    newValues: $institution->only(array_keys($oldValues)),
+                    user: $user,
+                    reason: $reason
+                );
+            } catch (\Throwable $e) {
+                if ($newLogoPath && Storage::disk('public')->exists($newLogoPath)) {
+                    Storage::disk('public')->delete($newLogoPath);
+                }
+
+                throw $e;
+            }
+
+            if ($newLogoPath && $oldLogoPath && $oldLogoPath !== $newLogoPath) {
+                DB::afterCommit(function () use ($oldLogoPath) {
+                    if (Storage::disk('public')->exists($oldLogoPath)) {
+                        Storage::disk('public')->delete($oldLogoPath);
+                    }
+                });
+            }
 
             return $institution;
         });
@@ -93,21 +107,26 @@ class InstitutionService
     {
         return DB::transaction(function () use ($user) {
             $institution = $this->getInstitution();
-
-            if ($institution->logo_path && Storage::disk('public')->exists($institution->logo_path)) {
-                Storage::disk('public')->delete($institution->logo_path);
-            }
+            $oldLogoPath = $institution->logo_path;
 
             $institution->update(['logo_path' => null]);
 
             $this->auditService->log(
                 action: 'DELETE_INSTITUTION_LOGO',
                 auditable: $institution,
-                oldValues: ['logo_path' => $institution->getOriginal('logo_path')],
+                oldValues: ['logo_path' => $oldLogoPath],
                 newValues: ['logo_path' => null],
                 user: $user,
                 reason: 'Eliminación del logo institucional'
             );
+
+            if ($oldLogoPath) {
+                DB::afterCommit(function () use ($oldLogoPath) {
+                    if (Storage::disk('public')->exists($oldLogoPath)) {
+                        Storage::disk('public')->delete($oldLogoPath);
+                    }
+                });
+            }
 
             return $institution;
         });

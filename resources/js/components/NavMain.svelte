@@ -48,9 +48,15 @@
                 {#each section.items as item (toUrl(item.href))}
                     {@const resolvedHref = toUrl(item.href)}
                     {@const isActive =
-                        resolvedHref === '/dashboard' || resolvedHref === '/'
+                        item.isActive ??
+                        (resolvedHref === '/dashboard' || resolvedHref === '/'
                             ? url.isCurrentUrl(item.href, url.currentUrl)
-                            : url.isCurrentOrParentUrl(item.href, url.currentUrl)}
+                            : resolvedHref.startsWith('/institutional/')
+                              ? url.currentUrl.startsWith('/institutional')
+                              : url.isCurrentOrParentUrl(
+                                    item.href,
+                                    url.currentUrl,
+                                ))}
                     <Link
                         href={resolvedHref}
                         class={isActive

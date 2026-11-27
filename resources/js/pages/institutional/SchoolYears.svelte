@@ -5,27 +5,23 @@
         breadcrumbs: [
             {
                 title: 'Gestión Institucional',
-                href: institutionalRoutes.dashboard(),
-            },
-            {
-                title: 'Años Escolares',
-                href: institutionalRoutes.schoolYears.index(),
+                href: institutionalRoutes.structure.classrooms(),
             },
         ],
     };
 </script>
 
 <script lang="ts">
-    import { router, useForm } from '@inertiajs/svelte';
+    import { Link, page, router, useForm } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import Archive from '@lucide/svelte/icons/archive';
-    import Calendar from '@lucide/svelte/icons/calendar';
     import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+    import List from '@lucide/svelte/icons/list';
     import Lock from '@lucide/svelte/icons/lock';
-    import Plus from '@lucide/svelte/icons/plus';
-    import ShieldAlert from '@lucide/svelte/icons/shield-alert';
-    import Users from '@lucide/svelte/icons/users';
+    import Pencil from '@lucide/svelte/icons/pencil';
+    import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
     import { formatLocalDate, toUrl } from '@/lib/utils';
@@ -39,7 +35,24 @@
         currentYear?: SchoolYear | null;
     } = $props();
 
-    // Create Modal State
+    type StatusFilter = 'ALL' | 'ACTIVE' | 'DRAFT' | 'CLOSED' | 'ARCHIVED';
+    let statusFilter = $state<StatusFilter>('ALL');
+    let searchQuery = $state<string>('');
+    let viewMode = $state<'list' | 'kanban'>('list');
+
+    let dismissedError = $state<string | null>(null);
+    const rawPageError = $derived(
+        (page.props.errors as Record<string, string> | undefined)?.error ?? null,
+    );
+    const pageError = $derived(
+        rawPageError && rawPageError !== dismissedError ? rawPageError : null,
+    );
+
+    $effect(() => {
+        if (!rawPageError) dismissedError = null;
+    });
+
+    // Modals
     let showCreateModal = $state<boolean>(false);
     const createForm = useForm({
         name: '',
@@ -50,7 +63,6 @@
         enrollment_end_date: '',
     });
 
-    // Edit Modal State
     let editingYear = $state<SchoolYear | null>(null);
     const editForm = useForm({
         name: '',
@@ -60,18 +72,92 @@
         enrollment_end_date: '',
     });
 
-    // Activation Confirmation Modal State
     let activatingYear = $state<SchoolYear | null>(null);
     let activationReason = $state<string>('');
     let isActivating = $state<boolean>(false);
 
+    let closingYear = $state<SchoolYear | null>(null);
+    let closeReason = $state<string>('');
+    let isClosing = $state<boolean>(false);
+
+    let archivingYear = $state<SchoolYear | null>(null);
+    let isArchiving = $state<boolean>(false);
+
+    function getStatusStyle(year: SchoolYear) {
+        if (year.is_current || year.status === 'ACTIVE') {
+            return {
+                label: year.is_current ? 'Vigente' : 'Activo',
+                badge: 'bg-[#e6f6f5] text-[#007a78] border-[#b3e5e4]',
+                borderLeft: 'border-l-[#00A09D]',
+            };
+        }
+        if (year.status === 'DRAFT') {
+            return {
+                label: 'Borrador',
+                badge: 'bg-amber-50 text-amber-800 border-amber-200',
+                borderLeft: 'border-l-amber-500',
+            };
+        }
+        if (year.status === 'CLOSED') {
+            return {
+                label: 'Cerrado',
+                badge: 'bg-[#f4eef2] text-[#714B67] border-[#dcccd7]',
+                borderLeft: 'border-l-[#714B67]',
+            };
+        }
+        return {
+            label: 'Archivado',
+            badge: 'bg-[#e9ecef] text-[#6c757d] border-[#ced4da]',
+            borderLeft: 'border-l-[#adb5bd]',
+        };
+    }
+
+    const filteredYears = $derived.by(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return years.filter((y) => {
+            if (statusFilter === 'ACTIVE' && !(y.status === 'ACTIVE' || y.is_current)) {
+                return false;
+            }
+            if (
+                statusFilter !== 'ALL' &&
+                statusFilter !== 'ACTIVE' &&
+                y.status !== statusFilter
+            ) {
+                return false;
+            }
+            if (!q) return true;
+            return (
+                y.name.toLowerCase().includes(q) ||
+                (y.code ?? '').toLowerCase().includes(q)
+            );
+        });
+    });
+
+    function handleWindowKeydown(e: KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        if (activatingYear && !isActivating) activatingYear = null;
+        else if (closingYear && !isClosing) closingYear = null;
+        else if (archivingYear && !isArchiving) archivingYear = null;
+        else if (editingYear && !editForm.processing) editingYear = null;
+        else if (showCreateModal && !createForm.processing) showCreateModal = false;
+    }
+
+    function openCreateModal() {
+        createForm.clearErrors();
+        createForm.reset();
+        showCreateModal = true;
+    }
+
     function openEditModal(year: SchoolYear) {
         editingYear = year;
+        editForm.clearErrors();
         editForm.name = year.name;
-        editForm.starts_at = year.starts_at;
-        editForm.ends_at = year.ends_at;
-        editForm.enrollment_start_date = year.enrollment_start_date || '';
-        editForm.enrollment_end_date = year.enrollment_end_date || '';
+        editForm.starts_at = year.starts_at?.substring(0, 10) ?? '';
+        editForm.ends_at = year.ends_at?.substring(0, 10) ?? '';
+        editForm.enrollment_start_date =
+            year.enrollment_start_date?.substring(0, 10) ?? '';
+        editForm.enrollment_end_date =
+            year.enrollment_end_date?.substring(0, 10) ?? '';
     }
 
     function handleCreate(e: Event) {
@@ -88,359 +174,595 @@
     function handleUpdate(e: Event) {
         e.preventDefault();
         if (!editingYear) return;
-
-        editForm.put(toUrl(institutionalRoutes.schoolYears.update({ schoolYear: editingYear.id })), {
-            preserveScroll: true,
-            onSuccess: () => {
-                editingYear = null;
+        editForm.put(
+            toUrl(
+                institutionalRoutes.schoolYears.update({
+                    schoolYear: editingYear.id,
+                }),
+            ),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    editingYear = null;
+                },
             },
-        });
+        );
     }
 
     function confirmActivation() {
         if (!activatingYear) return;
-
         isActivating = true;
-        router.patch(toUrl(institutionalRoutes.schoolYears.activate({ schoolYear: activatingYear.id })), {
-            reason: activationReason || undefined,
-        }, {
-            preserveScroll: true,
-            onSuccess: () => {
-                activatingYear = null;
-                activationReason = '';
+        router.patch(
+            toUrl(
+                institutionalRoutes.schoolYears.activate({
+                    schoolYear: activatingYear.id,
+                }),
+            ),
+            { reason: activationReason.trim() || undefined },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    activatingYear = null;
+                    activationReason = '';
+                },
+                onFinish: () => {
+                    isActivating = false;
+                },
             },
-            onFinish: () => {
-                isActivating = false;
-            },
-        });
+        );
     }
 
-    function handleCloseYear(year: SchoolYear) {
-        if (!confirm(`¿Está seguro de cerrar el año escolar ${year.name}? Los años cerrados no permiten nuevas matrículas habituales.`)) return;
-
-        router.patch(toUrl(institutionalRoutes.schoolYears.close({ schoolYear: year.id })), {}, {
-            preserveScroll: true,
-        });
+    function confirmCloseYear() {
+        if (!closingYear) return;
+        isClosing = true;
+        router.patch(
+            toUrl(
+                institutionalRoutes.schoolYears.close({
+                    schoolYear: closingYear.id,
+                }),
+            ),
+            { reason: closeReason.trim() || undefined },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    closingYear = null;
+                    closeReason = '';
+                },
+                onFinish: () => {
+                    isClosing = false;
+                },
+            },
+        );
     }
 
-    function handleArchiveYear(year: SchoolYear) {
-        if (!confirm(`¿Está seguro de archivar el año escolar ${year.name}?`)) return;
-
-        router.patch(toUrl(institutionalRoutes.schoolYears.archive({ schoolYear: year.id })), {}, {
-            preserveScroll: true,
-        });
+    function confirmArchiveYear() {
+        if (!archivingYear) return;
+        isArchiving = true;
+        router.patch(
+            toUrl(
+                institutionalRoutes.schoolYears.archive({
+                    schoolYear: archivingYear.id,
+                }),
+            ),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    archivingYear = null;
+                },
+                onFinish: () => {
+                    isArchiving = false;
+                },
+            },
+        );
     }
 </script>
 
-<AppHead title="Años Escolares - Gestión Institucional" />
+<svelte:window onkeydown={handleWindowKeydown} />
 
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-neutral-900 dark:text-white">
-                Años Escolares
-            </h1>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Periodos lectivos académicos. Solo puede existir un único año escolar vigente a la vez.
-            </p>
-        </div>
-        <button
-            type="button"
-            onclick={() => showCreateModal = true}
-            class="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-100"
+<AppHead title="Años Escolares" />
+
+<div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950">
+    <!-- Odoo 13 Control Panel -->
+    <div
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <div
+            class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between"
         >
-            <Plus class="h-4 w-4" />
-            <span>Crear Año Escolar</span>
-        </button>
+            <div class="flex items-center gap-2 text-[17px]">
+                <h1 class="font-medium text-[#4c4c4c] dark:text-white">
+                    Años Escolares
+                </h1>
+                {#if currentYear}
+                    <span
+                        class="bg-[#e6f6f5] px-2 py-0.5 text-[11px] font-semibold text-[#007a78]"
+                    >
+                        Vigente: {currentYear.name}
+                    </span>
+                {/if}
+            </div>
+
+            <!-- Odoo Search View -->
+            <div
+                class="flex min-h-[30px] w-full flex-wrap items-center gap-1 border-b border-[#ced4da] pb-0.5 focus-within:border-[#00A09D] md:max-w-md dark:border-neutral-700"
+            >
+                {#if statusFilter !== 'ALL'}
+                    <span
+                        class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[11px]"
+                    >
+                        <span
+                            class="bg-[#714B67] px-1.5 py-0.5 font-medium text-white"
+                        >
+                            Estado
+                        </span>
+                        <span class="bg-[#f8f9fa] px-1.5 py-0.5 text-[#4c4c4c]">
+                            {statusFilter}
+                        </span>
+                        <button
+                            type="button"
+                            onclick={() => (statusFilter = 'ALL')}
+                            class="bg-[#f8f9fa] px-1 py-0.5 text-[#6c757d] hover:text-rose-600"
+                        >
+                            ×
+                        </button>
+                    </span>
+                {/if}
+                <input
+                    type="search"
+                    bind:value={searchQuery}
+                    placeholder="Buscar año escolar..."
+                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
+                />
+                <Search class="h-3.5 w-3.5 text-[#6c757d]" />
+            </div>
+        </div>
+
+        <div
+            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        >
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    onclick={openCreateModal}
+                    class="bg-[#00A09D] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
+                >
+                    Crear
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                    aria-label="Filtrar por estado"
+                    bind:value={statusFilter}
+                    class="border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                >
+                    <option value="ALL">Estado: Todos ({years.length})</option>
+                    <option value="ACTIVE">Vigente / Activos</option>
+                    <option value="DRAFT">Borrador</option>
+                    <option value="CLOSED">Cerrados</option>
+                    <option value="ARCHIVED">Archivados</option>
+                </select>
+
+                <span class="tabular-nums text-[#6c757d]">
+                    {filteredYears.length} / {years.length}
+                </span>
+
+                <div
+                    class="inline-flex overflow-hidden border border-[#ced4da] dark:border-neutral-700"
+                >
+                    <button
+                        type="button"
+                        onclick={() => (viewMode = 'list')}
+                        title="Vista Lista"
+                        class="flex h-6 w-7 items-center justify-center {viewMode ===
+                        'list'
+                            ? 'bg-[#e9ecef] text-[#4c4c4c] dark:bg-neutral-700 dark:text-white'
+                            : 'bg-white text-[#6c757d] dark:bg-neutral-800'}"
+                    >
+                        <List class="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (viewMode = 'kanban')}
+                        title="Vista Kanban"
+                        class="flex h-6 w-7 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
+                        'kanban'
+                            ? 'bg-[#e9ecef] text-[#4c4c4c] dark:bg-neutral-700 dark:text-white'
+                            : 'bg-white text-[#6c757d] dark:bg-neutral-800'}"
+                    >
+                        <LayoutGrid class="h-3.5 w-3.5" />
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Active Year Alert Banner -->
-    {#if currentYear}
-        <div class="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-            <div class="flex items-center gap-3">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-                    <CheckCircle2 class="h-5 w-5" />
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                            Año Escolar Vigente
-                        </span>
-                        <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                            Activo
-                        </span>
-                    </div>
-                    <h3 class="text-lg font-black text-emerald-950 dark:text-emerald-100">
-                        {currentYear.name} ({formatLocalDate(currentYear.starts_at)} al {formatLocalDate(currentYear.ends_at)})
-                    </h3>
-                </div>
+    {#if pageError}
+        <div
+            role="alert"
+            class="flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 md:px-6"
+        >
+            <div class="flex items-center gap-2">
+                <AlertCircle class="h-4 w-4 text-rose-600" />
+                <span>{pageError}</span>
             </div>
-            <div class="text-right text-xs text-emerald-800 dark:text-emerald-400 font-medium hidden sm:block">
-                Matrículas registradas: <strong>{currentYear.enrollments_count || 0} alumnos</strong>
-            </div>
-        </div>
-    {:else}
-        <div class="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertCircle class="h-5 w-5 text-amber-600 shrink-0" />
-            <span>No hay ningún año escolar marcado como vigente actualmente. Active uno de los años del listado para habilitar operaciones lectivas.</span>
+            <button
+                type="button"
+                onclick={() => (dismissedError = rawPageError)}
+            >
+                <X class="h-4 w-4" />
+            </button>
         </div>
     {/if}
 
-    <!-- Years Table / Cards -->
-    <div class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-        <table class="w-full text-left text-xs">
-            <thead class="border-b border-neutral-200 bg-neutral-50 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:border-neutral-800 dark:bg-neutral-800/50 dark:text-neutral-400">
-                <tr>
-                    <th class="px-4 py-3">Año / Nombre</th>
-                    <th class="px-4 py-3">Periodo Lectivo</th>
-                    <th class="px-4 py-3">Matrículas</th>
-                    <th class="px-4 py-3">Estado</th>
-                    <th class="px-4 py-3">Vigencia</th>
-                    <th class="px-4 py-3 text-right">Acciones</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800">
-                {#if years.length === 0}
-                    <tr>
-                        <td colspan="6" class="py-12 text-center text-neutral-400">
-                            No se han registrado años escolares.
-                        </td>
-                    </tr>
-                {:else}
-                    {#each years as year (year.id)}
-                        <tr class="transition-colors hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30 {year.is_current ? 'bg-emerald-50/20 dark:bg-emerald-950/10 font-medium' : ''}">
-                            <!-- Name -->
-                            <td class="px-4 py-3.5">
-                                <div class="font-bold text-sm text-neutral-900 dark:text-white">
-                                    {year.name}
-                                </div>
-                                {#if year.code && year.code !== year.name}
-                                    <span class="text-[10px] font-mono text-neutral-400">Cód: {year.code}</span>
-                                {/if}
-                            </td>
-
-                            <!-- Periodo -->
-                            <td class="px-4 py-3.5">
-                                <div class="font-medium text-neutral-900 dark:text-white">
-                                    {formatLocalDate(year.starts_at)} al {formatLocalDate(year.ends_at)}
-                                </div>
-                                {#if year.enrollment_start_date}
-                                    <div class="text-[10px] text-neutral-500 dark:text-neutral-400">
-                                        Matrículas: {formatLocalDate(year.enrollment_start_date)} al {formatLocalDate(year.enrollment_end_date)}
-                                    </div>
-                                {/if}
-                            </td>
-
-                            <!-- Matrículas -->
-                            <td class="px-4 py-3.5">
-                                <div class="flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
-                                    <Users class="h-3.5 w-3.5 text-neutral-400" />
-                                    <span>{year.enrollments_count || 0} alumnos</span>
-                                </div>
-                            </td>
-
-                            <!-- Estado -->
-                            <td class="px-4 py-3.5">
-                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {year.status === 'ACTIVE'
-                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                    : year.status === 'DRAFT'
-                                    ? 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
-                                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'}">
-                                    {year.status}
-                                </span>
-                            </td>
-
-                            <!-- Vigencia -->
-                            <td class="px-4 py-3.5">
-                                {#if year.is_current}
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-xs">
-                                        <CheckCircle2 class="h-3 w-3" />
-                                        VIGENTE
-                                    </span>
-                                {:else}
-                                    <span class="text-[11px] text-neutral-400">No vigente</span>
-                                {/if}
-                            </td>
-
-                            <!-- Actions -->
-                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                                <div class="flex items-center justify-end gap-1.5">
-                                    {#if !year.is_current && year.status !== 'CLOSED' && year.status !== 'ARCHIVED'}
-                                        <button
-                                            type="button"
-                                            onclick={() => activatingYear = year}
-                                            class="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-emerald-700"
-                                        >
-                                            Activar Vigencia
-                                        </button>
-                                    {/if}
-
-                                    <button
-                                        type="button"
-                                        onclick={() => openEditModal(year)}
-                                        class="rounded-md border border-neutral-200 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                                    >
-                                        Editar
-                                    </button>
-
-                                    {#if year.status === 'ACTIVE' && !year.is_current}
-                                        <button
-                                            type="button"
-                                            onclick={() => handleCloseYear(year)}
-                                            class="rounded-md border border-neutral-200 px-2 py-1 text-[11px] text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-400"
-                                            title="Cerrar Año"
-                                        >
-                                            <Lock class="h-3.5 w-3.5" />
-                                        </button>
-                                    {/if}
-
-                                    {#if year.status === 'CLOSED'}
-                                        <button
-                                            type="button"
-                                            onclick={() => handleArchiveYear(year)}
-                                            class="rounded-md border border-neutral-200 px-2 py-1 text-[11px] text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-400"
-                                            title="Archivar Año"
-                                        >
-                                            <Archive class="h-3.5 w-3.5" />
-                                        </button>
-                                    {/if}
-                                </div>
-                            </td>
+    <!-- Content -->
+    <div class="min-h-0 flex-1 overflow-y-auto">
+        {#if viewMode === 'list'}
+            <div class="min-h-full bg-white dark:bg-neutral-900">
+                <div class="overflow-x-auto">
+                    <table
+                        class="w-full min-w-[720px] border-collapse text-left text-[13px]"
+                    >
+                        <thead class="sticky top-0 z-10">
+                        <tr
+                            class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[12px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-200"
+                        >
+                            <th class="px-4 py-2.5">Año Escolar</th>
+                            <th class="px-4 py-2.5">Periodo Lectivo</th>
+                            <th class="px-4 py-2.5">Matrícula</th>
+                            <th class="px-4 py-2.5">Matrículas</th>
+                            <th class="px-4 py-2.5">Estado</th>
+                            <th class="px-4 py-2.5 text-right">Acciones</th>
                         </tr>
-                    {/each}
-                {/if}
-            </tbody>
-        </table>
+                    </thead>
+                    <tbody
+                        class="divide-y divide-[#eceef0] dark:divide-neutral-800"
+                    >
+                        {#each filteredYears as sy (sy.id)}
+                            {@const st = getStatusStyle(sy)}
+                            <tr
+                                class="even:bg-[#fcfcfc] hover:bg-[#eef7f7]/60 dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/50"
+                            >
+                                <td
+                                    class="px-4 py-2.5 font-bold text-[#212529] dark:text-white"
+                                >
+                                    {sy.name}
+                                    {#if sy.code && sy.code !== sy.name}
+                                        <span
+                                            class="ml-1.5 font-mono text-xs font-normal text-[#6c757d]"
+                                        >
+                                            ({sy.code})
+                                        </span>
+                                    {/if}
+                                </td>
+                                <td class="px-4 py-2.5 text-xs text-[#4c4c4c] dark:text-neutral-300">
+                                    {formatLocalDate(sy.starts_at)} – {formatLocalDate(
+                                        sy.ends_at,
+                                    )}
+                                </td>
+                                <td class="px-4 py-2.5 text-xs text-[#6c757d]">
+                                    {#if sy.enrollment_start_date}
+                                        {formatLocalDate(
+                                            sy.enrollment_start_date,
+                                        )} – {formatLocalDate(
+                                            sy.enrollment_end_date,
+                                        )}
+                                    {:else}
+                                        —
+                                    {/if}
+                                </td>
+                                <td class="px-4 py-2.5 tabular-nums text-xs">
+                                    <strong>{sy.enrollments_count ?? 0}</strong>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <span
+                                        class="inline-flex border px-2 py-0.5 text-[11px] font-semibold {st.badge}"
+                                    >
+                                        {st.label}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right">
+                                    <div
+                                        class="inline-flex flex-wrap items-center justify-end gap-1"
+                                    >
+                                        <Link
+                                            href={toUrl(
+                                                institutionalRoutes.calendar.index(
+                                                    {
+                                                        query: {
+                                                            school_year_id:
+                                                                sy.id,
+                                                        },
+                                                    },
+                                                ),
+                                            )}
+                                            class="border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                        >
+                                            Calendario
+                                        </Link>
+                                        {#if sy.status === 'DRAFT'}
+                                            <button
+                                                type="button"
+                                                onclick={() => {
+                                                    activationReason = '';
+                                                    activatingYear = sy;
+                                                }}
+                                                class="bg-[#00A09D] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#008784]"
+                                            >
+                                                Activar
+                                            </button>
+                                        {/if}
+                                        {#if sy.is_current || sy.status === 'ACTIVE'}
+                                            <button
+                                                type="button"
+                                                onclick={() => {
+                                                    closeReason = '';
+                                                    closingYear = sy;
+                                                }}
+                                                class="border border-[#dcccd7] bg-[#f4eef2] px-2 py-0.5 text-[11px] font-semibold text-[#714B67] hover:bg-[#ebe0e8]"
+                                            >
+                                                Cerrar
+                                            </button>
+                                        {/if}
+                                        {#if sy.status === 'CLOSED'}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    (archivingYear = sy)}
+                                                class="border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#6c757d] hover:text-[#212529]"
+                                            >
+                                                Archivar
+                                            </button>
+                                        {/if}
+                                        {#if sy.status !== 'ARCHIVED'}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    openEditModal(sy)}
+                                                title="Editar"
+                                                class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D]"
+                                            >
+                                                <Pencil class="h-3.5 w-3.5" />
+                                            </button>
+                                        {/if}
+                                    </div>
+                                </td>
+                            </tr>
+                        {:else}
+                            <tr>
+                                <td
+                                    colspan="6"
+                                    class="px-4 py-12 text-center text-xs text-[#6c757d]"
+                                >
+                                    No se encontraron años escolares.
+                                </td>
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {:else}
+        <div
+            class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 md:px-6"
+        >
+            {#each filteredYears as sy (sy.id)}
+                {@const st = getStatusStyle(sy)}
+                <article
+                    class="flex flex-col justify-between border border-[#dee2e6] border-l-[3px] {st.borderLeft} bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
+                >
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <h3
+                                class="text-base font-bold text-[#212529] dark:text-white"
+                            >
+                                Año Escolar {sy.name}
+                            </h3>
+                            <span
+                                class="border px-2 py-0.5 text-[11px] font-semibold {st.badge}"
+                            >
+                                {st.label}
+                            </span>
+                        </div>
+                        <p class="mt-2 flex items-center gap-1.5 text-xs text-[#4c4c4c] dark:text-neutral-300">
+                            <CalendarDays class="h-3.5 w-3.5 text-[#714B67]" />
+                            {formatLocalDate(sy.starts_at)} – {formatLocalDate(
+                                sy.ends_at,
+                            )}
+                        </p>
+                        <p class="mt-1 text-xs text-[#6c757d]">
+                            Matrículas registradas:
+                            <strong>{sy.enrollments_count ?? 0}</strong>
+                        </p>
+                    </div>
+                    <div
+                        class="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#eceef0] pt-2.5 dark:border-neutral-800"
+                    >
+                        {#if sy.status === 'DRAFT'}
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    activationReason = '';
+                                    activatingYear = sy;
+                                }}
+                                class="bg-[#00A09D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#008784]"
+                            >
+                                Activar
+                            </button>
+                        {/if}
+                        {#if sy.status !== 'ARCHIVED'}
+                            <button
+                                type="button"
+                                onclick={() => openEditModal(sy)}
+                                class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#4c4c4c] hover:border-[#00A09D]"
+                            >
+                                Editar
+                            </button>
+                        {/if}
+                    </div>
+                </article>
+            {/each}
+        </div>
+        {/if}
     </div>
 </div>
 
-<!-- Modal: Crear Año Escolar -->
+<!-- Odoo 13 Dialogs -->
 {#if showCreateModal}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="relative w-full max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
-            <button
-                type="button"
-                onclick={() => showCreateModal = false}
-                class="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (showCreateModal = false)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3 dark:border-neutral-800"
             >
-                <X class="h-5 w-5" />
-            </button>
-
-            <h3 class="text-base font-bold text-neutral-900 dark:text-white">
-                Crear Nuevo Año Escolar
-            </h3>
-            <p class="text-xs text-neutral-500 mb-4">
-                El sistema creará automáticamente un calendario académico asociado.
-            </p>
-
-            <form onsubmit={handleCreate} class="space-y-4">
+                <h3 class="text-sm font-bold text-[#212529] dark:text-white">
+                    Crear Año Escolar
+                </h3>
+                <button
+                    type="button"
+                    onclick={() => (showCreateModal = false)}
+                >
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
+            </div>
+            <form onsubmit={handleCreate} class="space-y-3.5 p-5">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="create-year-name" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Nombre del Año <span class="text-rose-500">*</span>
+                        <label
+                            for="sy-name"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Nombre *
                         </label>
                         <input
-                            id="create-year-name"
+                            id="sy-name"
                             type="text"
-                            bind:value={createForm.name}
-                            placeholder="Ej: 2027"
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             required
+                            placeholder="Ej. 2028"
+                            bind:value={createForm.name}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if createForm.errors.name}
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{createForm.errors.name}</p>
+                            <p class="mt-1 text-xs text-rose-600">
+                                {createForm.errors.name}
+                            </p>
                         {/if}
                     </div>
-
                     <div>
-                        <label for="create-year-code" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Código / Abreviatura
+                        <label
+                            for="sy-code"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Código
                         </label>
                         <input
-                            id="create-year-code"
+                            id="sy-code"
                             type="text"
+                            placeholder="2028"
                             bind:value={createForm.code}
-                            placeholder="Ej: 2027"
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="create-year-starts" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Inicio de Clases <span class="text-rose-500">*</span>
+                        <label
+                            for="sy-start"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Inicio Lectivo *
                         </label>
                         <input
-                            id="create-year-starts"
+                            id="sy-start"
                             type="date"
-                            bind:value={createForm.starts_at}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             required
+                            bind:value={createForm.starts_at}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if createForm.errors.starts_at}
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{createForm.errors.starts_at}</p>
+                            <p class="mt-1 text-xs text-rose-600">
+                                {createForm.errors.starts_at}
+                            </p>
                         {/if}
                     </div>
-
                     <div>
-                        <label for="create-year-ends" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Fin de Clases <span class="text-rose-500">*</span>
+                        <label
+                            for="sy-end"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Fin Lectivo *
                         </label>
                         <input
-                            id="create-year-ends"
+                            id="sy-end"
                             type="date"
-                            bind:value={createForm.ends_at}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             required
+                            bind:value={createForm.ends_at}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if createForm.errors.ends_at}
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{createForm.errors.ends_at}</p>
+                            <p class="mt-1 text-xs text-rose-600">
+                                {createForm.errors.ends_at}
+                            </p>
                         {/if}
                     </div>
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="create-enroll-start" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Inicio de Matrículas
+                        <label
+                            for="sy-enr-start"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Inicio Matrícula
                         </label>
                         <input
-                            id="create-enroll-start"
+                            id="sy-enr-start"
                             type="date"
                             bind:value={createForm.enrollment_start_date}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
-
                     <div>
-                        <label for="create-enroll-end" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Fin de Matrículas
+                        <label
+                            for="sy-enr-end"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Fin Matrícula
                         </label>
                         <input
-                            id="create-enroll-end"
+                            id="sy-enr-end"
                             type="date"
                             bind:value={createForm.enrollment_end_date}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                 </div>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button
-                        type="button"
-                        onclick={() => showCreateModal = false}
-                        class="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                    >
-                        Cancelar
-                    </button>
+                <div
+                    class="flex gap-2 border-t border-[#dee2e6] pt-3.5 dark:border-neutral-800"
+                >
                     <button
                         type="submit"
                         disabled={createForm.processing}
-                        class="rounded-lg bg-neutral-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784]"
                     >
-                        {createForm.processing ? 'Creando...' : 'Crear Año Escolar'}
+                        Guardar
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (showCreateModal = false)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa]"
+                    >
+                        Descartar
                     </button>
                 </div>
             </form>
@@ -448,102 +770,129 @@
     </div>
 {/if}
 
-<!-- Modal: Editar Año Escolar -->
 {#if editingYear}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="relative w-full max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
-            <button
-                type="button"
-                onclick={() => editingYear = null}
-                class="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (editingYear = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3 dark:border-neutral-800"
             >
-                <X class="h-5 w-5" />
-            </button>
-
-            <h3 class="text-base font-bold text-neutral-900 dark:text-white">
-                Editar Año Escolar {editingYear.name}
-            </h3>
-
-            <form onsubmit={handleUpdate} class="mt-4 space-y-4">
+                <h3 class="text-sm font-bold text-[#212529] dark:text-white">
+                    Editar Año Escolar {editingYear.name}
+                </h3>
+                <button type="button" onclick={() => (editingYear = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
+            </div>
+            <form onsubmit={handleUpdate} class="space-y-3.5 p-5">
                 <div>
-                    <label for="edit-year-name" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                        Nombre <span class="text-rose-500">*</span>
+                    <label
+                        for="edit-sy-name"
+                        class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                    >
+                        Nombre *
                     </label>
                     <input
-                        id="edit-year-name"
+                        id="edit-sy-name"
                         type="text"
-                        bind:value={editForm.name}
-                        class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                         required
+                        bind:value={editForm.name}
+                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="edit-year-starts" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Inicio de Clases
+                        <label
+                            for="edit-sy-start"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Inicio Lectivo *
                         </label>
                         <input
-                            id="edit-year-starts"
+                            id="edit-sy-start"
                             type="date"
-                            bind:value={editForm.starts_at}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             required
+                            bind:value={editForm.starts_at}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if editForm.errors.starts_at}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {editForm.errors.starts_at}
+                            </p>
+                        {/if}
                     </div>
                     <div>
-                        <label for="edit-year-ends" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Fin de Clases
+                        <label
+                            for="edit-sy-end"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Fin Lectivo *
                         </label>
                         <input
-                            id="edit-year-ends"
+                            id="edit-sy-end"
                             type="date"
-                            bind:value={editForm.ends_at}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             required
+                            bind:value={editForm.ends_at}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="edit-enroll-start" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Inicio de Matrículas
+                        <label
+                            for="edit-enr-start"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Inicio Matrícula
                         </label>
                         <input
-                            id="edit-enroll-start"
+                            id="edit-enr-start"
                             type="date"
                             bind:value={editForm.enrollment_start_date}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                     <div>
-                        <label for="edit-enroll-end" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                            Fin de Matrículas
+                        <label
+                            for="edit-enr-end"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Fin Matrícula
                         </label>
                         <input
-                            id="edit-enroll-end"
+                            id="edit-enr-end"
                             type="date"
                             bind:value={editForm.enrollment_end_date}
-                            class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                 </div>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button
-                        type="button"
-                        onclick={() => editingYear = null}
-                        class="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                    >
-                        Cancelar
-                    </button>
+                <div
+                    class="flex gap-2 border-t border-[#dee2e6] pt-3.5 dark:border-neutral-800"
+                >
                     <button
                         type="submit"
                         disabled={editForm.processing}
-                        class="rounded-lg bg-neutral-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784]"
                     >
-                        {editForm.processing ? 'Guardando...' : 'Guardar Cambios'}
+                        Guardar
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (editingYear = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Descartar
                     </button>
                 </div>
             </form>
@@ -551,68 +900,175 @@
     </div>
 {/if}
 
-<!-- Modal: Confirmar Activación Transaccional -->
 {#if activatingYear}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="relative w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
-            <button
-                type="button"
-                onclick={() => activatingYear = null}
-                class="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (activatingYear = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3"
             >
-                <X class="h-5 w-5" />
-            </button>
-
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    <ShieldAlert class="h-6 w-6" />
-                </div>
-                <div>
-                    <h3 class="text-base font-bold text-neutral-900 dark:text-white">
+                <div class="flex items-center gap-2 text-[#00A09D]">
+                    <CheckCircle2 class="h-4 w-4" />
+                    <h3 class="text-sm font-bold">
                         Activar Año Escolar {activatingYear.name}
                     </h3>
-                    <p class="text-xs text-neutral-500">
-                        Esta acción pasará a ser el año vigente de la institución.
-                    </p>
                 </div>
+                <button type="button" onclick={() => (activatingYear = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
             </div>
-
-            <div class="mt-4 rounded-xl bg-neutral-50 p-3.5 text-xs text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300 space-y-1.5">
-                <p>• El año anterior actualmente vigente pasará a estado no vigente.</p>
-                <p>• Las matrículas y asistencias históricas se conservarán intactas.</p>
-                <p>• La operación se ejecutará bajo una transacción PostgreSQL auditable.</p>
-            </div>
-
-            <div class="mt-4">
-                <label for="activation-reason" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                    Motivo o Justificación (Opcional)
-                </label>
+            <div class="space-y-3 p-5 text-xs">
+                <p class="text-[#4c4c4c] dark:text-neutral-300">
+                    Al activar <strong>{activatingYear.name}</strong>, el año
+                    escolar vigente actual pasará automáticamente a estado
+                    <strong>Cerrado</strong>.
+                </p>
                 <input
-                    id="activation-reason"
                     type="text"
                     bind:value={activationReason}
-                    placeholder="Ej: Inicio formal del año académico"
-                    class="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                    placeholder="Motivo de activación (opcional)"
+                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                 />
+                <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
+                    <button
+                        type="button"
+                        disabled={isActivating}
+                        onclick={confirmActivation}
+                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784]"
+                    >
+                        {isActivating ? 'Activando...' : 'Confirmar Activación'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (activatingYear = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Cancelar
+                    </button>
+                </div>
             </div>
+        </div>
+    </div>
+{/if}
 
-            <div class="mt-5 flex justify-end gap-2">
-                <button
-                    type="button"
-                    onclick={() => activatingYear = null}
-                    disabled={isActivating}
-                    class="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                >
-                    Cancelar
+{#if closingYear}
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (closingYear = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3"
+            >
+                <div class="flex items-center gap-2 text-[#714B67]">
+                    <Lock class="h-4 w-4" />
+                    <h3 class="text-sm font-bold">
+                        Cerrar Año Escolar {closingYear.name}
+                    </h3>
+                </div>
+                <button type="button" onclick={() => (closingYear = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
                 </button>
-                <button
-                    type="button"
-                    onclick={confirmActivation}
-                    disabled={isActivating}
-                    class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
-                >
-                    {isActivating ? 'Activando...' : 'Confirmar Activación'}
+            </div>
+            <div class="space-y-3 p-5 text-xs">
+                <p class="text-[#4c4c4c] dark:text-neutral-300">
+                    El año escolar dejará de ser el periodo vigente del sistema.
+                </p>
+                <input
+                    type="text"
+                    bind:value={closeReason}
+                    placeholder="Motivo de cierre (opcional)"
+                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                />
+                <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
+                    <button
+                        type="button"
+                        disabled={isClosing}
+                        onclick={confirmCloseYear}
+                        class="bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#5D3D54]"
+                    >
+                        {isClosing ? 'Cerrando...' : 'Confirmar Cierre'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (closingYear = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+{/if}
+
+{#if archivingYear}
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (archivingYear = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3"
+            >
+                <div class="flex items-center gap-2 text-[#4c4c4c]">
+                    <Archive class="h-4 w-4" />
+                    <h3 class="text-sm font-bold">
+                        Archivar Año Escolar {archivingYear.name}
+                    </h3>
+                </div>
+                <button type="button" onclick={() => (archivingYear = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
                 </button>
+            </div>
+            <div class="space-y-3 p-5 text-xs">
+                <p class="text-[#4c4c4c] dark:text-neutral-300">
+                    El año escolar <strong>{archivingYear.name}</strong> pasará
+                    a modo solo lectura histórico.
+                </p>
+                <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
+                    <button
+                        type="button"
+                        disabled={isArchiving}
+                        onclick={confirmArchiveYear}
+                        class="bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#5D3D54]"
+                    >
+                        {isArchiving ? 'Archivando...' : 'Archivar'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (archivingYear = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Cancelar
+                    </button>
+                </div>
             </div>
         </div>
     </div>

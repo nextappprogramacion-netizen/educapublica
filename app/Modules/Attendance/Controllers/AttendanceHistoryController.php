@@ -3,11 +3,11 @@
 namespace App\Modules\Attendance\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\AcademicStructure\Models\Classroom;
 use App\Modules\Attendance\Actions\VoidAttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceGate;
 use App\Modules\Attendance\Requests\VoidAttendanceEventRequest;
+use App\Modules\InstitutionalManagement\Models\Classroom;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

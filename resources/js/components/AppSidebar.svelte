@@ -65,7 +65,7 @@
                 },
                 {
                     title: 'Gestión Institucional',
-                    href: institutional.dashboard(),
+                    href: institutional.structure.classrooms(),
                     icon: Landmark,
                 },
             ],

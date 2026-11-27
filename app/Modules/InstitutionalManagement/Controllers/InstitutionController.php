@@ -4,13 +4,7 @@ namespace App\Modules\InstitutionalManagement\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\InstitutionalManagement\Actions\UpdateInstitution;
-use App\Modules\InstitutionalManagement\Models\Classroom;
-use App\Modules\InstitutionalManagement\Models\EducationalLevel;
-use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\Institution;
-use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
-use App\Modules\InstitutionalManagement\Models\SchoolShift;
-use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Requests\UpdateInstitutionRequest;
 use App\Modules\InstitutionalManagement\Services\InstitutionService;
 use Illuminate\Http\RedirectResponse;
@@ -24,39 +18,6 @@ class InstitutionController extends Controller
     public function __construct(
         protected InstitutionService $service
     ) {}
-
-    /**
-     * Institutional overview and dashboard.
-     */
-    public function dashboard(): Response
-    {
-        Gate::authorize('view', Institution::class);
-
-        $institution = $this->service->getInstitution();
-        $currentYear = SchoolYear::current()->first();
-
-        $metrics = [
-            'active_levels' => EducationalLevel::active()->count(),
-            'total_grades' => Grade::active()->count(),
-            'total_classrooms' => Classroom::active()->count(),
-            'total_shifts' => SchoolShift::active()->count(),
-        ];
-
-        // Upcoming 5 calendar events
-        $upcomingEvents = SchoolCalendarEvent::with('calendar.schoolYear')
-            ->active()
-            ->where('end_date', '>=', now('America/Lima')->toDateString())
-            ->orderBy('start_date')
-            ->take(5)
-            ->get();
-
-        return Inertia::render('institutional/Dashboard', [
-            'institution' => $institution,
-            'currentYear' => $currentYear,
-            'metrics' => $metrics,
-            'upcomingEvents' => $upcomingEvents,
-        ]);
-    }
 
     /**
      * Institutional settings view.

@@ -21,26 +21,35 @@ class InstitutionalManagementSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Institution
-        $institution = Institution::firstOrCreate(
-            ['name' => 'I.E. Los Álamos del Saber'],
-            [
-                'trade_name' => 'Colegio Los Álamos',
-                'modular_code' => '0482910',
-                'local_code' => '120934',
-                'ruc' => '20491823901',
-                'country' => 'Perú',
-                'department' => 'Lima',
-                'province' => 'Lima',
-                'district' => 'Miraflores',
-                'address' => 'Av. Los Álamos 123, Miraflores',
-                'reference' => 'Frente al Parque Central',
-                'phone' => '(01) 445-8920',
-                'email' => 'direccion@losalamos.edu.pe',
-                'website' => 'https://losalamos.edu.pe',
-                'is_active' => true,
-            ]
-        );
+        // 1. Institution (update auto-created default placeholder if present)
+        $institutionData = [
+            'name' => 'I.E. Los Álamos del Saber',
+            'trade_name' => 'Colegio Los Álamos',
+            'modular_code' => '0482910',
+            'local_code' => '120934',
+            'ruc' => '20491823901',
+            'country' => 'Perú',
+            'department' => 'Lima',
+            'province' => 'Lima',
+            'district' => 'Miraflores',
+            'address' => 'Av. Los Álamos 123, Miraflores',
+            'reference' => 'Frente al Parque Central',
+            'phone' => '(01) 445-8920',
+            'email' => 'direccion@losalamos.edu.pe',
+            'website' => 'https://losalamos.edu.pe',
+            'is_active' => true,
+        ];
+
+        $existingInstitution = Institution::first();
+        if ($existingInstitution && $existingInstitution->ruc === null && $existingInstitution->name === 'Institución Educativa') {
+            $existingInstitution->update($institutionData);
+            $institution = $existingInstitution;
+        } else {
+            $institution = Institution::firstOrCreate(
+                ['name' => $institutionData['name']],
+                $institutionData
+            );
+        }
 
         // 2. School Shifts (Turnos)
         $shiftsData = [
@@ -123,21 +132,25 @@ class InstitutionalManagementSeeder extends Seeder
                     'is_active' => true,
                 ]
             );
-            $gradesMap["{$g['level_id']}_{$g['name']}"] = $gradeModel;
+            $normalizedName = mb_strtoupper(trim($g['name']), 'UTF-8');
+            $gradesMap["{$g['level_id']}_{$normalizedName}"] = $gradeModel;
         }
 
-        // Link existing classrooms to grade_id & shift
-        $defaultShiftId = $shifts[SchoolShiftType::MORNING->value]?->id;
+        // Link existing classrooms to grade_id & shift (case-insensitive match)
+        $morningShiftId = $shifts[SchoolShiftType::MORNING->value]?->id;
+        $afternoonShiftId = $shifts[SchoolShiftType::AFTERNOON->value]?->id;
+
         foreach (Classroom::all() as $classroom) {
-            $key = "{$classroom->educational_level_id}_{$classroom->grade}";
+            $normalizedGrade = mb_strtoupper(trim((string) $classroom->grade), 'UTF-8');
+            $key = "{$classroom->educational_level_id}_{$normalizedGrade}";
             $matchingGrade = $gradesMap[$key] ?? null;
 
             $update = [];
             if ($matchingGrade && ! $classroom->grade_id) {
                 $update['grade_id'] = $matchingGrade->id;
             }
-            if (! $classroom->school_shift_id && $defaultShiftId) {
-                $update['school_shift_id'] = $defaultShiftId;
+            if (! $classroom->school_shift_id && $morningShiftId) {
+                $update['school_shift_id'] = $morningShiftId;
             }
             if (! $classroom->capacity) {
                 $update['capacity'] = 30;
@@ -147,7 +160,70 @@ class InstitutionalManagementSeeder extends Seeder
             }
         }
 
-        // 5. School Year 2026 update
+        // Seed rich sections per grade across Inicial, Primaria, and Secundaria
+        $sectionsByLevel = [
+            $inicial->id => [
+                ['section' => 'A', 'shift_id' => $morningShiftId, 'capacity' => 22],
+                ['section' => 'B', 'shift_id' => $morningShiftId, 'capacity' => 22],
+            ],
+            $primaria->id => [
+                ['section' => 'A', 'shift_id' => $morningShiftId, 'capacity' => 30],
+                ['section' => 'B', 'shift_id' => $morningShiftId, 'capacity' => 30],
+                ['section' => 'C', 'shift_id' => $afternoonShiftId ?? $morningShiftId, 'capacity' => 28],
+            ],
+            $secundaria->id => [
+                ['section' => 'A', 'shift_id' => $morningShiftId, 'capacity' => 32],
+                ['section' => 'B', 'shift_id' => $morningShiftId, 'capacity' => 32],
+                ['section' => 'C', 'shift_id' => $afternoonShiftId ?? $morningShiftId, 'capacity' => 30],
+            ],
+        ];
+
+        foreach ($gradesMap as $gradeModel) {
+            $levelSections = $sectionsByLevel[$gradeModel->educational_level_id] ?? [];
+            $normalizedGrade = mb_strtoupper(trim($gradeModel->name), 'UTF-8');
+
+            foreach ($levelSections as $sec) {
+                Classroom::firstOrCreate(
+                    [
+                        'educational_level_id' => $gradeModel->educational_level_id,
+                        'grade' => $normalizedGrade,
+                        'section' => $sec['section'],
+                    ],
+                    [
+                        'grade_id' => $gradeModel->id,
+                        'school_shift_id' => $sec['shift_id'],
+                        'capacity' => $sec['capacity'],
+                        'description' => "Aula {$gradeModel->name} - Sección {$sec['section']}",
+                        'is_active' => true,
+                    ]
+                );
+            }
+        }
+
+        // 5. School Years (2025 CLOSED, 2026 ACTIVE current, 2027 DRAFT)
+        $year2025 = SchoolYear::firstOrCreate(
+            ['name' => '2025'],
+            [
+                'code' => '2025',
+                'starts_at' => '2025-03-03',
+                'ends_at' => '2025-12-19',
+                'enrollment_start_date' => '2025-01-15',
+                'enrollment_end_date' => '2025-02-28',
+                'is_active' => false,
+                'is_current' => false,
+                'status' => SchoolYearStatus::CLOSED->value,
+            ]
+        );
+
+        SchoolCalendar::firstOrCreate(
+            ['school_year_id' => $year2025->id, 'status' => 'ACTIVE'],
+            [
+                'name' => 'Calendario Académico 2025',
+                'description' => 'Calendario lectivo cerrado del año 2025',
+                'status' => 'ACTIVE',
+            ]
+        );
+
         $schoolYear = SchoolYear::firstOrCreate(
             ['name' => '2026'],
             [
@@ -167,6 +243,29 @@ class InstitutionalManagementSeeder extends Seeder
             'enrollment_start_date' => '2026-01-15',
             'enrollment_end_date' => '2026-02-28',
         ]);
+
+        $year2027 = SchoolYear::firstOrCreate(
+            ['name' => '2027'],
+            [
+                'code' => '2027',
+                'starts_at' => '2027-03-01',
+                'ends_at' => '2027-12-17',
+                'enrollment_start_date' => '2027-01-15',
+                'enrollment_end_date' => '2027-02-26',
+                'is_active' => false,
+                'is_current' => false,
+                'status' => SchoolYearStatus::DRAFT->value,
+            ]
+        );
+
+        SchoolCalendar::firstOrCreate(
+            ['school_year_id' => $year2027->id, 'status' => 'ACTIVE'],
+            [
+                'name' => 'Calendario Académico 2027',
+                'description' => 'Calendario lectivo planificado para el año 2027',
+                'status' => 'ACTIVE',
+            ]
+        );
 
         // 6. Calendar for 2026
         $calendar = SchoolCalendar::firstOrCreate(
@@ -288,15 +387,6 @@ class InstitutionalManagementSeeder extends Seeder
                 'scope' => SchoolHolidayScope::NATIONAL->value,
                 'start_date' => '2026-12-09',
                 'end_date' => '2026-12-09',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Navidad',
-                'description' => 'Feriado de Navidad',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-12-25',
-                'end_date' => '2026-12-25',
                 'affects_attendance' => true,
             ],
         ];

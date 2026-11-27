@@ -1,9 +1,9 @@
 <?php
 
 use App\Models\User;
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentStatusLog;
@@ -281,4 +281,39 @@ test('enforces user permissions for students actions', function () {
         'first_name' => 'Intento',
         'last_name' => 'Fallido',
     ])->assertForbidden();
+});
+
+test('enforces classroom capacity when assigning classroom to student', function () {
+    $this->actingAs($this->admin);
+
+    // Set classroom capacity to 1
+    $this->classroom->update(['capacity' => 1]);
+
+    $student1 = Student::create([
+        'code' => 'ALU-CAP-01',
+        'first_name' => 'Primero',
+        'last_name' => 'Alumno',
+        'status' => StudentStatus::Active,
+    ]);
+
+    // First student enrollment succeeds
+    $response1 = $this->post(route('students.enrollments.store', $student1), [
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+    ]);
+    $response1->assertSessionHasNoErrors();
+
+    // Second student enrollment to same classroom should fail due to capacity exceeded
+    $student2 = Student::create([
+        'code' => 'ALU-CAP-02',
+        'first_name' => 'Segundo',
+        'last_name' => 'Alumno',
+        'status' => StudentStatus::Active,
+    ]);
+
+    $response2 = $this->post(route('students.enrollments.store', $student2), [
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+    ]);
+    $response2->assertSessionHasErrors(['classroom_id']);
 });

@@ -11,6 +11,7 @@ use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Requests\StoreCalendarEventRequest;
+use App\Modules\InstitutionalManagement\Requests\UpdateCalendarEventRequest;
 use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +62,13 @@ class SchoolCalendarController extends Controller
 
         $allEvents = (clone $eventsQuery)->orderBy('start_date')->get();
 
-        $monthEvents = $this->service->getEventsForMonth($year, $month, $selectedYearId);
+        $monthEvents = $this->service->getEventsForMonth(
+            year: $year,
+            month: $month,
+            schoolYearId: $selectedYearId,
+            eventType: $request->filled('event_type') ? (string) $request->input('event_type') : null,
+            scope: $request->filled('scope') ? (string) $request->input('scope') : null,
+        );
 
         return Inertia::render('institutional/Calendar', [
             'schoolYears' => $schoolYears,
@@ -102,24 +109,11 @@ class SchoolCalendarController extends Controller
     /**
      * Update an existing calendar event.
      */
-    public function updateEvent(Request $request, SchoolCalendarEvent $event): RedirectResponse
+    public function updateEvent(UpdateCalendarEventRequest $request, SchoolCalendarEvent $event): RedirectResponse
     {
         Gate::authorize('manageCalendar', Institution::class);
 
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'event_type' => ['required'],
-            'scope' => ['required'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'is_all_day' => ['nullable', 'boolean'],
-            'start_time' => ['nullable', 'date_format:H:i'],
-            'end_time' => ['nullable', 'date_format:H:i'],
-            'affects_attendance' => ['nullable', 'boolean'],
-        ]);
-
-        $this->service->updateEvent($event, $validated, $request->user());
+        $this->service->updateEvent($event, $request->validated(), $request->user());
 
         return back()->with('success', 'Evento actualizado correctamente.');
     }

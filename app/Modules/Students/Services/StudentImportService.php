@@ -3,9 +3,9 @@
 namespace App\Modules\Students\Services;
 
 use App\Models\User;
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Actions\AssignStudentClassroom;
 use App\Modules\Students\Actions\CreateStudent;
 use App\Modules\Students\Enums\StudentStatus;

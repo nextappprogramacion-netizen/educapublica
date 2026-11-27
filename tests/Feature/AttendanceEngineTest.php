@@ -1,15 +1,15 @@
 <?php
 
 use App\Models\User;
-use App\Modules\AcademicStructure\Models\Classroom;
-use App\Modules\AcademicStructure\Models\EducationalLevel;
-use App\Modules\AcademicStructure\Models\SchoolYear;
 use App\Modules\Attendance\Enums\AttendanceRejectReason;
 use App\Modules\Attendance\Enums\StudentAttendanceState;
 use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceEventAdjustment;
 use App\Modules\Attendance\Models\AttendanceGate;
 use App\Modules\Attendance\Services\AttendanceStateService;
+use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Actions\GenerateStudentQr;
 use App\Modules\QrIdentification\Enums\QrCodeStatus;
 use App\Modules\Students\Enums\EnrollmentStatus;
