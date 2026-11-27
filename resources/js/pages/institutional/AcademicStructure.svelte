@@ -47,17 +47,17 @@
 
     // Create Grade Modal
     let showGradeModal = $state<boolean>(false);
-    const gradeForm = useForm({
+    const gradeForm = useForm(() => ({
         educational_level_id: levels[0]?.id ?? 1,
         name: '',
         code: '',
         display_order: 10,
-    });
+    }));
 
     // Create/Edit Classroom Modal
     let showClassroomModal = $state<boolean>(false);
     let editingClassroom = $state<Classroom | null>(null);
-    const classroomForm = useForm({
+    const classroomForm = useForm(() => ({
         educational_level_id: levels[0]?.id ?? 1,
         grade_id: null as number | null,
         school_shift_id: shifts[0]?.id ?? null,
@@ -65,7 +65,7 @@
         section: '',
         capacity: 30,
         description: '',
-    });
+    }));
 
     // Create/Edit Shift Modal
     let showShiftModal = $state<boolean>(false);

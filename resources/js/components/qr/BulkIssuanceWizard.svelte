@@ -1,3 +1,4 @@
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
@@ -230,10 +231,11 @@
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                    <label for="wizard-level-select" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
                         Nivel Educativo
                     </label>
                     <select
+                        id="wizard-level-select"
                         bind:value={selectedLevelId}
                         onchange={() => (selectedClassroomId = '')}
                         class="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
@@ -246,10 +248,11 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                    <label for="wizard-classroom-select" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
                         Aula (Grado y Sección)
                     </label>
                     <select
+                        id="wizard-classroom-select"
                         bind:value={selectedClassroomId}
                         class="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                     >
@@ -411,10 +414,11 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                <label for="wizard-batch-name" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">
                     Nombre o Etiqueta del Lote (Opcional)
                 </label>
                 <input
+                    id="wizard-batch-name"
                     type="text"
                     bind:value={batchName}
                     placeholder="Ej. Carnets Inicial y Primaria - Marzo 2026"

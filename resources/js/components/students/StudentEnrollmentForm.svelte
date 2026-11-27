@@ -1,3 +1,4 @@
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import type { Student, StudentFormData } from '@/types';

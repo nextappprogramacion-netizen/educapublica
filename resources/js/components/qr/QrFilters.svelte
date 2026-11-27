@@ -1,3 +1,4 @@
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';

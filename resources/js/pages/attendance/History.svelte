@@ -15,6 +15,7 @@
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
@@ -511,10 +512,11 @@
             {/if}
 
             <div class="mt-4">
-                <label class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                <label for="void-reason" class="block text-xs font-bold text-neutral-700 dark:text-neutral-300">
                     Motivo o Justificación de la Anulación <span class="text-rose-500">*</span>
                 </label>
                 <textarea
+                    id="void-reason"
                     bind:value={voidReason}
                     rows="3"
                     placeholder="Ejemplo: Lectura errónea generada por el alumno equivocado..."

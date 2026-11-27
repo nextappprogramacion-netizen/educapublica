@@ -1,3 +1,4 @@
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import Filter from '@lucide/svelte/icons/filter';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';

@@ -11,6 +11,7 @@
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import Camera from '@lucide/svelte/icons/camera';
@@ -270,7 +271,6 @@
                                 bind:this={inputEl}
                                 bind:value={qrInput}
                                 type="text"
-                                autofocus
                                 autocomplete="off"
                                 spellcheck="false"
                                 placeholder={isProcessing ? 'Procesando lectura...' : 'Lector QR listo. Escanee credencial o ingrese código...'}

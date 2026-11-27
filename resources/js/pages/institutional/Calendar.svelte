@@ -60,7 +60,7 @@
     let showEventModal = $state<boolean>(false);
     let editingEvent = $state<SchoolCalendarEvent | null>(null);
 
-    const eventForm = useForm({
+    const eventForm = useForm(() => ({
         school_calendar_id: calendar?.id ?? 0,
         title: '',
         description: '',
@@ -72,7 +72,7 @@
         start_time: '',
         end_time: '',
         affects_attendance: true,
-    });
+    }));
 
     const monthNames = [
         'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',

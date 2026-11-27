@@ -60,7 +60,12 @@
     let showGenerateModal = $state(false);
     let showRevokeModal = $state(false);
     let showRegenerateModal = $state(false);
-    let showSuccessQrModal = $state(Boolean(issuedQr));
+    let showSuccessQrModal = $state(false);
+    $effect(() => {
+        if (issuedQr) {
+            showSuccessQrModal = true;
+        }
+    });
     let modalReason = $state('');
     let modalSubmitting = $state(false);
     let modalError = $state<string | null>(null);

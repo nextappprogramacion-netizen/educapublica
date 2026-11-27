@@ -11,6 +11,7 @@
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { Link, page, router } from '@inertiajs/svelte';
     import Calendar from '@lucide/svelte/icons/calendar';

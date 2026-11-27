@@ -15,6 +15,7 @@
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';

@@ -10,7 +10,7 @@
     import XCircle from '@lucide/svelte/icons/x-circle';
     import studentsRoutes from '@/routes/students';
 
-    let fileInput: HTMLInputElement;
+    let fileInput = $state<HTMLInputElement | null>(null);
     let selectedFile = $state<File | null>(null);
     let isUploading = $state(false);
     let isConfirming = $state(false);

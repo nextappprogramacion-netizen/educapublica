@@ -1,6 +1,5 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
-    import Plus from '@lucide/svelte/icons/plus';
     import { currentUrlState } from '@/lib/currentUrl.svelte';
     import { toUrl } from '@/lib/utils';
     import type { NavItem } from '@/types';
@@ -35,21 +34,13 @@
         <div class="flex flex-col gap-1">
             {#if section.label}
                 <div
-                    class="flex items-center justify-between px-3 py-1 group-data-[collapsible=icon]:hidden"
+                    class="px-3 py-1 group-data-[collapsible=icon]:hidden"
                 >
                     <span
                         class="text-[11px] font-bold tracking-wider text-neutral-400 uppercase dark:text-neutral-500"
                     >
                         {section.label}
                     </span>
-                    {#if section.actionBadge}
-                        <span
-                            class="flex size-4 items-center justify-center rounded-full bg-blue-500 text-white shadow-xs"
-                            title="Agregar"
-                        >
-                            <Plus class="size-2.5 stroke-[3]" />
-                        </span>
-                    {/if}
                 </div>
             {/if}
 

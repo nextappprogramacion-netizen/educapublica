@@ -64,7 +64,12 @@
     let showGenerateModal = $state(false);
     let showRevokeModal = $state(false);
     let showRegenerateModal = $state(false);
-    let showSuccessQrModal = $state(Boolean(issuedQr));
+    let showSuccessQrModal = $state(false);
+    $effect(() => {
+        if (issuedQr) {
+            showSuccessQrModal = true;
+        }
+    });
     let activeStudent = $state<Student | null>(null);
     let modalReason = $state('');
     let modalSubmitting = $state(false);
@@ -511,10 +516,11 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+                <label for="revoke-reason" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
                     Motivo de Revocación (Requerido)
                 </label>
                 <textarea
+                    id="revoke-reason"
                     bind:value={modalReason}
                     rows="3"
                     placeholder="Ej. Pérdida física del carnet, deterioro grave, retiro del alumno..."
@@ -572,10 +578,11 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+                <label for="regenerate-reason" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
                     Motivo de Regeneración (Requerido)
                 </label>
                 <textarea
+                    id="regenerate-reason"
                     bind:value={modalReason}
                     rows="3"
                     placeholder="Ej. Carnet extraviado y reemplazado, daño en lámina..."

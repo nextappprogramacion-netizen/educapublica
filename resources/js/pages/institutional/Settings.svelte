@@ -15,6 +15,7 @@
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { router, useForm } from '@inertiajs/svelte';
     import Building2 from '@lucide/svelte/icons/building-2';
@@ -33,7 +34,7 @@
         institution: Institution;
     } = $props();
 
-    const form = useForm({
+    const form = useForm(() => ({
         name: institution.name || '',
         trade_name: institution.trade_name || '',
         modular_code: institution.modular_code || '',
@@ -52,7 +53,7 @@
         early_exit_tolerance_minutes: institution.early_exit_tolerance_minutes ?? 15,
         unclosed_departure_policy: institution.unclosed_departure_policy || 'AUTO_RESOLVE_NEXT_DAY_ENTRY',
         logo: null as File | null,
-    });
+    }));
 
     let logoPreview = $state<string | null>(institution.logo_url || null);
     let isDeletingLogo = $state<boolean>(false);

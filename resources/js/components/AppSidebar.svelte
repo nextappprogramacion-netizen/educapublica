@@ -52,7 +52,6 @@
         },
         {
             label: 'Gestión',
-            actionBadge: true,
             items: [
                 {
                     title: 'Gestión de Alumnos',
