@@ -3,6 +3,11 @@
 use App\Modules\Attendance\Controllers\AttendanceGateController;
 use App\Modules\Attendance\Controllers\AttendanceHistoryController;
 use App\Modules\Attendance\Controllers\AttendanceScanController;
+use App\Modules\AttendanceRegister\Controllers\AttendanceDashboardController;
+use App\Modules\AttendanceRegister\Controllers\AttendanceIncidentController;
+use App\Modules\AttendanceRegister\Controllers\AttendanceJustificationController;
+use App\Modules\AttendanceRegister\Controllers\AttendanceRegisterController;
+use App\Modules\AttendanceRegister\Controllers\AttendanceReportController;
 use App\Modules\InstitutionalManagement\Controllers\AcademicStructureController;
 use App\Modules\InstitutionalManagement\Controllers\InstitutionController;
 use App\Modules\InstitutionalManagement\Controllers\SchoolCalendarController;
@@ -65,19 +70,59 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // Módulo Motor de Asistencia
+    Route::redirect('attendance', '/attendance/scan')->name('attendance.index');
     Route::prefix('attendance')->name('attendance.')->group(function () {
         Route::get('scan', [AttendanceScanController::class, 'index'])->name('scan');
-        Route::post('scan', [AttendanceScanController::class, 'scan'])->name('scan.process');
+        Route::get('scanner', [AttendanceScanController::class, 'scanner'])->name('scanner');
+        Route::post('scan', [AttendanceScanController::class, 'scan'])
+            ->middleware('throttle:120,1')
+            ->name('scan.process');
+        Route::post('entry', [AttendanceScanController::class, 'registerEntry'])
+            ->middleware('throttle:120,1')
+            ->name('entry');
+        Route::post('exit', [AttendanceScanController::class, 'registerExit'])
+            ->middleware('throttle:120,1')
+            ->name('exit');
         Route::get('metrics', [AttendanceScanController::class, 'metrics'])->name('metrics');
+        Route::get('students/{student}/status', [AttendanceScanController::class, 'studentStatus'])
+            ->name('students.status');
 
         Route::get('history', [AttendanceHistoryController::class, 'index'])->name('history');
+        Route::get('history/{event}', [AttendanceHistoryController::class, 'show'])->name('history.show');
         Route::post('events/{event}/void', [AttendanceHistoryController::class, 'void'])->name('events.void');
+        Route::get('events/{event}/audit', [AttendanceHistoryController::class, 'audit'])->name('events.audit');
 
         Route::get('gates', [AttendanceGateController::class, 'index'])->name('gates.index');
         Route::post('gates', [AttendanceGateController::class, 'store'])->name('gates.store');
         Route::put('gates/{gate}', [AttendanceGateController::class, 'update'])->name('gates.update');
         Route::patch('gates/{gate}/toggle', [AttendanceGateController::class, 'toggle'])->name('gates.toggle');
         Route::delete('gates/{gate}', [AttendanceGateController::class, 'destroy'])->name('gates.destroy');
+    });
+
+    // Módulo Registro de Asistencia Escolar
+    Route::redirect('attendance-register', '/attendance-register/dashboard')->name('attendance-register.index');
+    Route::prefix('attendance-register')->name('attendance-register.')->group(function () {
+        Route::get('dashboard', [AttendanceDashboardController::class, 'index'])->name('dashboard');
+        Route::get('daily', [AttendanceRegisterController::class, 'daily'])->name('daily');
+
+        Route::get('students/{student}', [AttendanceRegisterController::class, 'studentDetail'])->name('students.show');
+        Route::get('students/{student}/history', [AttendanceRegisterController::class, 'studentHistory'])->name('students.history');
+
+        Route::post('events/{event}/void', [AttendanceRegisterController::class, 'voidEvent'])->name('events.void');
+        Route::post('corrections', [AttendanceRegisterController::class, 'manualCorrection'])->name('corrections.store');
+
+        Route::get('incidents', [AttendanceIncidentController::class, 'index'])->name('incidents.index');
+        Route::post('incidents', [AttendanceIncidentController::class, 'store'])->name('incidents.store');
+        Route::patch('incidents/{incident}', [AttendanceIncidentController::class, 'update'])->name('incidents.update');
+
+        Route::get('justifications', [AttendanceJustificationController::class, 'index'])->name('justifications.index');
+        Route::post('justifications', [AttendanceJustificationController::class, 'store'])->name('justifications.store');
+        Route::post('justifications/{justification}/approve', [AttendanceJustificationController::class, 'approve'])->name('justifications.approve');
+        Route::post('justifications/{justification}/reject', [AttendanceJustificationController::class, 'reject'])->name('justifications.reject');
+        Route::get('justifications/{justification}/document', [AttendanceJustificationController::class, 'downloadDocument'])->name('justifications.document');
+
+        Route::get('reports', [AttendanceReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/export', [AttendanceReportController::class, 'export'])->name('reports.export');
     });
 
     // Módulo de Gestión Institucional

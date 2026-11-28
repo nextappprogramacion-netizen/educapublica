@@ -34,6 +34,28 @@ class SchoolCalendar extends Model
         'status',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = ['name', 'description'];
+
+        static::retrieved(function (SchoolCalendar $calendar) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($calendar->attributes[$field]) && is_string($calendar->attributes[$field])) {
+                    $calendar->attributes[$field] = mb_strtoupper(trim($calendar->attributes[$field]), 'UTF-8');
+                    $calendar->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (SchoolCalendar $calendar) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($calendar->attributes[$field]) && is_string($calendar->attributes[$field])) {
+                    $calendar->attributes[$field] = mb_strtoupper(trim($calendar->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     /**
      * @return BelongsTo<SchoolYear, $this>
      */

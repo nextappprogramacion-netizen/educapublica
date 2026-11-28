@@ -13,6 +13,37 @@ class UpdateInstitutionRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $upperFields = [
+            'name',
+            'trade_name',
+            'modular_code',
+            'local_code',
+            'ruc',
+            'country',
+            'department',
+            'province',
+            'district',
+            'address',
+            'reference',
+            'phone',
+        ];
+
+        $merged = [];
+        foreach ($upperFields as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $merged[$field] = mb_strtoupper(trim($this->input($field)), 'UTF-8');
+            }
+        }
+        if ($this->has('email') && is_string($this->input('email'))) {
+            $merged['email'] = mb_strtolower(trim($this->input('email')), 'UTF-8');
+        }
+        if ($merged !== []) {
+            $this->merge($merged);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

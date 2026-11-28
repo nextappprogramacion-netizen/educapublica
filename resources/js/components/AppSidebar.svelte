@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
+    import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Landmark from '@lucide/svelte/icons/landmark';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -22,6 +23,7 @@
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
     import attendance from '@/routes/attendance';
+    import attendanceRegister from '@/routes/attendance-register';
     import institutional from '@/routes/institutional';
     import qr from '@/routes/qr';
     import students from '@/routes/students';
@@ -65,6 +67,11 @@
                     title: 'Control de Asistencia',
                     href: attendance.scan(),
                     icon: ScanLine,
+                },
+                {
+                    title: 'Registro de Asistencia',
+                    href: attendanceRegister.dashboard(),
+                    icon: ClipboardCheck,
                 },
             ],
         },

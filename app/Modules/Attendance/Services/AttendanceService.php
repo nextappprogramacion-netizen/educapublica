@@ -13,6 +13,7 @@ use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceGate;
 use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\QrIdentification\Models\StudentQrCode;
+use App\Modules\QrIdentification\Services\QrTokenService;
 use App\Modules\Students\Models\Student;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,8 +26,57 @@ class AttendanceService
         protected AttendanceValidationService $validationService,
         protected AttendanceStateService $stateService,
         protected AttendanceScheduleService $scheduleService,
-        protected RegisterAttendanceEvent $registerAction
+        protected RegisterAttendanceEvent $registerAction,
+        protected QrTokenService $qrTokenService
     ) {}
+
+    /**
+     * Explicitly register a student ENTRY movement.
+     */
+    public function registerEntry(
+        string $qrToken,
+        ?string $idempotencyKey,
+        int $gateId,
+        User $operator,
+        string $source = 'SCANNER',
+        ?string $notes = null,
+        ?Carbon $occurredAt = null
+    ): AttendanceScanResult {
+        return $this->processScan(
+            qrToken: $qrToken,
+            eventType: AttendanceEventType::ENTRY,
+            idempotencyKey: $idempotencyKey,
+            gateId: $gateId,
+            operator: $operator,
+            source: $source,
+            notes: $notes,
+            occurredAt: $occurredAt
+        );
+    }
+
+    /**
+     * Explicitly register a student EXIT movement.
+     */
+    public function registerExit(
+        string $qrToken,
+        ?string $idempotencyKey,
+        int $gateId,
+        User $operator,
+        string $source = 'SCANNER',
+        ?string $notes = null,
+        ?Carbon $occurredAt = null
+    ): AttendanceScanResult {
+        return $this->processScan(
+            qrToken: $qrToken,
+            eventType: AttendanceEventType::EXIT,
+            idempotencyKey: $idempotencyKey,
+            gateId: $gateId,
+            operator: $operator,
+            source: $source,
+            notes: $notes,
+            occurredAt: $occurredAt
+        );
+    }
 
     /**
      * Process an attendance scan operation with high concurrency protection and strict idempotency.
@@ -57,19 +107,13 @@ class AttendanceService
         $existingEvent = AttendanceEvent::with([
             'student.currentEnrollment.classroom.educationalLevel',
             'gate',
+            'qrCode',
         ])
             ->where('idempotency_key', $idempotencyKey)
             ->first();
 
         if ($existingEvent) {
-            $studentStatus = $this->stateService->getCurrentStatus($existingEvent->student_id);
-
-            return AttendanceScanResult::success(
-                $existingEvent,
-                $existingEvent->student,
-                $studentStatus->value,
-                isDuplicate: true
-            );
+            return $this->resolveIdempotentHit($existingEvent, $qrToken, $eventType, $gateId);
         }
 
         // 2. Pre-transaction validation (Gate, Operator permissions, QR validity, Student active status)
@@ -99,16 +143,12 @@ class AttendanceService
                 $scanTime
             ) {
                 // Secondary idempotency check inside transaction
-                $raceEvent = AttendanceEvent::where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
+                $raceEvent = AttendanceEvent::with(['student.currentEnrollment.classroom.educationalLevel', 'gate', 'qrCode'])
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->lockForUpdate()
+                    ->first();
                 if ($raceEvent) {
-                    $studentStatus = $this->stateService->getCurrentStatus($raceEvent->student_id);
-
-                    return AttendanceScanResult::success(
-                        $raceEvent,
-                        $raceEvent->student,
-                        $studentStatus->value,
-                        isDuplicate: true
-                    );
+                    return $this->resolveIdempotentHit($raceEvent, $qrToken, $eventType, $gateId);
                 }
 
                 // Acquire exclusive row lock on Student record to serialize attendance checks
@@ -223,5 +263,54 @@ class AttendanceService
                 student: $student
             );
         }
+    }
+
+    /**
+     * Resolve a repeated idempotency_key: return the original result if the payload matches,
+     * or reject with IDEMPOTENCY_CONFLICT if reused with different parameters.
+     */
+    protected function resolveIdempotentHit(
+        AttendanceEvent $existingEvent,
+        string $qrToken,
+        AttendanceEventType $eventType,
+        int $gateId
+    ): AttendanceScanResult {
+        $incomingHash = $this->extractTokenHash($qrToken);
+        $matchesToken = $existingEvent->qrCode && hash_equals($existingEvent->qrCode->token_hash, $incomingHash);
+        $matchesType = $existingEvent->event_type === $eventType;
+        $matchesGate = $existingEvent->attendance_gate_id === $gateId;
+
+        if (! $matchesToken || ! $matchesType || ! $matchesGate) {
+            return AttendanceScanResult::reject(
+                AttendanceRejectReason::IDEMPOTENCY_CONFLICT,
+                AttendanceRejectReason::IDEMPOTENCY_CONFLICT->message(),
+                student: $existingEvent->student,
+                currentStatus: $this->stateService->getCurrentStatus($existingEvent->student_id)->value
+            );
+        }
+
+        $studentStatus = $this->stateService->getCurrentStatus($existingEvent->student_id);
+
+        return AttendanceScanResult::success(
+            $existingEvent,
+            $existingEvent->student,
+            $studentStatus->value,
+            isDuplicate: true
+        );
+    }
+
+    protected function extractTokenHash(string $token): string
+    {
+        $clean = trim($token);
+        $urlPattern = config('qr.url_pattern');
+
+        if ($urlPattern && str_contains($urlPattern, '{token}')) {
+            $prefix = explode('{token}', $urlPattern)[0];
+            if (str_starts_with($clean, $prefix)) {
+                $clean = substr($clean, strlen($prefix));
+            }
+        }
+
+        return $this->qrTokenService->hashToken($clean);
     }
 }

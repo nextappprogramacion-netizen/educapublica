@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 /**
  * @property int $id
@@ -38,6 +39,17 @@ class AttendanceEventAdjustment extends Model
         return [
             'adjustment_type' => AttendanceAdjustmentType::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw new LogicException('Los registros de auditoría de asistencia son inmutables y no pueden modificarse.');
+        });
+
+        static::deleting(function (): void {
+            throw new LogicException('Los registros de auditoría de asistencia son inmutables y no pueden eliminarse.');
+        });
     }
 
     /**

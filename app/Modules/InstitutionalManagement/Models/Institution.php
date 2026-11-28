@@ -66,6 +66,45 @@ class Institution extends Model
         'logo_url',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = [
+            'name',
+            'trade_name',
+            'modular_code',
+            'local_code',
+            'ruc',
+            'country',
+            'department',
+            'province',
+            'district',
+            'address',
+            'reference',
+            'phone',
+        ];
+
+        static::retrieved(function (Institution $institution) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($institution->attributes[$field]) && is_string($institution->attributes[$field])) {
+                    $institution->attributes[$field] = mb_strtoupper(trim($institution->attributes[$field]), 'UTF-8');
+                    $institution->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (Institution $institution) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($institution->attributes[$field]) && is_string($institution->attributes[$field])) {
+                    $institution->attributes[$field] = mb_strtoupper(trim($institution->attributes[$field]), 'UTF-8');
+                }
+            }
+
+            if (isset($institution->attributes['email']) && is_string($institution->attributes['email'])) {
+                $institution->attributes['email'] = mb_strtolower(trim($institution->attributes['email']), 'UTF-8');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

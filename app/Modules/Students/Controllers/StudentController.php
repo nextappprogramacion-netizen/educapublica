@@ -45,12 +45,17 @@ class StudentController extends Controller
             'status',
         ]);
 
-        $students = $this->studentService->getPaginatedStudents($filters, 15);
+        $perPage = max(5, min(50, (int) $request->integer('per_page', 15)));
+
+        $students = $this->studentService->getPaginatedStudents($filters, $perPage);
         $formData = $this->studentService->getFormData();
 
         return Inertia::render('students/Index', [
             'students' => $students,
-            'filters' => $filters,
+            'filters' => [
+                ...$filters,
+                'per_page' => $perPage,
+            ],
             'formData' => $formData,
         ]);
     }

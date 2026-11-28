@@ -30,6 +30,28 @@ class EducationalLevel extends Model
         'is_active',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = ['name', 'code', 'description'];
+
+        static::retrieved(function (EducationalLevel $level) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($level->attributes[$field]) && is_string($level->attributes[$field])) {
+                    $level->attributes[$field] = mb_strtoupper(trim($level->attributes[$field]), 'UTF-8');
+                    $level->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (EducationalLevel $level) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($level->attributes[$field]) && is_string($level->attributes[$field])) {
+                    $level->attributes[$field] = mb_strtoupper(trim($level->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

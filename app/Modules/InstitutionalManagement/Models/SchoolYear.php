@@ -46,9 +46,26 @@ class SchoolYear extends Model
 
     protected static function booted(): void
     {
-        static::saving(function (SchoolYear $year) {
+        $upperFields = ['name', 'code'];
+
+        static::retrieved(function (SchoolYear $year) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($year->attributes[$field]) && is_string($year->attributes[$field])) {
+                    $year->attributes[$field] = mb_strtoupper(trim($year->attributes[$field]), 'UTF-8');
+                    $year->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (SchoolYear $year) use ($upperFields): void {
             if (! $year->code && $year->name) {
                 $year->code = (string) $year->name;
+            }
+
+            foreach ($upperFields as $field) {
+                if (isset($year->attributes[$field]) && is_string($year->attributes[$field])) {
+                    $year->attributes[$field] = mb_strtoupper(trim($year->attributes[$field]), 'UTF-8');
+                }
             }
 
             // Sync is_active to match active status & is_current

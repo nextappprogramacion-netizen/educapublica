@@ -191,7 +191,7 @@ test('validation service validates active token and returns complete student pay
         ->and($validation->student?->code)->toBe('ALU-2026-0099')
         ->and($validation->payload)->toBeArray()
         ->and($validation->payload['student_code'])->toBe('ALU-2026-0099')
-        ->and($validation->payload['educational_level'])->toBe('Secundaria')
+        ->and($validation->payload['educational_level'])->toBe('SECUNDARIA')
         ->and($validation->payload['grade'])->toBe('3.º GRADO')
         ->and($validation->payload['section'])->toBe('B');
 });
@@ -221,7 +221,7 @@ test('card service generates card data with fallback when student has no photo',
 
     expect($cardData['photo_base64'])->toBeNull()
         ->and($cardData['student']['full_name'])->toBe('VALLEJO, CESAR')
-        ->and($cardData['academic_level'])->toBe('Secundaria')
+        ->and($cardData['academic_level'])->toBe('SECUNDARIA')
         ->and($cardData['classroom_name'])->toContain('3.º GRADO - B');
 });
 

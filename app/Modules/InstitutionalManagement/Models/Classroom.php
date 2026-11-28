@@ -53,8 +53,19 @@ class Classroom extends Model
 
     protected static function booted(): void
     {
-        static::saving(function (Classroom $classroom) {
-            foreach (['grade', 'section', 'description', 'code'] as $field) {
+        $upperFields = ['grade', 'section', 'description', 'code'];
+
+        static::retrieved(function (Classroom $classroom) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($classroom->attributes[$field]) && is_string($classroom->attributes[$field])) {
+                    $classroom->attributes[$field] = mb_strtoupper(trim($classroom->attributes[$field]), 'UTF-8');
+                    $classroom->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (Classroom $classroom) use ($upperFields): void {
+            foreach ($upperFields as $field) {
                 if (isset($classroom->attributes[$field]) && is_string($classroom->attributes[$field])) {
                     $classroom->attributes[$field] = mb_strtoupper(trim($classroom->attributes[$field]), 'UTF-8');
                 }

@@ -22,6 +22,7 @@ use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -147,10 +148,10 @@ test('updates institutional information with valid RUC and contact data', functi
 
     $response->assertRedirect();
     $this->assertDatabaseHas('institutions', [
-        'name' => 'I.E. Los Laureles de Surco',
+        'name' => 'I.E. LOS LAURELES DE SURCO',
         'ruc' => '20501928374',
         'modular_code' => '0981234',
-        'district' => 'Santiago de Surco',
+        'district' => 'SANTIAGO DE SURCO',
     ]);
 
     // Verifies audit was registered
@@ -425,7 +426,7 @@ test('creates and updates school shifts with valid time ranges', function () {
     ]);
     $updateResponse->assertRedirect();
     $shift->refresh();
-    expect($shift->name)->toBe('Turno Vespertino Actualizado');
+    expect($shift->name)->toBe('TURNO VESPERTINO ACTUALIZADO');
 });
 
 /* =========================================================================
@@ -480,7 +481,7 @@ test('registers calendar events and holidays with attendance effect', function (
 
     $response->assertRedirect();
     $this->assertDatabaseHas('school_calendar_events', [
-        'title' => 'Aniversario Institucional',
+        'title' => 'ANIVERSARIO INSTITUCIONAL',
         'affects_attendance' => true,
     ]);
 });
@@ -527,7 +528,7 @@ test('SchoolCalendarService accurately determines school days and attendance imp
     // 4. Events query returns the event
     $eventsOnLaborDay = $calendarService->getEventsForDate($laborDay);
     expect($eventsOnLaborDay)->toHaveCount(1)
-        ->and($eventsOnLaborDay->first()->title)->toBe('Día del Trabajo');
+        ->and($eventsOnLaborDay->first()->title)->toBe('DÍA DEL TRABAJO');
 });
 
 /* =========================================================================
@@ -748,7 +749,7 @@ test('creates, updates, protects, and deletes educational levels', function () {
     ])->assertRedirect();
 
     $level = EducationalLevel::where('code', 'EBA')->firstOrFail();
-    expect($level->name)->toBe('Educación Básica Alternativa');
+    expect($level->name)->toBe('EDUCACIÓN BÁSICA ALTERNATIVA');
 
     // Update level
     $this->actingAs($this->director)->put(route('institutional.levels.update', $level), [
@@ -759,7 +760,7 @@ test('creates, updates, protects, and deletes educational levels', function () {
     ])->assertRedirect();
 
     $level->refresh();
-    expect($level->name)->toBe('EBA Actualizado');
+    expect($level->name)->toBe('EBA ACTUALIZADO');
 
     // Delete level without grades/classrooms succeeds
     $this->actingAs($this->director)
@@ -1086,4 +1087,79 @@ test('enforces strict school year lifecycle transitions for close and archive', 
         ->assertRedirect();
 
     expect($draftYear->fresh()->status)->toBe(SchoolYearStatus::ARCHIVED);
+});
+
+test('reads and saves all institutional text fields in UTF-8 uppercase', function () {
+    // 1. Even if legacy lowercase data exists in DB, reading via Inertia returns uppercase
+    DB::table('institutions')
+        ->where('id', $this->institution->id)
+        ->update([
+            'name' => 'colegio legado san martín',
+            'address' => 'jr. unión 123',
+            'district' => 'breña',
+        ]);
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.settings.edit'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('institution.name', 'COLEGIO LEGADO SAN MARTÍN')
+            ->where('institution.address', 'JR. UNIÓN 123')
+            ->where('institution.district', 'BREÑA')
+        );
+
+    // 2. Saving lowercase inputs across Institutional endpoints persists UTF-8 uppercase
+    $this->actingAs($this->director)->post(route('institutional.settings.update'), [
+        'name' => 'colegio emblemático señor de los milagros',
+        'trade_name' => 'lema educación y ciencia',
+        'modular_code' => 'mod-01a',
+        'local_code' => 'loc-99b',
+        'country' => 'perú',
+        'department' => 'apurímac',
+        'province' => 'andahuaylas',
+        'district' => 'san jerónimo',
+        'address' => 'av. los chankas s/n',
+        'reference' => 'frente a la plaza mayor',
+        'phone' => 'anexo 102',
+        'email' => 'CONTACTO@COLEGIO.EDU.PE',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('institutions', [
+        'id' => $this->institution->id,
+        'name' => 'COLEGIO EMBLEMÁTICO SEÑOR DE LOS MILAGROS',
+        'trade_name' => 'LEMA EDUCACIÓN Y CIENCIA',
+        'modular_code' => 'MOD-01A',
+        'local_code' => 'LOC-99B',
+        'country' => 'PERÚ',
+        'department' => 'APURÍMAC',
+        'province' => 'ANDAHUAYLAS',
+        'district' => 'SAN JERÓNIMO',
+        'address' => 'AV. LOS CHANKAS S/N',
+        'reference' => 'FRENTE A LA PLAZA MAYOR',
+        'phone' => 'ANEXO 102',
+        'email' => 'contacto@colegio.edu.pe',
+    ]);
+
+    $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
+        'name' => '2036-regular',
+        'code' => 'sy-2036',
+        'starts_at' => '2036-03-01',
+        'ends_at' => '2036-12-20',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('school_years', [
+        'name' => '2036-REGULAR',
+        'code' => 'SY-2036',
+    ]);
+
+    $this->actingAs($this->director)->post(route('institutional.grades.store'), [
+        'educational_level_id' => $this->level->id,
+        'name' => 'sexto grado bilingüe',
+        'code' => '6p-bil',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('grades', [
+        'name' => 'SEXTO GRADO BILINGÜE',
+        'code' => '6P-BIL',
+    ]);
 });

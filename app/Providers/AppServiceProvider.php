@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Modules\Attendance\Commands\ClosePendingDeparturesCommand;
 use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Policies\AttendancePolicy;
+use App\Modules\AttendanceRegister\Models\AttendanceIncident;
+use App\Modules\AttendanceRegister\Models\AttendanceJustification;
+use App\Modules\AttendanceRegister\Policies\AttendanceRegisterPolicy;
 use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Policies\InstitutionalPolicy;
 use App\Modules\QrIdentification\Models\StudentQrCode;
@@ -38,6 +41,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(StudentQrCode::class, StudentQrPolicy::class);
         Gate::policy(AttendanceEvent::class, AttendancePolicy::class);
+        Gate::policy(AttendanceIncident::class, AttendanceRegisterPolicy::class);
+        Gate::policy(AttendanceJustification::class, AttendanceRegisterPolicy::class);
         Gate::policy(Institution::class, InstitutionalPolicy::class);
 
         if ($this->app->runningInConsole()) {

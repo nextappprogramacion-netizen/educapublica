@@ -110,7 +110,7 @@
 <p role="status" class="sr-only-status">{sortAnnouncement}</p>
 
 <div class="min-h-full bg-white dark:bg-neutral-900">
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <table
             class="w-full min-w-[780px] border-collapse text-left text-[13px]"
         >

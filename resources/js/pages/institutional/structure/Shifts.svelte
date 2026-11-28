@@ -99,14 +99,14 @@
     function openEdit(shift: SchoolShift) {
         editingShift = shift;
         form.clearErrors();
-        form.name = shift.name;
-        form.code = shift.code;
+        form.name = (shift.name || '').toUpperCase();
+        form.code = (shift.code || '').toUpperCase();
         form.start_time = shift.start_time.substring(0, 5);
         form.end_time = shift.end_time.substring(0, 5);
         form.custom_tolerance_minutes = shift.custom_tolerance_minutes ?? null;
         form.custom_early_exit_tolerance_minutes =
             shift.custom_early_exit_tolerance_minutes ?? null;
-        form.description = shift.description ?? '';
+        form.description = (shift.description ?? '').toUpperCase();
         showModal = true;
     }
 
@@ -114,6 +114,9 @@
         e.preventDefault();
         form.transform((data) => ({
             ...data,
+            name: data.name.trim().toUpperCase(),
+            code: data.code.trim().toUpperCase(),
+            description: data.description.trim().toUpperCase(),
             custom_tolerance_minutes:
                 data.custom_tolerance_minutes === null ||
                 String(data.custom_tolerance_minutes) === ''
@@ -200,8 +203,10 @@
                 <input
                     type="search"
                     bind:value={searchQuery}
-                    placeholder="Buscar turno o código..."
-                    class="flex-1 bg-transparent px-1 py-0.5 text-xs text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
+                    oninput={(e) =>
+                        (searchQuery = e.currentTarget.value.toUpperCase())}
+                    placeholder="BUSCAR TURNO O CÓDIGO..."
+                    class="flex-1 bg-transparent px-1 py-0.5 text-xs uppercase text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
                 />
                 <Search class="h-3.5 w-3.5 text-[#6c757d]" />
             </div>
@@ -385,7 +390,10 @@
                             type="text"
                             required
                             bind:value={form.name}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            oninput={(e) =>
+                                (form.name =
+                                    e.currentTarget.value.toUpperCase())}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                     {#if !editingShift}
@@ -401,6 +409,9 @@
                                 type="text"
                                 required
                                 bind:value={form.code}
+                                oninput={(e) =>
+                                    (form.code =
+                                        e.currentTarget.value.toUpperCase())}
                                 class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 font-mono text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                             />
                         </div>

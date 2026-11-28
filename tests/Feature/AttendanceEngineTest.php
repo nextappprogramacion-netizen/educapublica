@@ -532,3 +532,147 @@ test('close pending departures command is idempotent when run multiple times', f
     expect($entry->fresh()->is_unclosed)->toBeTrue();
     expect($entry->fresh()->notes)->toBe($notesAfterFirstRun);
 });
+
+test('reusing idempotency key with different payload returns 409 IDEMPOTENCY_CONFLICT', function () {
+    $idempotencyKey = (string) Str::uuid();
+
+    $this->actingAs($this->operator)->postJson(route('attendance.entry'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => $idempotencyKey,
+    ])->assertOk()->assertJson([
+        'success' => true,
+        'code' => 'SUCCESS_ENTRY',
+    ]);
+
+    // Reuse same key but with EXIT instead of ENTRY -> conflict!
+    $conflictResponse = $this->actingAs($this->operator)->postJson(route('attendance.exit'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => $idempotencyKey,
+    ]);
+
+    $conflictResponse->assertStatus(409)->assertJson([
+        'success' => false,
+        'code' => AttendanceRejectReason::IDEMPOTENCY_CONFLICT->value,
+        'reject_reason' => AttendanceRejectReason::IDEMPOTENCY_CONFLICT->value,
+    ]);
+});
+
+test('dedicated entry, exit, student status, detail, and audit endpoints work properly', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.entry'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk()->assertJson(['code' => 'SUCCESS_ENTRY']);
+
+    $this->actingAs($this->operator)
+        ->getJson(route('attendance.students.status', $this->student))
+        ->assertOk()
+        ->assertJson([
+            'student_id' => $this->student->id,
+            'current_status' => StudentAttendanceState::INSIDE->value,
+        ]);
+
+    $this->actingAs($this->operator)->postJson(route('attendance.exit'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk()->assertJson(['code' => 'SUCCESS_EXIT']);
+
+    $exitEvent = AttendanceEvent::where('student_id', $this->student->id)
+        ->where('event_type', 'EXIT')
+        ->firstOrFail();
+
+    $this->actingAs($this->operator)
+        ->getJson(route('attendance.history.show', $exitEvent))
+        ->assertOk()
+        ->assertJson(['id' => $exitEvent->id, 'event_type' => 'EXIT']);
+
+    $this->actingAs($this->operator)
+        ->getJson(route('attendance.events.audit', $exitEvent))
+        ->assertOk()
+        ->assertJson(['event_id' => $exitEvent->id, 'is_voided' => false]);
+});
+
+test('prevents voiding an entry when a dependent exit exists on the same day', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.entry'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $this->actingAs($this->operator)->postJson(route('attendance.exit'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $entry = AttendanceEvent::where('student_id', $this->student->id)
+        ->where('event_type', 'ENTRY')
+        ->firstOrFail();
+
+    // Trying to void ENTRY while EXIT is still valid should fail with sequence error
+    $this->actingAs($this->admin)->post(route('attendance.events.void', $entry), [
+        'reason' => 'Intento de anular ingreso con salida activa',
+    ])->assertSessionHasErrors('error');
+
+    expect($entry->fresh()->is_voided)->toBeFalse();
+});
+
+test('attendance events and adjustments enforce immutability at model level', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.entry'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $event = AttendanceEvent::where('student_id', $this->student->id)->firstOrFail();
+
+    expect(fn () => $event->update(['event_type' => 'EXIT']))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $event->delete())
+        ->toThrow(LogicException::class);
+
+    $this->actingAs($this->admin)->post(route('attendance.events.void', $event), [
+        'reason' => 'Anulación para probar inmutabilidad de ajuste',
+    ])->assertRedirect();
+
+    $adjustment = AttendanceEventAdjustment::where('attendance_event_id', $event->id)->firstOrFail();
+
+    expect(fn () => $adjustment->update(['reason' => 'Alterado']))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $adjustment->delete())
+        ->toThrow(LogicException::class);
+});
+
+test('tablet camera scanner view loads with institution, gates, metrics and rejects unauthorized users', function () {
+    $this->actingAs($this->unauthorizedUser)
+        ->get(route('attendance.scanner'))
+        ->assertForbidden();
+
+    $response = $this->actingAs($this->operator)->get(route('attendance.scanner'));
+
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('attendance/Scanner')
+        ->has('gates')
+        ->has('metrics')
+        ->has('recentEvents')
+        ->has('institution.name')
+        ->where('operatorName', $this->operator->name)
+    );
+
+    // Camera source is accepted on /attendance/entry and /attendance/exit
+    $this->actingAs($this->operator)->postJson(route('attendance.entry'), [
+        'qr_token' => $this->plainToken,
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'CAMERA',
+    ])->assertOk()->assertJson([
+        'success' => true,
+        'code' => 'SUCCESS_ENTRY',
+    ]);
+});

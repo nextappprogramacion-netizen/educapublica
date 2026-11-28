@@ -3,12 +3,14 @@
 namespace App\Modules\Attendance\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Attendance\Actions\VoidAttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceGate;
 use App\Modules\Attendance\Requests\VoidAttendanceEventRequest;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +61,11 @@ class AttendanceHistoryController extends Controller
         // Filter by Gate
         if ($request->filled('gate_id')) {
             $query->where('attendance_gate_id', $request->gate_id);
+        }
+
+        // Filter by Operator
+        if ($request->filled('operator_id')) {
+            $query->where('operator_id', $request->operator_id);
         }
 
         // Filter by Status (all, valid, voided)
@@ -130,6 +137,10 @@ class AttendanceHistoryController extends Controller
             ]);
 
         $gates = AttendanceGate::orderBy('name')->get();
+        $operators = User::query()
+            ->whereIn('id', AttendanceEvent::query()->select('operator_id')->distinct())
+            ->orderBy('name')
+            ->get(['id', 'name']);
         $classrooms = Classroom::with('educationalLevel')
             ->where('is_active', true)
             ->orderBy('grade')
@@ -146,6 +157,7 @@ class AttendanceHistoryController extends Controller
         return Inertia::render('attendance/History', [
             'events' => $events,
             'gates' => $gates,
+            'operators' => $operators,
             'classrooms' => $classrooms,
             'canVoid' => $canVoid,
             'filters' => $request->only([
@@ -153,10 +165,81 @@ class AttendanceHistoryController extends Controller
                 'date_to',
                 'event_type',
                 'gate_id',
+                'operator_id',
                 'status',
                 'classroom_id',
                 'search',
             ]),
+        ]);
+    }
+
+    /**
+     * Return detail of a single attendance movement.
+     */
+    public function show(AttendanceEvent $event): JsonResponse
+    {
+        Gate::authorize('viewHistory', AttendanceEvent::class);
+
+        $event->load([
+            'student.currentEnrollment.classroom.educationalLevel',
+            'gate',
+            'operator',
+            'adjustment.creator',
+        ]);
+
+        return response()->json([
+            'id' => $event->id,
+            'event_type' => $event->event_type->value,
+            'event_label' => $event->event_type->label(),
+            'schedule_status' => $event->schedule_status?->value ?? 'ON_TIME',
+            'minutes_late' => $event->minutes_late ?? 0,
+            'occurred_at' => $event->occurred_at->toISOString(),
+            'occurred_at_lima' => $event->occurred_at_lima,
+            'source' => $event->source,
+            'notes' => $event->notes,
+            'is_unclosed' => $event->is_unclosed,
+            'is_voided' => $event->is_voided,
+            'gate' => $event->gate?->only(['id', 'name', 'code']),
+            'operator' => $event->operator?->only(['id', 'name']),
+            'student' => $event->student ? [
+                'id' => $event->student->id,
+                'code' => $event->student->code,
+                'full_name' => $event->student->full_name,
+                'classroom' => $event->student->currentEnrollment?->classroom?->full_name,
+            ] : null,
+            'adjustment' => $event->adjustment ? [
+                'id' => $event->adjustment->id,
+                'type' => $event->adjustment->adjustment_type->value,
+                'reason' => $event->adjustment->reason,
+                'creator_name' => $event->adjustment->creator?->name,
+                'created_at_lima' => $event->adjustment->created_at?->setTimezone('America/Lima')->format('d/m/Y H:i:s'),
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Return full audit trail of adjustments for a specific attendance event.
+     */
+    public function audit(AttendanceEvent $event): JsonResponse
+    {
+        Gate::authorize('viewHistory', AttendanceEvent::class);
+
+        $event->load(['operator', 'gate', 'adjustments.creator']);
+
+        return response()->json([
+            'event_id' => $event->id,
+            'event_type' => $event->event_type->value,
+            'occurred_at_lima' => $event->occurred_at_lima,
+            'operator_name' => $event->operator?->name,
+            'gate_name' => $event->gate?->name,
+            'is_voided' => $event->is_voided,
+            'adjustments' => $event->adjustments->map(fn ($adj) => [
+                'id' => $adj->id,
+                'type' => $adj->adjustment_type->value,
+                'reason' => $adj->reason,
+                'created_by' => $adj->creator?->name,
+                'created_at_lima' => $adj->created_at?->setTimezone('America/Lima')->format('d/m/Y H:i:s'),
+            ])->values(),
         ]);
     }
 

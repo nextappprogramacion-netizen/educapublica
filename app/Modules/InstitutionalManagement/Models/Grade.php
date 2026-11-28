@@ -34,6 +34,28 @@ class Grade extends Model
         'is_active',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = ['name', 'code'];
+
+        static::retrieved(function (Grade $grade) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($grade->attributes[$field]) && is_string($grade->attributes[$field])) {
+                    $grade->attributes[$field] = mb_strtoupper(trim($grade->attributes[$field]), 'UTF-8');
+                    $grade->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (Grade $grade) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($grade->attributes[$field]) && is_string($grade->attributes[$field])) {
+                    $grade->attributes[$field] = mb_strtoupper(trim($grade->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

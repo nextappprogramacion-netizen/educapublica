@@ -150,14 +150,19 @@
         editingGrade = grade;
         form.clearErrors();
         form.educational_level_id = grade.educational_level_id;
-        form.name = grade.name;
-        form.code = grade.code;
+        form.name = (grade.name || '').toUpperCase();
+        form.code = (grade.code || '').toUpperCase();
         form.display_order = grade.display_order ?? 10;
         showModal = true;
     }
 
     function handleSave(e: Event) {
         e.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            name: data.name.trim().toUpperCase(),
+            code: data.code.trim().toUpperCase(),
+        }));
         if (editingGrade) {
             form.put(
                 toUrl(
@@ -251,8 +256,10 @@
                 <input
                     type="search"
                     bind:value={searchQuery}
-                    placeholder="Buscar grado o código..."
-                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
+                    oninput={(e) =>
+                        (searchQuery = e.currentTarget.value.toUpperCase())}
+                    placeholder="BUSCAR GRADO O CÓDIGO..."
+                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs uppercase text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
                 />
                 <Search class="h-3.5 w-3.5 text-[#6c757d]" />
             </div>
@@ -500,7 +507,9 @@
                         type="text"
                         required
                         bind:value={form.name}
-                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        oninput={(e) =>
+                            (form.name = e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
                     {#if form.errors.name}
                         <p class="mt-1 text-xs text-rose-600">
@@ -522,7 +531,10 @@
                                 type="text"
                                 required
                                 bind:value={form.code}
-                                class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 font-mono text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                                oninput={(e) =>
+                                    (form.code =
+                                        e.currentTarget.value.toUpperCase())}
+                                class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 font-mono text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                             />
                             {#if form.errors.code}
                                 <p class="mt-1 text-xs text-rose-600">

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use LogicException;
 
 /**
  * @property int $id
@@ -68,6 +69,41 @@ class AttendanceEvent extends Model
         'is_voided',
         'occurred_at_lima',
     ];
+
+    /**
+     * Core event columns that cannot be mutated after creation.
+     *
+     * @var list<string>
+     */
+    private const IMMUTABLE_ATTRIBUTES = [
+        'student_id',
+        'student_qr_code_id',
+        'attendance_gate_id',
+        'operator_id',
+        'event_type',
+        'occurred_at',
+        'idempotency_key',
+        'source',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $event): void {
+            foreach (self::IMMUTABLE_ATTRIBUTES as $attribute) {
+                if ($event->isDirty($attribute)) {
+                    throw new LogicException(
+                        "Los movimientos de asistencia son inmutables y no se puede modificar '{$attribute}'."
+                    );
+                }
+            }
+        });
+
+        static::deleting(function (): void {
+            throw new LogicException(
+                'Los movimientos de asistencia son inmutables y no pueden eliminarse. Utilice una anulación auditada.'
+            );
+        });
+    }
 
     protected function casts(): array
     {

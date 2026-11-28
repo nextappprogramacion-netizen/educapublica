@@ -43,19 +43,19 @@
     );
 
     const form = useForm(() => ({
-        name: institution.name || '',
-        trade_name: institution.trade_name || '',
-        modular_code: institution.modular_code || '',
-        local_code: institution.local_code || '',
-        ruc: institution.ruc || '',
-        country: institution.country || 'Perú',
-        department: institution.department || '',
-        province: institution.province || '',
-        district: institution.district || '',
-        address: institution.address || '',
-        reference: institution.reference || '',
-        phone: institution.phone || '',
-        email: institution.email || '',
+        name: (institution.name || '').toUpperCase(),
+        trade_name: (institution.trade_name || '').toUpperCase(),
+        modular_code: (institution.modular_code || '').toUpperCase(),
+        local_code: (institution.local_code || '').toUpperCase(),
+        ruc: (institution.ruc || '').toUpperCase(),
+        country: (institution.country || 'PERÚ').toUpperCase(),
+        department: (institution.department || '').toUpperCase(),
+        province: (institution.province || '').toUpperCase(),
+        district: (institution.district || '').toUpperCase(),
+        address: (institution.address || '').toUpperCase(),
+        reference: (institution.reference || '').toUpperCase(),
+        phone: (institution.phone || '').toUpperCase(),
+        email: (institution.email || '').toLowerCase(),
         website: institution.website || '',
         entry_tolerance_minutes: institution.entry_tolerance_minutes ?? 10,
         early_exit_tolerance_minutes:
@@ -155,6 +155,23 @@
 
     function handleSubmit(e: Event) {
         e.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            name: data.name.trim().toUpperCase(),
+            trade_name: data.trade_name.trim().toUpperCase(),
+            modular_code: data.modular_code.trim().toUpperCase(),
+            local_code: data.local_code.trim().toUpperCase(),
+            ruc: data.ruc.trim().toUpperCase(),
+            country: data.country.trim().toUpperCase(),
+            department: data.department.trim().toUpperCase(),
+            province: data.province.trim().toUpperCase(),
+            district: data.district.trim().toUpperCase(),
+            address: data.address.trim().toUpperCase(),
+            reference: data.reference.trim().toUpperCase(),
+            phone: data.phone.trim().toUpperCase(),
+            email: data.email.trim().toLowerCase(),
+            reason: data.reason.trim().toUpperCase(),
+        }));
         form.post(toUrl(institutionalRoutes.settings.update()), {
             preserveScroll: true,
             forceFormData: true,
@@ -284,8 +301,10 @@
                             type="text"
                             required
                             bind:value={form.name}
-                            placeholder="Nombre oficial de la institución"
-                            class="w-full border-0 border-b border-[#ced4da] bg-transparent pb-1 text-2xl font-bold text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:text-white"
+                            oninput={(e) =>
+                                (form.name = e.currentTarget.value.toUpperCase())}
+                            placeholder="NOMBRE OFICIAL DE LA INSTITUCIÓN"
+                            class="w-full border-0 border-b border-[#ced4da] bg-transparent pb-1 text-2xl font-bold uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:text-white"
                         />
                         {#if form.errors.name}
                             <p class="text-xs text-rose-600">
@@ -295,8 +314,10 @@
                         <input
                             type="text"
                             bind:value={form.trade_name}
-                            placeholder="Nombre comercial o lema institucional..."
-                            class="w-full border-0 border-b border-transparent bg-transparent py-0.5 text-sm text-[#6c757d] focus:border-[#00A09D] focus:outline-none dark:text-neutral-400"
+                            oninput={(e) =>
+                                (form.trade_name = e.currentTarget.value.toUpperCase())}
+                            placeholder="NOMBRE COMERCIAL O LEMA INSTITUCIONAL..."
+                            class="w-full border-0 border-b border-transparent bg-transparent py-0.5 text-sm uppercase text-[#6c757d] focus:border-[#00A09D] focus:outline-none dark:text-neutral-400"
                         />
                     </div>
 
@@ -364,7 +385,9 @@
                                     type="text"
                                     maxlength="11"
                                     bind:value={form.ruc}
-                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                    oninput={(e) =>
+                                        (form.ruc = e.currentTarget.value.toUpperCase())}
+                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                 />
                                 {#if form.errors.ruc}
                                     <p class="mt-0.5 text-[11px] text-rose-600">
@@ -386,7 +409,10 @@
                                     id="inst-modular"
                                     type="text"
                                     bind:value={form.modular_code}
-                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                    oninput={(e) =>
+                                        (form.modular_code =
+                                            e.currentTarget.value.toUpperCase())}
+                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                 />
                             </div>
                         </div>
@@ -403,7 +429,10 @@
                                     id="inst-local"
                                     type="text"
                                     bind:value={form.local_code}
-                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                    oninput={(e) =>
+                                        (form.local_code =
+                                            e.currentTarget.value.toUpperCase())}
+                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 font-mono text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                 />
                             </div>
                         </div>
@@ -422,7 +451,9 @@
                                     id="inst-phone"
                                     type="text"
                                     bind:value={form.phone}
-                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                    oninput={(e) =>
+                                        (form.phone = e.currentTarget.value.toUpperCase())}
+                                    class="w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                 />
                             </div>
                         </div>
@@ -508,7 +539,10 @@
                                             type="text"
                                             required
                                             bind:value={form.address}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.address =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                     <div>
@@ -522,7 +556,10 @@
                                             id="inst-ref"
                                             type="text"
                                             bind:value={form.reference}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.reference =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                 </div>
@@ -540,7 +577,10 @@
                                             type="text"
                                             required
                                             bind:value={form.country}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.country =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                     <div>
@@ -554,7 +594,10 @@
                                             id="inst-dept"
                                             type="text"
                                             bind:value={form.department}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.department =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                     <div>
@@ -568,7 +611,10 @@
                                             id="inst-prov"
                                             type="text"
                                             bind:value={form.province}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.province =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                     <div>
@@ -582,7 +628,10 @@
                                             id="inst-dist"
                                             type="text"
                                             bind:value={form.district}
-                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                            oninput={(e) =>
+                                                (form.district =
+                                                    e.currentTarget.value.toUpperCase())}
+                                            class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
                                         />
                                     </div>
                                 </div>

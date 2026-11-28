@@ -12,6 +12,7 @@ enum AttendanceRejectReason: string
     case STUDENT_INACTIVE = 'STUDENT_INACTIVE';
     case GATE_INACTIVE = 'GATE_INACTIVE';
     case UNAUTHORIZED_OPERATOR = 'UNAUTHORIZED_OPERATOR';
+    case IDEMPOTENCY_CONFLICT = 'IDEMPOTENCY_CONFLICT';
     case CONCURRENCY_ERROR = 'CONCURRENCY_ERROR';
 
     public function message(): string
@@ -25,6 +26,7 @@ enum AttendanceRejectReason: string
             self::STUDENT_INACTIVE => 'El alumno no se encuentra en estado ACTIVO en la institución.',
             self::GATE_INACTIVE => 'El punto de control seleccionado se encuentra inactivo.',
             self::UNAUTHORIZED_OPERATOR => 'El usuario operador no tiene autorización para registrar este movimiento.',
+            self::IDEMPOTENCY_CONFLICT => 'La clave de idempotencia ya fue utilizada con parámetros diferentes.',
             self::CONCURRENCY_ERROR => 'Conflicto de concurrencia al procesar la asistencia. Intente nuevamente.',
         };
     }

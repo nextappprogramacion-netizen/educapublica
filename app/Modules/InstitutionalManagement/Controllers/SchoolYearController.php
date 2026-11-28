@@ -86,8 +86,12 @@ class SchoolYearController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $reason = is_string($request->input('reason'))
+            ? mb_strtoupper(trim($request->input('reason')), 'UTF-8')
+            : null;
+
         try {
-            $action->execute($schoolYear, $request->user(), $request->input('reason'));
+            $action->execute($schoolYear, $request->user(), $reason);
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido activado como año vigente.");
         } catch (\Throwable $e) {
@@ -102,8 +106,12 @@ class SchoolYearController extends Controller
     {
         Gate::authorize('updateYear', Institution::class);
 
+        $reason = is_string($request->input('reason'))
+            ? mb_strtoupper(trim($request->input('reason')), 'UTF-8')
+            : null;
+
         try {
-            $this->service->closeYear($schoolYear, $request->user(), $request->input('reason'));
+            $this->service->closeYear($schoolYear, $request->user(), $reason);
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido cerrado.");
         } catch (\Throwable $e) {

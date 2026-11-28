@@ -15,10 +15,12 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
     import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+    import Clock from '@lucide/svelte/icons/clock';
     import DoorOpen from '@lucide/svelte/icons/door-open';
     import History from '@lucide/svelte/icons/history';
     import Loader2 from '@lucide/svelte/icons/loader-2';
     import QrCode from '@lucide/svelte/icons/qr-code';
+    import User from '@lucide/svelte/icons/user';
     import Volume2 from '@lucide/svelte/icons/volume-2';
     import VolumeX from '@lucide/svelte/icons/volume-x';
     import { onMount } from 'svelte';
@@ -46,12 +48,35 @@
         },
         recentEvents = [],
         defaultGateId = null,
+        operatorName = null,
     }: {
         gates: AttendanceGate[];
         metrics: AttendanceMetrics;
         recentEvents: AttendanceEventItem[];
         defaultGateId?: number | null;
+        operatorName?: string | null;
     } = $props();
+
+    // Live Peru clock (America/Lima)
+    let peruDate = $state('');
+    let peruTime = $state('');
+
+    function updatePeruClock() {
+        const now = new Date();
+        peruDate = new Intl.DateTimeFormat('es-PE', {
+            timeZone: 'America/Lima',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+        }).format(now);
+        peruTime = new Intl.DateTimeFormat('es-PE', {
+            timeZone: 'America/Lima',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+        }).format(now);
+    }
 
     // State
     let selectedMode = $state<AttendanceEventType>('ENTRY');
@@ -229,9 +254,14 @@
     }
 
     onMount(() => {
+        updatePeruClock();
+        const clockInterval = setInterval(updatePeruClock, 1000);
         inputEl?.focus();
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        return () => {
+            clearInterval(clockInterval);
+            window.removeEventListener('keydown', handleKeyDown);
+        };
     });
 </script>
 
@@ -266,6 +296,25 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
+                <!-- Live Peru Clock + Operator -->
+                <div
+                    class="hidden h-8 items-center gap-2 border border-[#dee2e6] bg-[#f8f9fa] px-2.5 text-[12px] text-[#4c4c4c] xl:flex dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-300"
+                >
+                    <Clock class="size-3.5 text-[#00A09D]" />
+                    <span class="font-mono font-semibold">{peruDate}</span>
+                    <span class="text-[#adb5bd]">·</span>
+                    <span class="font-mono font-bold text-[#212529] dark:text-white">
+                        {peruTime}
+                    </span>
+                    {#if operatorName}
+                        <span class="mx-0.5 h-3.5 w-px bg-[#dee2e6] dark:bg-neutral-700"></span>
+                        <User class="size-3.5 text-[#714B67] dark:text-purple-400" />
+                        <span class="max-w-[140px] truncate font-medium">
+                            {operatorName}
+                        </span>
+                    {/if}
+                </div>
+
                 <!-- Gate Selector -->
                 <div
                     class="flex h-8 items-center gap-1.5 border border-[#ced4da] bg-white px-2.5 text-[12px] dark:border-neutral-700 dark:bg-neutral-900"

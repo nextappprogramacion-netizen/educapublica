@@ -21,6 +21,7 @@
         currentPath.startsWith('/institutional') ||
             currentPath.startsWith('/students') ||
             currentPath.startsWith('/qr-identification') ||
+            currentPath.startsWith('/attendance-register') ||
             currentPath.startsWith('/attendance'),
     );
 </script>

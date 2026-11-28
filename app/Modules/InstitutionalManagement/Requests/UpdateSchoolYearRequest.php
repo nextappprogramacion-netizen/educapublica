@@ -16,6 +16,19 @@ class UpdateSchoolYearRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $merged = [];
+        foreach (['name', 'code'] as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $merged[$field] = mb_strtoupper(trim($this->input($field)), 'UTF-8');
+            }
+        }
+        if ($merged !== []) {
+            $this->merge($merged);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

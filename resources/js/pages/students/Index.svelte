@@ -28,6 +28,7 @@
     import Search from '@lucide/svelte/icons/search';
     import UserX from '@lucide/svelte/icons/user-x';
     import X from '@lucide/svelte/icons/x';
+    import { onMount } from 'svelte';
     import AppHead from '@/components/AppHead.svelte';
     import StudentAvatar from '@/components/students/StudentAvatar.svelte';
     import StudentStatusBadge from '@/components/students/StudentStatusBadge.svelte';
@@ -49,6 +50,72 @@
     );
 
     let viewMode = $state<'list' | 'kanban'>('list');
+    let tableContainerEl = $state<HTMLDivElement | null>(null);
+    let dynamicPerPage = $state<number>(
+        Number(filters.per_page) || students.per_page || 15,
+    );
+
+    function computeOptimalPerPage(): number {
+        if (!tableContainerEl) return dynamicPerPage;
+        const containerHeight = tableContainerEl.clientHeight;
+        if (containerHeight <= 40) return 5;
+
+        const thead = tableContainerEl.querySelector('thead');
+        const firstRow = tableContainerEl.querySelector('tbody tr');
+        const headerHeight = thead
+            ? thead.getBoundingClientRect().height
+            : 38;
+        const rowHeight =
+            firstRow && students.data.length > 0
+                ? Math.max(40, firstRow.getBoundingClientRect().height)
+                : 53;
+
+        const available = containerHeight - headerHeight;
+        return Math.max(5, Math.min(50, Math.floor(available / rowHeight)));
+    }
+
+    function syncPerPageToViewport() {
+        if (viewMode !== 'list' || !tableContainerEl) return;
+        const optimal = computeOptimalPerPage();
+        if (optimal === dynamicPerPage && optimal === students.per_page) return;
+
+        dynamicPerPage = optimal;
+        router.get(
+            studentsRoutes.index(),
+            {
+                search: search.trim() || undefined,
+                educational_level_id: selectedLevelId || undefined,
+                classroom_id: selectedClassroomId || undefined,
+                school_year_id: selectedYearId || undefined,
+                status: selectedStatus || undefined,
+                per_page: optimal,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    }
+
+    onMount(() => {
+        if (!tableContainerEl) return;
+        let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+        // Initial measurement right after mount
+        resizeTimer = setTimeout(syncPerPageToViewport, 80);
+
+        const observer = new ResizeObserver(() => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(syncPerPageToViewport, 150);
+        });
+        observer.observe(tableContainerEl);
+
+        return () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            observer.disconnect();
+        };
+    });
 
     // Search & filter state
     let search = $state(filters.search || '');
@@ -129,6 +196,7 @@
                 classroom_id: selectedClassroomId || undefined,
                 school_year_id: selectedYearId || undefined,
                 status: selectedStatus || undefined,
+                per_page: dynamicPerPage || undefined,
             },
             {
                 preserveState: true,
@@ -148,7 +216,9 @@
         selectedStatus = '';
         router.get(
             studentsRoutes.index(),
-            {},
+            {
+                per_page: dynamicPerPage || undefined,
+            },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -536,7 +606,10 @@
     {/if}
 
     <!-- Main Scrollable Content -->
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div
+        bind:this={tableContainerEl}
+        class="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
         {#if viewMode === 'list'}
             <StudentTable {students} onChangeStatus={openStatusModal} />
         {:else if students.data.length === 0}

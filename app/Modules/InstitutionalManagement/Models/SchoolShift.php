@@ -44,6 +44,28 @@ class SchoolShift extends Model
         'formatted_time_range',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = ['name', 'code', 'description'];
+
+        static::retrieved(function (SchoolShift $shift) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($shift->attributes[$field]) && is_string($shift->attributes[$field])) {
+                    $shift->attributes[$field] = mb_strtoupper(trim($shift->attributes[$field]), 'UTF-8');
+                    $shift->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (SchoolShift $shift) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($shift->attributes[$field]) && is_string($shift->attributes[$field])) {
+                    $shift->attributes[$field] = mb_strtoupper(trim($shift->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

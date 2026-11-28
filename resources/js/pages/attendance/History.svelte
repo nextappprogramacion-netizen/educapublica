@@ -35,12 +35,14 @@
     let {
         events,
         gates = [],
+        operators = [],
         classrooms = [],
         canVoid = false,
         filters = {},
     }: {
         events: PaginatedData<AttendanceEventItem>;
         gates: AttendanceGate[];
+        operators?: Array<{ id: number; name: string }>;
         classrooms: Array<{ id: number; full_name?: string; name?: string }>;
         canVoid?: boolean;
         filters: Record<string, any>;
@@ -52,6 +54,7 @@
     let dateTo = $state<string>(filters.date_to || '');
     let eventType = $state<string>(filters.event_type || '');
     let gateId = $state<string>(filters.gate_id || '');
+    let operatorId = $state<string>(filters.operator_id || '');
     let status = $state<string>(filters.status || '');
     let classroomId = $state<string>(filters.classroom_id || '');
 
@@ -62,6 +65,7 @@
                 dateTo ||
                 eventType ||
                 gateId ||
+                operatorId ||
                 status ||
                 classroomId,
         ),
@@ -85,6 +89,7 @@
                 date_to: dateTo || undefined,
                 event_type: eventType || undefined,
                 gate_id: gateId || undefined,
+                operator_id: operatorId || undefined,
                 status: status || undefined,
                 classroom_id: classroomId || undefined,
             },
@@ -101,6 +106,7 @@
         dateTo = '';
         eventType = '';
         gateId = '';
+        operatorId = '';
         status = '';
         classroomId = '';
         router.get(toUrl(attendanceRoutes.history()));
@@ -250,6 +256,20 @@
                 <option value={gate.id}>{gate.name}</option>
             {/each}
         </select>
+
+        {#if operators.length > 0}
+            <select
+                id="filter-operator"
+                bind:value={operatorId}
+                onchange={applyFilters}
+                class="h-8 border border-[#ced4da] bg-white px-2 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+            >
+                <option value="">Operador: Todos</option>
+                {#each operators as op (op.id)}
+                    <option value={op.id}>{op.name}</option>
+                {/each}
+            </select>
+        {/if}
 
         <select
             id="filter-status"

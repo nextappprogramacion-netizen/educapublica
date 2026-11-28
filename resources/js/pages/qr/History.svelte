@@ -160,7 +160,9 @@
     </div>
 
     <!-- Scrollable Odoo Table -->
-    <div class="min-h-0 flex-1 overflow-auto bg-white dark:bg-neutral-900">
+    <div
+        class="min-h-0 flex-1 overflow-auto bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-neutral-900"
+    >
         <QrHistoryTable records={records.data} />
     </div>
 

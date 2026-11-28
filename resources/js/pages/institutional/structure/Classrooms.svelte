@@ -389,16 +389,22 @@
                     g.name.toUpperCase() === classroom.grade.toUpperCase()),
         );
         form.grade_id = match?.id ?? classroom.grade_id ?? null;
-        form.grade = match?.name ?? classroom.grade;
-        form.section = classroom.section;
+        form.grade = (match?.name ?? classroom.grade ?? '').toUpperCase();
+        form.section = (classroom.section ?? '').toUpperCase();
         form.school_shift_id = classroom.school_shift_id ?? shifts[0]?.id ?? null;
         form.capacity = classroom.capacity ?? 30;
-        form.description = classroom.description ?? '';
+        form.description = (classroom.description ?? '').toUpperCase();
         showModal = true;
     }
 
     function handleSave(e: Event) {
         e.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            grade: data.grade.trim().toUpperCase(),
+            section: data.section.trim().toUpperCase(),
+            description: data.description.trim().toUpperCase(),
+        }));
         if (editingClassroom) {
             form.put(
                 toUrl(
@@ -515,8 +521,10 @@
                 <input
                     type="search"
                     bind:value={searchQuery}
-                    placeholder="Buscar aula, grado o sección..."
-                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
+                    oninput={(e) =>
+                        (searchQuery = e.currentTarget.value.toUpperCase())}
+                    placeholder="BUSCAR AULA, GRADO O SECCIÓN..."
+                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs uppercase text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
                 />
                 <Search class="h-3.5 w-3.5 text-[#6c757d]" />
             </div>
@@ -1098,6 +1106,9 @@
                             type="text"
                             required
                             bind:value={form.section}
+                            oninput={(e) =>
+                                (form.section =
+                                    e.currentTarget.value.toUpperCase())}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if form.errors.section}

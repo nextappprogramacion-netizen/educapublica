@@ -42,12 +42,12 @@ class InstitutionalManagementSeeder extends Seeder
         ];
 
         $existingInstitution = Institution::first();
-        if ($existingInstitution && $existingInstitution->ruc === null && $existingInstitution->name === 'Institución Educativa') {
+        if ($existingInstitution) {
             $existingInstitution->update($institutionData);
             $institution = $existingInstitution;
         } else {
             $institution = Institution::firstOrCreate(
-                ['name' => $institutionData['name']],
+                ['name' => mb_strtoupper($institutionData['name'], 'UTF-8')],
                 $institutionData
             );
         }
@@ -450,13 +450,16 @@ class InstitutionalManagementSeeder extends Seeder
 
         foreach ($calendarEventsByCalendar as $calendarId => $events) {
             foreach ($events as $ev) {
+                $titleUpper = mb_strtoupper(trim($ev['title']), 'UTF-8');
+
                 SchoolCalendarEvent::firstOrCreate(
                     [
                         'school_calendar_id' => $calendarId,
-                        'title' => $ev['title'],
+                        'title' => $titleUpper,
                         'start_date' => $ev['start_date'],
                     ],
                     array_merge($ev, [
+                        'title' => $titleUpper,
                         'school_calendar_id' => $calendarId,
                         'is_all_day' => true,
                         'status' => 'ACTIVE',

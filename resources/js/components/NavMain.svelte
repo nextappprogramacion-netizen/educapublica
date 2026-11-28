@@ -53,12 +53,15 @@
                             ? url.isCurrentUrl(item.href, url.currentUrl)
                             : resolvedHref.startsWith('/institutional/')
                               ? url.currentUrl.startsWith('/institutional')
-                              : resolvedHref.startsWith('/attendance/')
-                                ? url.currentUrl.startsWith('/attendance')
-                                : url.isCurrentOrParentUrl(
-                                      item.href,
-                                      url.currentUrl,
-                                  ))}
+                              : resolvedHref.startsWith('/attendance-register/')
+                                ? url.currentUrl.startsWith('/attendance-register')
+                                : resolvedHref.startsWith('/attendance/')
+                                  ? url.currentUrl.startsWith('/attendance') &&
+                                    !url.currentUrl.startsWith('/attendance-register')
+                                  : url.isCurrentOrParentUrl(
+                                        item.href,
+                                        url.currentUrl,
+                                    ))}
                     <Link
                         href={resolvedHref}
                         title={item.title}

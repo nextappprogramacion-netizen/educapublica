@@ -24,6 +24,7 @@
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import ShieldAlert from '@lucide/svelte/icons/shield-alert';
     import X from '@lucide/svelte/icons/x';
+    import { onMount } from 'svelte';
     import AppHead from '@/components/AppHead.svelte';
     import QrActions from '@/components/qr/QrActions.svelte';
     import QrCodeDisplay from '@/components/qr/QrCodeDisplay.svelte';
@@ -69,6 +70,73 @@
     const flash = $derived(
         page.props.flash as { success?: string; error?: string } | undefined,
     );
+
+    let tableContainerEl = $state<HTMLDivElement | null>(null);
+    let dynamicPerPage = $state<number>(
+        Number(filters.per_page) || students.per_page || 15,
+    );
+
+    function computeOptimalPerPage(): number {
+        if (!tableContainerEl) return dynamicPerPage;
+        const containerHeight = tableContainerEl.clientHeight;
+        if (containerHeight <= 40) return 5;
+
+        const thead = tableContainerEl.querySelector('thead');
+        const firstRow = tableContainerEl.querySelector('tbody tr');
+        const headerHeight = thead
+            ? thead.getBoundingClientRect().height
+            : 38;
+        const rowHeight =
+            firstRow && students.data.length > 0
+                ? Math.max(40, firstRow.getBoundingClientRect().height)
+                : 53;
+
+        const available = containerHeight - headerHeight;
+        return Math.max(5, Math.min(50, Math.floor(available / rowHeight)));
+    }
+
+    function syncPerPageToViewport() {
+        if (!tableContainerEl) return;
+        const optimal = computeOptimalPerPage();
+        if (optimal === dynamicPerPage && optimal === students.per_page) return;
+
+        dynamicPerPage = optimal;
+        router.get(
+            qrRoutes.index(),
+            {
+                search: filters.search || undefined,
+                code: filters.code || undefined,
+                educational_level_id: filters.educational_level_id || undefined,
+                classroom_id: filters.classroom_id || undefined,
+                school_year_id: filters.school_year_id || undefined,
+                qr_status: filters.qr_status || undefined,
+                per_page: optimal,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    }
+
+    onMount(() => {
+        if (!tableContainerEl) return;
+        let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+        resizeTimer = setTimeout(syncPerPageToViewport, 80);
+
+        const observer = new ResizeObserver(() => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(syncPerPageToViewport, 150);
+        });
+        observer.observe(tableContainerEl);
+
+        return () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            observer.disconnect();
+        };
+    });
 
     type SortColumn = 'student' | 'classroom' | 'status' | 'issued';
     type SortDirection = 'ascending' | 'descending';
@@ -425,9 +493,14 @@
     <p role="status" class="sr-only-status">{sortAnnouncement}</p>
 
     <!-- Scrollable Odoo List View -->
-    <div class="min-h-0 flex-1 overflow-auto bg-white dark:bg-neutral-900">
+    <div
+        bind:this={tableContainerEl}
+        class="min-h-0 flex-1 overflow-auto bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-neutral-900"
+    >
         <div class="min-h-full bg-white dark:bg-neutral-900">
-            <div class="overflow-x-auto">
+            <div
+                class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
                 <table
                     class="w-full min-w-[780px] border-collapse text-left text-[13px]"
                 >

@@ -95,7 +95,9 @@ class StudentQrController extends Controller
             };
         }
 
-        $students = $query->orderBy('last_name')->orderBy('first_name')->paginate(15)->withQueryString();
+        $perPage = max(5, min(50, (int) $request->integer('per_page', 15)));
+
+        $students = $query->orderBy('last_name')->orderBy('first_name')->paginate($perPage)->withQueryString();
 
         // Metrics for summary cards
         $activeYear = SchoolYear::where('is_active', true)->first();
@@ -120,7 +122,10 @@ class StudentQrController extends Controller
 
         return Inertia::render('qr/Index', [
             'students' => $students,
-            'filters' => $filters,
+            'filters' => [
+                ...$filters,
+                'per_page' => $perPage,
+            ],
             'formData' => $formData,
             'metrics' => [
                 'total_students' => $totalActiveStudents,

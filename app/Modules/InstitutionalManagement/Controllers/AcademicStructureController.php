@@ -87,6 +87,8 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
+        $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'code' => ['required', 'string', 'max:20', 'unique:educational_levels,code'],
@@ -105,6 +107,8 @@ class AcademicStructureController extends Controller
     public function updateLevel(Request $request, EducationalLevel $educationalLevel): RedirectResponse
     {
         Gate::authorize('manageStructure', Institution::class);
+
+        $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -157,6 +161,8 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
+        $this->uppercaseRequestFields($request, ['name']);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'display_order' => ['nullable', 'integer'],
@@ -195,6 +201,8 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
+        $this->uppercaseRequestFields($request, ['grade', 'section', 'description']);
+
         $validated = $request->validate([
             'educational_level_id' => ['required', 'exists:educational_levels,id'],
             'grade_id' => ['nullable', 'exists:grades,id'],
@@ -220,6 +228,8 @@ class AcademicStructureController extends Controller
     public function updateClassroom(Request $request, Classroom $classroom): RedirectResponse
     {
         Gate::authorize('manageStructure', Institution::class);
+
+        $this->uppercaseRequestFields($request, ['grade', 'section', 'description']);
 
         $validated = $request->validate([
             'grade_id' => ['nullable', 'exists:grades,id'],
@@ -263,6 +273,8 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
+        $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
             'code' => ['required', 'string', 'max:20', 'unique:school_shifts,code'],
@@ -284,6 +296,8 @@ class AcademicStructureController extends Controller
     public function updateShift(Request $request, SchoolShift $schoolShift): RedirectResponse
     {
         Gate::authorize('manageStructure', Institution::class);
+
+        $this->uppercaseRequestFields($request, ['name', 'description']);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
@@ -317,6 +331,22 @@ class AcademicStructureController extends Controller
             return back()->with('success', 'Turno escolar eliminado correctamente.');
         } catch (\Throwable $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $fields
+     */
+    protected function uppercaseRequestFields(Request $request, array $fields): void
+    {
+        $merged = [];
+        foreach ($fields as $field) {
+            if ($request->has($field) && is_string($request->input($field))) {
+                $merged[$field] = mb_strtoupper(trim($request->input($field)), 'UTF-8');
+            }
+        }
+        if ($merged !== []) {
+            $request->merge($merged);
         }
     }
 }

@@ -64,14 +64,17 @@ class AcademicStructureSeeder extends Seeder
         ];
 
         foreach ($classrooms as $c) {
+            $gradeUpper = mb_strtoupper(trim($c['grade']), 'UTF-8');
+            $sectionUpper = mb_strtoupper(trim($c['section']), 'UTF-8');
+
             Classroom::firstOrCreate(
                 [
                     'educational_level_id' => $c['level_id'],
-                    'grade' => $c['grade'],
-                    'section' => $c['section'],
+                    'grade' => $gradeUpper,
+                    'section' => $sectionUpper,
                 ],
                 [
-                    'description' => "Aula {$c['grade']} {$c['section']}",
+                    'description' => "AULA {$gradeUpper} {$sectionUpper}",
                     'is_active' => true,
                 ]
             );

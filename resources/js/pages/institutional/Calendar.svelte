@@ -236,8 +236,8 @@
             editingVacation = vac;
             vacationForm.clearErrors();
             vacationForm.school_calendar_id = vac.school_calendar_id;
-            vacationForm.title = vac.title;
-            vacationForm.description = vac.description ?? '';
+            vacationForm.title = (vac.title || '').toUpperCase();
+            vacationForm.description = (vac.description ?? '').toUpperCase();
             vacationForm.event_type = 'VACATION';
             vacationForm.scope = vac.scope ?? 'INSTITUTIONAL';
             vacationForm.start_date = vac.start_date.substring(0, 10);
@@ -267,21 +267,21 @@
         vacationForm.affects_attendance = true;
 
         if (preset === 'midyear') {
-            vacationForm.title = `Vacaciones de Medio Año ${y}`;
+            vacationForm.title = `VACACIONES DE MEDIO AÑO ${y}`;
             vacationForm.description =
-                'Receso escolar institucional de medio año (Fiestas Patrias)';
+                'RECESO ESCOLAR INSTITUCIONAL DE MEDIO AÑO (FIESTAS PATRIAS)';
             vacationForm.start_date = clampDateToSchoolYear(`${y}-07-20`);
             vacationForm.end_date = clampDateToSchoolYear(`${y}-07-31`);
         } else if (preset === 'may') {
-            vacationForm.title = `Receso Escolar de Mayo ${y}`;
+            vacationForm.title = `RECESO ESCOLAR DE MAYO ${y}`;
             vacationForm.description =
-                'Semana de gestión y descanso estudiantil del primer bimestre';
+                'SEMANA DE GESTIÓN Y DESCANSO ESTUDIANTIL DEL PRIMER BIMESTRE';
             vacationForm.start_date = clampDateToSchoolYear(`${y}-05-18`);
             vacationForm.end_date = clampDateToSchoolYear(`${y}-05-22`);
         } else {
-            vacationForm.title = `Receso Escolar de Octubre ${y}`;
+            vacationForm.title = `RECESO ESCOLAR DE OCTUBRE ${y}`;
             vacationForm.description =
-                'Semana de gestión y descanso estudiantil del tercer bimestre';
+                'SEMANA DE GESTIÓN Y DESCANSO ESTUDIANTIL DEL TERCER BIMESTRE';
             vacationForm.start_date = clampDateToSchoolYear(`${y}-10-12`);
             vacationForm.end_date = clampDateToSchoolYear(`${y}-10-16`);
         }
@@ -301,6 +301,11 @@
 
     function handleSaveVacation(e: Event) {
         e.preventDefault();
+        vacationForm.transform((data) => ({
+            ...data,
+            title: data.title.trim().toUpperCase(),
+            description: data.description.trim().toUpperCase(),
+        }));
         if (editingVacation) {
             vacationForm.put(
                 toUrl(
@@ -635,8 +640,8 @@
             eventTypes.find((et) => et.value === 'HOLIDAY') ?? eventTypes[0];
 
         eventForm.school_calendar_id = calendar.id;
-        eventForm.title = prefill?.title ?? '';
-        eventForm.description = prefill?.description ?? '';
+        eventForm.title = (prefill?.title ?? '').toUpperCase();
+        eventForm.description = (prefill?.description ?? '').toUpperCase();
         eventForm.event_type = (prefill?.event_type ??
             defaultType?.value ??
             'HOLIDAY') as CalendarEventType;
@@ -657,8 +662,8 @@
         editingEvent = ev;
         eventForm.clearErrors();
         eventForm.school_calendar_id = ev.school_calendar_id;
-        eventForm.title = ev.title;
-        eventForm.description = ev.description || '';
+        eventForm.title = (ev.title || '').toUpperCase();
+        eventForm.description = (ev.description || '').toUpperCase();
         eventForm.event_type = ev.event_type;
         eventForm.scope = ev.scope;
         eventForm.start_date = ev.start_date.substring(0, 10);
@@ -695,6 +700,11 @@
 
     function handleSaveEvent(e: Event) {
         e.preventDefault();
+        eventForm.transform((data) => ({
+            ...data,
+            title: data.title.trim().toUpperCase(),
+            description: data.description.trim().toUpperCase(),
+        }));
         if (editingEvent) {
             eventForm.put(
                 toUrl(
@@ -1712,9 +1722,12 @@
                             id="vac-title"
                             type="text"
                             required
-                            placeholder="Ej. Vacaciones de Medio Año"
+                            placeholder="EJ. VACACIONES DE MEDIO AÑO"
                             bind:value={vacationForm.title}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            oninput={(e) =>
+                                (vacationForm.title =
+                                    e.currentTarget.value.toUpperCase())}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if vacationForm.errors.title}
                             <p class="mt-1 text-xs text-rose-600">
@@ -1795,8 +1808,11 @@
                             id="vac-desc"
                             rows="2"
                             bind:value={vacationForm.description}
-                            placeholder="Notas o resolución institucional del receso escolar..."
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            oninput={(e) =>
+                                (vacationForm.description =
+                                    e.currentTarget.value.toUpperCase())}
+                            placeholder="NOTAS O RESOLUCIÓN INSTITUCIONAL DEL RECESO ESCOLAR..."
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         ></textarea>
                     </div>
 
@@ -1889,7 +1905,10 @@
                         type="text"
                         required
                         bind:value={eventForm.title}
-                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        oninput={(e) =>
+                            (eventForm.title =
+                                e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
                     {#if eventForm.errors.title}
                         <p class="mt-1 text-xs text-rose-600">
@@ -2052,7 +2071,10 @@
                         id="ev-desc"
                         rows="2"
                         bind:value={eventForm.description}
-                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        oninput={(e) =>
+                            (eventForm.description =
+                                e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     ></textarea>
                 </div>
                 <div

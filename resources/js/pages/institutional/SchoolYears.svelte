@@ -175,7 +175,7 @@
     function openEditModal(year: SchoolYear) {
         editingYear = year;
         editForm.clearErrors();
-        editForm.name = year.name;
+        editForm.name = (year.name || '').toUpperCase();
         editForm.starts_at = year.starts_at?.substring(0, 10) ?? '';
         editForm.ends_at = year.ends_at?.substring(0, 10) ?? '';
         editForm.enrollment_start_date =
@@ -186,6 +186,11 @@
 
     function handleCreate(e: Event) {
         e.preventDefault();
+        createForm.transform((data) => ({
+            ...data,
+            name: data.name.trim().toUpperCase(),
+            code: data.code.trim().toUpperCase(),
+        }));
         createForm.post(toUrl(institutionalRoutes.schoolYears.store()), {
             preserveScroll: true,
             onSuccess: () => {
@@ -198,6 +203,10 @@
     function handleUpdate(e: Event) {
         e.preventDefault();
         if (!editingYear) return;
+        editForm.transform((data) => ({
+            ...data,
+            name: data.name.trim().toUpperCase(),
+        }));
         editForm.put(
             toUrl(
                 institutionalRoutes.schoolYears.update({
@@ -222,7 +231,7 @@
                     schoolYear: activatingYear.id,
                 }),
             ),
-            { reason: activationReason.trim() || undefined },
+            { reason: activationReason.trim().toUpperCase() || undefined },
             {
                 preserveScroll: true,
                 onFinish: () => {
@@ -243,7 +252,7 @@
                     schoolYear: closingYear.id,
                 }),
             ),
-            { reason: closeReason.trim() || undefined },
+            { reason: closeReason.trim().toUpperCase() || undefined },
             {
                 preserveScroll: true,
                 onFinish: () => {
@@ -348,8 +357,10 @@
                 <input
                     type="search"
                     bind:value={searchQuery}
-                    placeholder="Buscar año escolar..."
-                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
+                    oninput={(e) =>
+                        (searchQuery = e.currentTarget.value.toUpperCase())}
+                    placeholder="BUSCAR AÑO ESCOLAR..."
+                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs uppercase text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
                 />
                 <Search class="h-3.5 w-3.5 text-[#6c757d]" />
             </div>
@@ -735,9 +746,12 @@
                             id="sy-name"
                             type="text"
                             required
-                            placeholder="Ej. 2028"
+                            placeholder="EJ. 2028"
                             bind:value={createForm.name}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            oninput={(e) =>
+                                (createForm.name =
+                                    e.currentTarget.value.toUpperCase())}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                         {#if createForm.errors.name}
                             <p class="mt-1 text-xs text-rose-600">
@@ -757,7 +771,10 @@
                             type="text"
                             placeholder="2028"
                             bind:value={createForm.code}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            oninput={(e) =>
+                                (createForm.code =
+                                    e.currentTarget.value.toUpperCase())}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
                     </div>
                 </div>
@@ -903,7 +920,10 @@
                         type="text"
                         required
                         bind:value={editForm.name}
-                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        oninput={(e) =>
+                            (editForm.name =
+                                e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
                     {#if editForm.errors.name}
                         <p class="mt-1 text-xs text-rose-600">
@@ -1052,8 +1072,11 @@
                 <input
                     type="text"
                     bind:value={activationReason}
-                    placeholder="Motivo de activación (opcional)"
-                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                    oninput={(e) =>
+                        (activationReason =
+                            e.currentTarget.value.toUpperCase())}
+                    placeholder="MOTIVO DE ACTIVACIÓN (OPCIONAL)"
+                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                 />
                 <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
                     <button
@@ -1111,8 +1134,10 @@
                 <input
                     type="text"
                     bind:value={closeReason}
-                    placeholder="Motivo de cierre (opcional)"
-                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                    oninput={(e) =>
+                        (closeReason = e.currentTarget.value.toUpperCase())}
+                    placeholder="MOTIVO DE CIERRE (OPCIONAL)"
+                    class="w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                 />
                 <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
                     <button

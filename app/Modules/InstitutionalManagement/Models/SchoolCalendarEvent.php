@@ -53,6 +53,28 @@ class SchoolCalendarEvent extends Model
         'created_by',
     ];
 
+    protected static function booted(): void
+    {
+        $upperFields = ['title', 'description'];
+
+        static::retrieved(function (SchoolCalendarEvent $event) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($event->attributes[$field]) && is_string($event->attributes[$field])) {
+                    $event->attributes[$field] = mb_strtoupper(trim($event->attributes[$field]), 'UTF-8');
+                    $event->syncOriginalAttribute($field);
+                }
+            }
+        });
+
+        static::saving(function (SchoolCalendarEvent $event) use ($upperFields): void {
+            foreach ($upperFields as $field) {
+                if (isset($event->attributes[$field]) && is_string($event->attributes[$field])) {
+                    $event->attributes[$field] = mb_strtoupper(trim($event->attributes[$field]), 'UTF-8');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

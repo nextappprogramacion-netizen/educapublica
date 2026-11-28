@@ -44,6 +44,7 @@
                 educational_level_id: educational_level_id || undefined,
                 classroom_id: classroom_id || undefined,
                 qr_status: qr_status || undefined,
+                per_page: filters.per_page || undefined,
             },
             {
                 preserveState: true,
@@ -58,7 +59,11 @@
         educational_level_id = '';
         classroom_id = '';
         qr_status = '';
-        router.get(qrRoutes.index(), {}, { preserveScroll: true });
+        router.get(
+            qrRoutes.index(),
+            { per_page: filters.per_page || undefined },
+            { preserveScroll: true },
+        );
     }
 </script>
 

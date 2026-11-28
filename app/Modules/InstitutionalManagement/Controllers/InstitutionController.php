@@ -43,11 +43,15 @@ class InstitutionController extends Controller
         $data = $request->validated();
         $logo = $request->file('logo');
 
+        $reason = is_string($request->input('reason'))
+            ? mb_strtoupper(trim($request->input('reason')), 'UTF-8')
+            : null;
+
         $action->execute(
             data: $data,
             logo: $logo,
             user: $request->user(),
-            reason: $request->input('reason')
+            reason: $reason
         );
 
         return back()->with('success', 'Datos institucionales actualizados correctamente.');

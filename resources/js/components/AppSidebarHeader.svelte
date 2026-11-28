@@ -20,6 +20,7 @@
     import { SidebarTrigger } from '@/components/ui/sidebar';
     import { toUrl } from '@/lib/utils';
     import attendance from '@/routes/attendance';
+    import attendanceRegister from '@/routes/attendance-register';
     import institutional from '@/routes/institutional';
     import qr from '@/routes/qr';
     import students from '@/routes/students';
@@ -55,11 +56,40 @@
         isQrModule && !isQrBulkActive && !isQrBatchesActive && !isQrHistoryActive,
     );
 
-    const isAttendanceModule = $derived(currentPath.startsWith('/attendance'));
+    const isAttendanceRegisterModule = $derived(
+        currentPath.startsWith('/attendance-register'),
+    );
+    const isRegDashboardActive = $derived(
+        currentPath.startsWith('/attendance-register/dashboard'),
+    );
+    const isRegIncidentsActive = $derived(
+        currentPath.startsWith('/attendance-register/incidents'),
+    );
+    const isRegJustificationsActive = $derived(
+        currentPath.startsWith('/attendance-register/justifications'),
+    );
+    const isRegReportsActive = $derived(
+        currentPath.startsWith('/attendance-register/reports'),
+    );
+    const isRegDailyActive = $derived(
+        isAttendanceRegisterModule &&
+            !isRegDashboardActive &&
+            !isRegIncidentsActive &&
+            !isRegJustificationsActive &&
+            !isRegReportsActive,
+    );
+
+    const isAttendanceModule = $derived(
+        currentPath.startsWith('/attendance') && !isAttendanceRegisterModule,
+    );
+    const isAttendanceScannerActive = $derived(currentPath.startsWith('/attendance/scanner'));
     const isAttendanceHistoryActive = $derived(currentPath.startsWith('/attendance/history'));
     const isAttendanceGatesActive = $derived(currentPath.startsWith('/attendance/gates'));
     const isAttendanceScanActive = $derived(
-        isAttendanceModule && !isAttendanceHistoryActive && !isAttendanceGatesActive,
+        isAttendanceModule &&
+            !isAttendanceScannerActive &&
+            !isAttendanceHistoryActive &&
+            !isAttendanceGatesActive,
     );
 
     const structureMenuItems = [
@@ -335,7 +365,16 @@
                         ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
                         : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
                 >
-                    <span>Terminal de Escaneo</span>
+                    <span>Terminal USB</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendance.scanner())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceScannerActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Escáner Cámara</span>
                 </Link>
 
                 <Link
@@ -354,6 +393,76 @@
                         : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
                 >
                     <span>Puertas</span>
+                </Link>
+            </nav>
+        </div>
+    </header>
+{:else if isAttendanceRegisterModule}
+    <!-- Odoo 13 Main Navbar para Registro de Asistencia Escolar (sin fondo de color) -->
+    <header
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+    >
+        <div class="flex min-w-0 items-center gap-1.5">
+            <SidebarTrigger class="-ml-0.5 shrink-0" />
+
+            <Link
+                href={toUrl(attendanceRegister.dashboard())}
+                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+            >
+                Registro de Asistencia
+            </Link>
+
+            <div
+                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+            ></div>
+
+            <nav
+                class="flex flex-wrap items-center gap-0.5"
+                aria-label="Navegación del módulo de registro de asistencia"
+            >
+                <Link
+                    href={toUrl(attendanceRegister.dashboard())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegDashboardActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Dashboard</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendanceRegister.daily())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegDailyActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Registro Diario</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendanceRegister.incidents.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegIncidentsActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Incidencias</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendanceRegister.justifications.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegJustificationsActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Justificaciones</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendanceRegister.reports.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegReportsActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Reportes</span>
                 </Link>
             </nav>
         </div>
