@@ -53,6 +53,7 @@ class ClosePendingDeparturesCommand extends Command
 
         $entries = AttendanceEvent::valid()
             ->where('event_type', AttendanceEventType::ENTRY)
+            ->where('is_unclosed', false)
             ->whereBetween('occurred_at', [$startOfDay, $endOfDay])
             ->with(['student.currentEnrollment.classroom.shift', 'qrCode', 'gate'])
             ->orderBy('occurred_at')
@@ -89,6 +90,15 @@ class ClosePendingDeparturesCommand extends Command
             }
 
             if ($policy === UnclosedDeparturePolicy::AUTO_CLOSE_END_OF_SHIFT) {
+                $qrCode = $entry->qrCode ?? StudentQrCode::where('student_id', $student->id)->where('status', 'ACTIVE')->first();
+                $gate = $entry->gate ?? $defaultGate;
+
+                if (! $qrCode || ! $gate || ! $systemOperator) {
+                    $this->warn("   [Omitido] Faltan datos requeridos (QR, puerta u operador) para cerrar automáticamente al alumno {$student->code}.");
+
+                    continue;
+                }
+
                 // Auto create an EXIT event with shift end time
                 $shift = $student->currentEnrollment?->classroom?->shift;
                 $endTimeStr = $shift?->end_time ?? '18:00:00';
@@ -104,8 +114,8 @@ class ClosePendingDeparturesCommand extends Command
 
                 $registerAction->execute(
                     student: $student,
-                    qrCode: $entry->qrCode ?? StudentQrCode::where('student_id', $student->id)->where('status', 'ACTIVE')->first(),
-                    gate: $entry->gate ?? $defaultGate,
+                    qrCode: $qrCode,
+                    gate: $gate,
                     operator: $systemOperator,
                     eventType: AttendanceEventType::EXIT,
                     idempotencyKey: (string) Str::uuid(),
@@ -123,10 +133,16 @@ class ClosePendingDeparturesCommand extends Command
                 ]);
             } else {
                 // FLAG_OMITTED_FOR_INSPECTION or AUTO_RESOLVE_NEXT_DAY_ENTRY
+                $flagText = '[Salida omitida - Pendiente de revisión]';
+                $currentNotes = $entry->notes ?? '';
+                $updatedNotes = str_contains($currentNotes, $flagText)
+                    ? $currentNotes
+                    : trim($currentNotes.' '.$flagText);
+
                 $entry->update([
                     'is_unclosed' => true,
                     'unclosed_resolved_at' => ($policy === UnclosedDeparturePolicy::AUTO_RESOLVE_NEXT_DAY_ENTRY) ? null : now(),
-                    'notes' => trim(($entry->notes ?? '').' [Salida omitida - Pendiente de revisión]'),
+                    'notes' => $updatedNotes,
                 ]);
             }
         }

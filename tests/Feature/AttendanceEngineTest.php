@@ -412,3 +412,123 @@ test('history view lists and filters events correctly', function () {
         ->where('events.data.0.student.code', $this->student->code)
     );
 });
+
+test('is_voided returns true when adjustments relation is eager loaded', function () {
+    $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $event = AttendanceEvent::where('student_id', $this->student->id)->firstOrFail();
+
+    $this->actingAs($this->admin)->post(route('attendance.events.void', $event), [
+        'reason' => 'Error de registro verificado',
+    ])->assertRedirect();
+
+    $reloadedWithAdjustments = AttendanceEvent::with('adjustments')->findOrFail($event->id);
+    expect($reloadedWithAdjustments->is_voided)->toBeTrue();
+});
+
+test('previous day unclosed entry cannot be closed by today exit and is not counted as inside today', function () {
+    AttendanceEvent::create([
+        'student_id' => $this->student->id,
+        'student_qr_code_id' => $this->qrCode->id,
+        'attendance_gate_id' => $this->gate->id,
+        'operator_id' => $this->operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => now('America/Lima')->subDay()->setTime(8, 0)->setTimezone('UTC'),
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+    ]);
+
+    $stateService = app(AttendanceStateService::class);
+    expect($stateService->getCurrentStatus($this->student->id))->toBe(StudentAttendanceState::OUTSIDE);
+    expect($stateService->getTodayMetrics()['total_inside'])->toBe(0);
+
+    $exitResponse = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'EXIT',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $exitResponse->assertStatus(422)
+        ->assertJson([
+            'success' => false,
+            'reject_reason' => AttendanceRejectReason::STUDENT_NOT_INSIDE->value,
+        ]);
+});
+
+test('admin without explicit permissions array can scan attendance', function () {
+    $adminWithoutPerms = User::factory()->create([
+        'role' => 'admin',
+        'permissions' => [],
+    ]);
+
+    $response = $this->actingAs($adminWithoutPerms)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $response->assertOk()->assertJson(['success' => true]);
+});
+
+test('rejects disallowed scan source values from client requests', function () {
+    $response = $this->actingAs($this->operator)->postJson(route('attendance.scan.process'), [
+        'qr_token' => $this->plainToken,
+        'event_type' => 'ENTRY',
+        'gate_id' => $this->gate->id,
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'AUTO_CLOSE',
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors(['source']);
+});
+
+test('history view ignores malformed dates and exposes accurate canVoid flag', function () {
+    $readOnlyViewer = User::factory()->create([
+        'role' => 'viewer',
+        'permissions' => ['attendance.history'],
+    ]);
+
+    $response = $this->actingAs($readOnlyViewer)->get(route('attendance.history', [
+        'date_from' => 'not-a-date',
+        'date_to' => 'invalid',
+    ]));
+
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('attendance/History')
+        ->where('canVoid', false)
+    );
+});
+
+test('close pending departures command is idempotent when run multiple times', function () {
+    $yesterday = now('America/Lima')->subDay();
+
+    $entry = AttendanceEvent::create([
+        'student_id' => $this->student->id,
+        'student_qr_code_id' => $this->qrCode->id,
+        'attendance_gate_id' => $this->gate->id,
+        'operator_id' => $this->operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => $yesterday->copy()->setTime(8, 5)->setTimezone('UTC'),
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+    ]);
+
+    $this->artisan('attendance:close-pending-departures', ['--date' => $yesterday->toDateString()])
+        ->assertSuccessful();
+
+    $notesAfterFirstRun = $entry->fresh()->notes;
+
+    $this->artisan('attendance:close-pending-departures', ['--date' => $yesterday->toDateString()])
+        ->assertSuccessful();
+
+    expect($entry->fresh()->is_unclosed)->toBeTrue();
+    expect($entry->fresh()->notes)->toBe($notesAfterFirstRun);
+});

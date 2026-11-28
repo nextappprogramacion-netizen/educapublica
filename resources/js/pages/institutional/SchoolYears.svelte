@@ -14,6 +14,7 @@
 <script lang="ts">
     import { Link, page, router, useForm } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
+    import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
     import Archive from '@lucide/svelte/icons/archive';
     import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
@@ -22,6 +23,7 @@
     import Lock from '@lucide/svelte/icons/lock';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Search from '@lucide/svelte/icons/search';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
     import { formatLocalDate, toUrl } from '@/lib/utils';
@@ -83,6 +85,9 @@
     let archivingYear = $state<SchoolYear | null>(null);
     let isArchiving = $state<boolean>(false);
 
+    let deletingYear = $state<SchoolYear | null>(null);
+    let isDeleting = $state<boolean>(false);
+
     function getStatusStyle(year: SchoolYear) {
         if (year.is_current || year.status === 'ACTIVE') {
             return {
@@ -135,11 +140,30 @@
 
     function handleWindowKeydown(e: KeyboardEvent) {
         if (e.key !== 'Escape') return;
-        if (activatingYear && !isActivating) activatingYear = null;
+        if (deletingYear && !isDeleting) deletingYear = null;
+        else if (activatingYear && !isActivating) activatingYear = null;
         else if (closingYear && !isClosing) closingYear = null;
         else if (archivingYear && !isArchiving) archivingYear = null;
         else if (editingYear && !editForm.processing) editingYear = null;
         else if (showCreateModal && !createForm.processing) showCreateModal = false;
+    }
+
+    function canDeleteYear(year: SchoolYear): boolean {
+        return (
+            !year.is_current &&
+            year.status !== 'ACTIVE' &&
+            (year.enrollments_count ?? 0) === 0
+        );
+    }
+
+    function getDeleteDisabledReason(year: SchoolYear): string {
+        if (year.is_current || year.status === 'ACTIVE') {
+            return 'No se puede eliminar el año escolar vigente';
+        }
+        if ((year.enrollments_count ?? 0) > 0) {
+            return `No se puede eliminar: tiene ${year.enrollments_count} matrícula(s) registrada(s)`;
+        }
+        return 'Eliminar';
     }
 
     function openCreateModal() {
@@ -201,12 +225,10 @@
             { reason: activationReason.trim() || undefined },
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    activatingYear = null;
-                    activationReason = '';
-                },
                 onFinish: () => {
                     isActivating = false;
+                    activatingYear = null;
+                    activationReason = '';
                 },
             },
         );
@@ -224,12 +246,10 @@
             { reason: closeReason.trim() || undefined },
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    closingYear = null;
-                    closeReason = '';
-                },
                 onFinish: () => {
                     isClosing = false;
+                    closingYear = null;
+                    closeReason = '';
                 },
             },
         );
@@ -247,11 +267,28 @@
             {},
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    archivingYear = null;
-                },
                 onFinish: () => {
                     isArchiving = false;
+                    archivingYear = null;
+                },
+            },
+        );
+    }
+
+    function confirmDeleteYear() {
+        if (!deletingYear) return;
+        isDeleting = true;
+        router.delete(
+            toUrl(
+                institutionalRoutes.schoolYears.destroy({
+                    schoolYear: deletingYear.id,
+                }),
+            ),
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    isDeleting = false;
+                    deletingYear = null;
                 },
             },
         );
@@ -526,6 +563,15 @@
                                                 <Pencil class="h-3.5 w-3.5" />
                                             </button>
                                         {/if}
+                                        <button
+                                            type="button"
+                                            disabled={!canDeleteYear(sy)}
+                                            onclick={() => (deletingYear = sy)}
+                                            title={getDeleteDisabledReason(sy)}
+                                            class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#6c757d]"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -579,6 +625,16 @@
                     <div
                         class="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#eceef0] pt-2.5 dark:border-neutral-800"
                     >
+                        <Link
+                            href={toUrl(
+                                institutionalRoutes.calendar.index({
+                                    query: { school_year_id: sy.id },
+                                }),
+                            )}
+                            class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                        >
+                            Calendario
+                        </Link>
                         {#if sy.status === 'DRAFT'}
                             <button
                                 type="button"
@@ -591,6 +647,27 @@
                                 Activar
                             </button>
                         {/if}
+                        {#if sy.is_current || sy.status === 'ACTIVE'}
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    closeReason = '';
+                                    closingYear = sy;
+                                }}
+                                class="border border-[#dcccd7] bg-[#f4eef2] px-2.5 py-1 text-xs font-semibold text-[#714B67] hover:bg-[#ebe0e8]"
+                            >
+                                Cerrar
+                            </button>
+                        {/if}
+                        {#if sy.status === 'CLOSED'}
+                            <button
+                                type="button"
+                                onclick={() => (archivingYear = sy)}
+                                class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#6c757d] hover:text-[#212529]"
+                            >
+                                Archivar
+                            </button>
+                        {/if}
                         {#if sy.status !== 'ARCHIVED'}
                             <button
                                 type="button"
@@ -600,6 +677,15 @@
                                 Editar
                             </button>
                         {/if}
+                        <button
+                            type="button"
+                            disabled={!canDeleteYear(sy)}
+                            onclick={() => (deletingYear = sy)}
+                            title={getDeleteDisabledReason(sy)}
+                            class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#6c757d]"
+                        >
+                            <Trash2 class="h-3.5 w-3.5" />
+                        </button>
                     </div>
                 </article>
             {/each}
@@ -731,6 +817,11 @@
                             bind:value={createForm.enrollment_start_date}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if createForm.errors.enrollment_start_date}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {createForm.errors.enrollment_start_date}
+                            </p>
+                        {/if}
                     </div>
                     <div>
                         <label
@@ -745,6 +836,11 @@
                             bind:value={createForm.enrollment_end_date}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if createForm.errors.enrollment_end_date}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {createForm.errors.enrollment_end_date}
+                            </p>
+                        {/if}
                     </div>
                 </div>
                 <div
@@ -809,6 +905,11 @@
                         bind:value={editForm.name}
                         class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
+                    {#if editForm.errors.name}
+                        <p class="mt-1 text-xs text-rose-600">
+                            {editForm.errors.name}
+                        </p>
+                    {/if}
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -845,6 +946,11 @@
                             bind:value={editForm.ends_at}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if editForm.errors.ends_at}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {editForm.errors.ends_at}
+                            </p>
+                        {/if}
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
@@ -861,6 +967,11 @@
                             bind:value={editForm.enrollment_start_date}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if editForm.errors.enrollment_start_date}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {editForm.errors.enrollment_start_date}
+                            </p>
+                        {/if}
                     </div>
                     <div>
                         <label
@@ -875,6 +986,11 @@
                             bind:value={editForm.enrollment_end_date}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
+                        {#if editForm.errors.enrollment_end_date}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {editForm.errors.enrollment_end_date}
+                            </p>
+                        {/if}
                     </div>
                 </div>
                 <div
@@ -1064,6 +1180,61 @@
                     <button
                         type="button"
                         onclick={() => (archivingYear = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+{/if}
+
+{#if deletingYear}
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (deletingYear = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3 dark:border-neutral-800"
+            >
+                <div class="flex items-center gap-2 text-rose-600">
+                    <AlertTriangle class="h-4 w-4" />
+                    <h3 class="text-sm font-bold">
+                        Eliminar Año Escolar {deletingYear.name}
+                    </h3>
+                </div>
+                <button type="button" onclick={() => (deletingYear = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
+            </div>
+            <div class="space-y-3 p-5 text-xs">
+                <p class="text-[#4c4c4c] dark:text-neutral-300">
+                    ¿Está seguro de eliminar el año escolar
+                    <strong>{deletingYear.name}</strong> y su calendario
+                    asociado? Esta acción no se puede deshacer.
+                </p>
+                <div class="flex gap-2 border-t border-[#dee2e6] pt-3 dark:border-neutral-800">
+                    <button
+                        type="button"
+                        disabled={isDeleting}
+                        onclick={confirmDeleteYear}
+                        class="bg-rose-600 px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-rose-700 disabled:opacity-60"
+                    >
+                        {isDeleting ? 'Eliminando...' : 'Eliminar'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (deletingYear = null)}
                         class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
                     >
                         Cancelar

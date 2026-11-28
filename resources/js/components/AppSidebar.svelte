@@ -1,7 +1,6 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
-    import History from '@lucide/svelte/icons/history';
     import Landmark from '@lucide/svelte/icons/landmark';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import QrCode from '@lucide/svelte/icons/qr-code';
@@ -41,18 +40,17 @@
 
     const navSections = [
         {
-            label: 'Home',
             items: [
                 {
                     title: 'Dashboard',
                     href: dashboard(),
                     icon: LayoutGrid,
                 },
-            ],
-        },
-        {
-            label: 'Gestión',
-            items: [
+                {
+                    title: 'Gestión Institucional',
+                    href: institutional.structure.classrooms(),
+                    icon: Landmark,
+                },
                 {
                     title: 'Gestión de Alumnos',
                     href: students.index(),
@@ -64,24 +62,9 @@
                     icon: QrCode,
                 },
                 {
-                    title: 'Gestión Institucional',
-                    href: institutional.structure.classrooms(),
-                    icon: Landmark,
-                },
-            ],
-        },
-        {
-            label: 'Control de Asistencia',
-            items: [
-                {
-                    title: 'Terminal de Asistencia',
+                    title: 'Control de Asistencia',
                     href: attendance.scan(),
                     icon: ScanLine,
-                },
-                {
-                    title: 'Historial de Asistencia',
-                    href: attendance.history(),
-                    icon: History,
                 },
             ],
         },

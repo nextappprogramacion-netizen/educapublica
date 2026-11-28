@@ -40,26 +40,26 @@
         <a
             href={toUrl(qrRoutes.card.pdf({ student: student.id }))}
             title="Descargar Carnet PDF"
-            class="inline-flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+            class="inline-flex size-7 items-center justify-center border border-transparent text-[#4c4c4c] transition-colors hover:border-[#ced4da] hover:bg-white hover:text-[#00A09D] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-teal-400"
         >
-            <FileDown class="size-4" />
+            <FileDown class="size-3.5" />
         </a>
 
         <Link
             href={qrRoutes.card({ student: student.id })}
             title="Vista previa e Imprimir"
-            class="inline-flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+            class="inline-flex size-7 items-center justify-center border border-transparent text-[#4c4c4c] transition-colors hover:border-[#ced4da] hover:bg-white hover:text-[#00A09D] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-teal-400"
         >
-            <Printer class="size-4" />
+            <Printer class="size-3.5" />
         </Link>
     {/if}
 
     <Link
         href={qrRoutes.show({ student: student.id })}
         title="Ver Ficha QR"
-        class="inline-flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+        class="inline-flex size-7 items-center justify-center border border-transparent text-[#4c4c4c] transition-colors hover:border-[#ced4da] hover:bg-white hover:text-[#714B67] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-purple-300"
     >
-        <Eye class="size-4" />
+        <Eye class="size-3.5" />
     </Link>
 
     <DropdownMenu>
@@ -68,19 +68,29 @@
                 <button
                     {...props}
                     type="button"
-                    class="inline-flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+                    aria-label="Más acciones"
+                    class="inline-flex size-7 items-center justify-center border border-transparent text-[#4c4c4c] transition-colors hover:border-[#ced4da] hover:bg-white hover:text-[#212529] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white"
                 >
-                    <MoreVertical class="size-4" />
+                    <MoreVertical class="size-3.5" />
                 </button>
             {/snippet}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-52">
+        <DropdownMenuContent
+            align="end"
+            class="w-52 rounded-none border border-[#dee2e6] bg-white p-1 text-[13px] shadow-md dark:border-neutral-800 dark:bg-neutral-900"
+        >
             <DropdownMenuGroup>
-                <DropdownMenuLabel>Identificación QR</DropdownMenuLabel>
+                <DropdownMenuLabel class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6c757d]">
+                    Identificación QR
+                </DropdownMenuLabel>
                 <DropdownMenuItem asChild>
                     {#snippet children(props)}
-                        <Link {...props} href={qrRoutes.show({ student: student.id })} class="flex items-center gap-2">
-                            <QrCode class="size-4 text-blue-600" />
+                        <Link
+                            {...props}
+                            href={qrRoutes.show({ student: student.id })}
+                            class="flex items-center gap-2 rounded-none px-2 py-1.5 text-[13px]"
+                        >
+                            <QrCode class="size-3.5 text-[#00A09D]" />
                             <span>Detalle de Identificación</span>
                         </Link>
                     {/snippet}
@@ -89,8 +99,12 @@
                 {#if hasActiveQr}
                     <DropdownMenuItem asChild>
                         {#snippet children(props)}
-                            <Link {...props} href={qrRoutes.card({ student: student.id })} class="flex items-center gap-2">
-                                <Printer class="size-4" />
+                            <Link
+                                {...props}
+                                href={qrRoutes.card({ student: student.id })}
+                                class="flex items-center gap-2 rounded-none px-2 py-1.5 text-[13px]"
+                            >
+                                <Printer class="size-3.5 text-[#4c4c4c] dark:text-neutral-400" />
                                 <span>Ver Carnet Escolar</span>
                             </Link>
                         {/snippet}
@@ -98,23 +112,30 @@
 
                     <DropdownMenuItem asChild>
                         {#snippet children(props)}
-                            <a {...props} href={toUrl(qrRoutes.card.pdf({ student: student.id }))} class="flex items-center gap-2">
-                                <FileDown class="size-4" />
+                            <a
+                                {...props}
+                                href={toUrl(qrRoutes.card.pdf({ student: student.id }))}
+                                class="flex items-center gap-2 rounded-none px-2 py-1.5 text-[13px]"
+                            >
+                                <FileDown class="size-3.5 text-[#4c4c4c] dark:text-neutral-400" />
                                 <span>Descargar PDF</span>
                             </a>
                         {/snippet}
                     </DropdownMenuItem>
 
-                    <DropdownMenuSeparator />
+                    <DropdownMenuSeparator class="bg-[#eceef0] dark:bg-neutral-800" />
 
                     <DropdownMenuItem asChild>
                         {#snippet children(props)}
                             <button
                                 type="button"
-                                class="flex w-full items-center gap-2 text-amber-600 dark:text-amber-400"
-                                onclick={() => { props.onClick?.(); onRegenerate?.(student); }}
+                                class="flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-[13px] text-amber-700 dark:text-amber-400"
+                                onclick={() => {
+                                    props.onClick?.();
+                                    onRegenerate?.(student);
+                                }}
                             >
-                                <RefreshCw class="size-4" />
+                                <RefreshCw class="size-3.5" />
                                 <span>Regenerar Código QR</span>
                             </button>
                         {/snippet}
@@ -124,10 +145,13 @@
                         {#snippet children(props)}
                             <button
                                 type="button"
-                                class="flex w-full items-center gap-2 text-rose-600 dark:text-rose-400"
-                                onclick={() => { props.onClick?.(); onRevoke?.(student); }}
+                                class="flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-[13px] text-rose-700 dark:text-rose-400"
+                                onclick={() => {
+                                    props.onClick?.();
+                                    onRevoke?.(student);
+                                }}
                             >
-                                <Trash2 class="size-4" />
+                                <Trash2 class="size-3.5" />
                                 <span>Revocar Identificación</span>
                             </button>
                         {/snippet}
@@ -137,10 +161,13 @@
                         {#snippet children(props)}
                             <button
                                 type="button"
-                                class="flex w-full items-center gap-2 font-semibold text-blue-600 dark:text-blue-400"
-                                onclick={() => { props.onClick?.(); onGenerate?.(student); }}
+                                class="flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-[13px] font-semibold text-[#00A09D] dark:text-teal-400"
+                                onclick={() => {
+                                    props.onClick?.();
+                                    onGenerate?.(student);
+                                }}
                             >
-                                <QrCode class="size-4" />
+                                <QrCode class="size-3.5" />
                                 <span>Generar Código QR</span>
                             </button>
                         {/snippet}

@@ -6,7 +6,7 @@
 <div class="relative mt-auto pt-7 group-data-[collapsible=icon]:hidden">
     <!-- Blue Card Container -->
     <div
-        class="relative rounded-3xl bg-blue-600 p-4 text-white shadow-lg shadow-blue-500/20"
+        class="relative rounded-3xl bg-[#00A09D] p-4 text-white shadow-lg shadow-blue-500/20"
     >
         <!-- Background subtle gradient highlight -->
         <div
@@ -58,7 +58,7 @@
     <!-- Action button [Gestión 2026] placed ENCIMA on top of everything (z-30) -->
     <div class="absolute bottom-4 left-4 z-30">
         <span
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-neutral-950/90 px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-sm transition-all hover:scale-[1.02] hover:bg-neutral-950 active:scale-[0.98]"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#714B67] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-sm transition-all hover:scale-[1.02] hover:bg-neutral-950 active:scale-[0.98]"
         >
             <span>Gestión 2026</span>
             <ArrowUpRight class="size-3" />

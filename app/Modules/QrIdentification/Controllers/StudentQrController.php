@@ -12,6 +12,7 @@ use App\Modules\QrIdentification\Actions\RevokeStudentQr;
 use App\Modules\QrIdentification\Enums\QrCodeStatus;
 use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\QrIdentification\Requests\GenerateStudentQrRequest;
+use App\Modules\QrIdentification\Requests\RegenerateStudentQrRequest;
 use App\Modules\QrIdentification\Requests\RevokeStudentQrRequest;
 use App\Modules\QrIdentification\Services\StudentCardService;
 use App\Modules\Students\Enums\StudentStatus;
@@ -66,15 +67,21 @@ class StudentQrController extends Controller
             $query->where('code', mb_strtoupper(trim($filters['code']), 'UTF-8'));
         }
 
-        if (! empty($filters['classroom_id'])) {
+        if (! empty($filters['classroom_id']) || ! empty($filters['educational_level_id']) || ! empty($filters['school_year_id'])) {
             $query->whereHas('enrollments', function ($q) use ($filters) {
-                $q->where('classroom_id', $filters['classroom_id'])
-                    ->where('status', 'ACTIVE');
-            });
-        } elseif (! empty($filters['educational_level_id'])) {
-            $query->whereHas('enrollments.classroom', function ($q) use ($filters) {
-                $q->where('educational_level_id', $filters['educational_level_id'])
-                    ->where('status', 'ACTIVE');
+                $q->where('status', 'ACTIVE');
+
+                if (! empty($filters['school_year_id'])) {
+                    $q->where('school_year_id', $filters['school_year_id']);
+                }
+
+                if (! empty($filters['classroom_id'])) {
+                    $q->where('classroom_id', $filters['classroom_id']);
+                } elseif (! empty($filters['educational_level_id'])) {
+                    $q->whereHas('classroom', function ($cq) use ($filters) {
+                        $cq->where('educational_level_id', $filters['educational_level_id']);
+                    });
+                }
             });
         }
 
@@ -188,7 +195,7 @@ class StudentQrController extends Controller
     /**
      * Regenerate QR identification (atomically revokes previous and creates new).
      */
-    public function regenerate(Student $student, RevokeStudentQrRequest $request, RegenerateStudentQr $action): RedirectResponse
+    public function regenerate(Student $student, RegenerateStudentQrRequest $request, RegenerateStudentQr $action): RedirectResponse
     {
         $result = $action->execute($student, $request->validated('reason'), $request->user());
 

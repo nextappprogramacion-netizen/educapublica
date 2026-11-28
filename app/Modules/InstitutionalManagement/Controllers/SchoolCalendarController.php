@@ -62,6 +62,12 @@ class SchoolCalendarController extends Controller
 
         $allEvents = (clone $eventsQuery)->orderBy('start_date')->get();
 
+        $vacationEvents = SchoolCalendarEvent::where('school_calendar_id', $calendar?->id)
+            ->active()
+            ->where('event_type', SchoolCalendarEventType::VACATION->value)
+            ->orderBy('start_date')
+            ->get();
+
         $monthEvents = $this->service->getEventsForMonth(
             year: $year,
             month: $month,
@@ -77,6 +83,7 @@ class SchoolCalendarController extends Controller
             'month' => $month,
             'year' => $year,
             'allEvents' => $allEvents,
+            'vacationEvents' => $vacationEvents,
             'monthEvents' => $monthEvents,
             'eventTypes' => collect(SchoolCalendarEventType::cases())->map(fn ($type) => [
                 'value' => $type->value,
@@ -101,9 +108,13 @@ class SchoolCalendarController extends Controller
     ): RedirectResponse {
         Gate::authorize('manageCalendar', Institution::class);
 
-        $action->execute($request->validated(), $request->user());
+        try {
+            $action->execute($request->validated(), $request->user());
 
-        return back()->with('success', 'Evento registrado en el calendario escolar.');
+            return back()->with('success', 'Evento registrado en el calendario escolar.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -113,9 +124,13 @@ class SchoolCalendarController extends Controller
     {
         Gate::authorize('manageCalendar', Institution::class);
 
-        $this->service->updateEvent($event, $request->validated(), $request->user());
+        try {
+            $this->service->updateEvent($event, $request->validated(), $request->user());
 
-        return back()->with('success', 'Evento actualizado correctamente.');
+            return back()->with('success', 'Evento actualizado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -125,8 +140,12 @@ class SchoolCalendarController extends Controller
     {
         Gate::authorize('manageCalendar', Institution::class);
 
-        $this->service->deleteEvent($event, request()->user());
+        try {
+            $this->service->deleteEvent($event, request()->user());
 
-        return back()->with('success', 'Evento eliminado del calendario.');
+            return back()->with('success', 'Evento eliminado del calendario.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 }

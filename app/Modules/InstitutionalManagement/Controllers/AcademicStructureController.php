@@ -303,4 +303,20 @@ class AcademicStructureController extends Controller
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
+
+    /**
+     * Delete School Shift.
+     */
+    public function destroyShift(SchoolShift $schoolShift): RedirectResponse
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        try {
+            $this->service->deleteShift($schoolShift, request()->user());
+
+            return back()->with('success', 'Turno escolar eliminado correctamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
 }

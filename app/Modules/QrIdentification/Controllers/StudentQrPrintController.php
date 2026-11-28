@@ -28,6 +28,11 @@ class StudentQrPrintController extends Controller
     {
         Gate::authorize('print', StudentQrCode::class);
 
+        if ($student->status !== StudentStatus::Active) {
+            return redirect()->route('qr.show', $student)
+                ->with('error', 'Solo se puede visualizar el carnet de alumnos en estado ACTIVO.');
+        }
+
         if (! $student->hasActiveQr()) {
             return redirect()->route('qr.show', $student)
                 ->with('error', 'El alumno no tiene una identificación QR activa para visualizar el carnet.');
@@ -47,6 +52,11 @@ class StudentQrPrintController extends Controller
     public function individualPdf(Student $student): SymfonyResponse|RedirectResponse
     {
         Gate::authorize('download', StudentQrCode::class);
+
+        if ($student->status !== StudentStatus::Active) {
+            return redirect()->route('qr.show', $student)
+                ->with('error', 'Solo se puede descargar el carnet de alumnos en estado ACTIVO.');
+        }
 
         if (! $student->hasActiveQr()) {
             return redirect()->route('qr.show', $student)
@@ -79,15 +89,21 @@ class StudentQrPrintController extends Controller
                 ? $request->student_ids
                 : explode(',', (string) $request->student_ids);
             $query->whereIn('id', array_map('intval', $ids));
-        } elseif ($request->filled('classroom_id')) {
+        } elseif ($request->filled('classroom_id') || $request->filled('educational_level_id') || $request->filled('school_year_id')) {
             $query->whereHas('enrollments', function ($q) use ($request) {
-                $q->where('classroom_id', $request->classroom_id)
-                    ->where('status', 'ACTIVE');
-            });
-        } elseif ($request->filled('educational_level_id')) {
-            $query->whereHas('enrollments.classroom', function ($q) use ($request) {
-                $q->where('educational_level_id', $request->educational_level_id)
-                    ->where('status', 'ACTIVE');
+                $q->where('status', 'ACTIVE');
+
+                if ($request->filled('school_year_id')) {
+                    $q->where('school_year_id', $request->school_year_id);
+                }
+
+                if ($request->filled('classroom_id')) {
+                    $q->where('classroom_id', $request->classroom_id);
+                } elseif ($request->filled('educational_level_id')) {
+                    $q->whereHas('classroom', function ($cq) use ($request) {
+                        $cq->where('educational_level_id', $request->educational_level_id);
+                    });
+                }
             });
         }
 

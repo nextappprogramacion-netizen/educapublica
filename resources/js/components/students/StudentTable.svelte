@@ -1,17 +1,16 @@
 <script lang="ts">
-    import { Link, router } from '@inertiajs/svelte';
-    import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-    import ChevronRight from '@lucide/svelte/icons/chevron-right';
-    import Eye from '@lucide/svelte/icons/eye';
-    import MoreVertical from '@lucide/svelte/icons/more-vertical';
+    import { Link } from '@inertiajs/svelte';
+    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Pencil from '@lucide/svelte/icons/pencil';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-    import UserCheck from '@lucide/svelte/icons/user-check';
     import UserX from '@lucide/svelte/icons/user-x';
     import studentsRoutes from '@/routes/students';
     import type { PaginatedData, Student } from '@/types';
     import StudentAvatar from './StudentAvatar.svelte';
     import StudentStatusBadge from './StudentStatusBadge.svelte';
+
+    type SortColumn = 'student' | 'age' | 'classroom' | 'status';
+    type SortDirection = 'ascending' | 'descending';
 
     let {
         students,
@@ -20,181 +19,384 @@
         students: PaginatedData<Student>;
         onChangeStatus?: (student: Student) => void;
     } = $props();
+
+    const textCollator = new Intl.Collator('es', {
+        numeric: true,
+        sensitivity: 'base',
+    });
+
+    let sortColumn = $state<SortColumn | null>(null);
+    let sortDirection = $state<SortDirection>('ascending');
+    let sortAnnouncement = $state('');
+
+    function calculateAge(birthDate?: string | null): number | null {
+        if (!birthDate) return null;
+        const datePart = String(birthDate).slice(0, 10);
+        const parts = datePart.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+        const [year, month, day] = parts;
+        const today = new Date();
+        let age = today.getFullYear() - year;
+        const monthDiff = today.getMonth() + 1 - month;
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
+            age--;
+        }
+        return age >= 0 ? age : null;
+    }
+
+    function getStatusDot(status?: string): string {
+        switch (status) {
+            case 'ACTIVE':
+                return 'bg-[#00A09D]';
+            case 'INACTIVE':
+                return 'bg-[#adb5bd]';
+            case 'TRANSFERRED':
+                return 'bg-amber-500';
+            case 'WITHDRAWN':
+                return 'bg-rose-500';
+            case 'GRADUATED':
+                return 'bg-[#714B67]';
+            default:
+                return 'bg-[#adb5bd]';
+        }
+    }
+
+    function toggleSort(column: SortColumn, label: string) {
+        if (sortColumn === column) {
+            sortDirection =
+                sortDirection === 'ascending' ? 'descending' : 'ascending';
+        } else {
+            sortColumn = column;
+            sortDirection = 'ascending';
+        }
+        sortAnnouncement = `Ordenado por ${label}, ${sortDirection === 'ascending' ? 'ascendente' : 'descendente'}`;
+    }
+
+    const sortedStudents = $derived.by(() => {
+        if (!sortColumn) return students.data;
+        const factor = sortDirection === 'ascending' ? 1 : -1;
+        return [...students.data].sort((a, b) => {
+            if (sortColumn === 'age') {
+                const ageA = calculateAge(a.birth_date) ?? -1;
+                const ageB = calculateAge(b.birth_date) ?? -1;
+                return factor * (ageA - ageB);
+            }
+            if (sortColumn === 'classroom') {
+                const cA = a.current_enrollment?.classroom
+                    ? `${a.current_enrollment.classroom.educational_level?.name ?? ''} ${a.current_enrollment.classroom.grade} ${a.current_enrollment.classroom.section}`
+                    : 'zzz';
+                const cB = b.current_enrollment?.classroom
+                    ? `${b.current_enrollment.classroom.educational_level?.name ?? ''} ${b.current_enrollment.classroom.grade} ${b.current_enrollment.classroom.section}`
+                    : 'zzz';
+                return factor * textCollator.compare(cA, cB);
+            }
+            if (sortColumn === 'status') {
+                return (
+                    factor *
+                    textCollator.compare(a.status ?? '', b.status ?? '')
+                );
+            }
+            return (
+                factor *
+                textCollator.compare(
+                    `${a.last_name} ${a.first_name}`,
+                    `${b.last_name} ${b.first_name}`,
+                )
+            );
+        });
+    });
 </script>
 
-<div class="overflow-hidden rounded-xl border border-neutral-200/80 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
+<p role="status" class="sr-only-status">{sortAnnouncement}</p>
+
+<div class="min-h-full bg-white dark:bg-neutral-900">
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs text-neutral-600 dark:text-neutral-300">
-            <thead class="border-b border-neutral-200 bg-neutral-50/75 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:border-neutral-800 dark:bg-neutral-800/50 dark:text-neutral-400">
-                <tr>
-                    <th scope="col" class="py-3.5 pl-4 pr-2">Foto</th>
-                    <th scope="col" class="px-3 py-3.5">Código</th>
-                    <th scope="col" class="px-3 py-3.5">Apellidos y Nombres</th>
-                    <th scope="col" class="px-3 py-3.5">Documento</th>
-                    <th scope="col" class="px-3 py-3.5">Nivel</th>
-                    <th scope="col" class="px-3 py-3.5">Grado & Sec.</th>
-                    <th scope="col" class="px-3 py-3.5">Estado</th>
-                    <th scope="col" class="py-3.5 pl-3 pr-4 text-right">Acciones</th>
+        <table
+            class="w-full min-w-[780px] border-collapse text-left text-[13px]"
+        >
+            <thead class="sticky top-0 z-10">
+                <tr
+                    class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[12px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-200"
+                >
+                    <th
+                        scope="col"
+                        aria-sort={sortColumn === 'student'
+                            ? sortDirection
+                            : undefined}
+                        class="sortable-th"
+                    >
+                        <button
+                            type="button"
+                            onclick={() => toggleSort('student', 'Alumno')}
+                            class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                        >
+                            <span>Alumno</span>
+                            <span aria-hidden="true" class="sort-indicator"></span>
+                        </button>
+                    </th>
+                    <th scope="col" class="px-4 py-2.5 font-bold">Documento</th>
+                    <th
+                        scope="col"
+                        aria-sort={sortColumn === 'age'
+                            ? sortDirection
+                            : undefined}
+                        class="sortable-th"
+                    >
+                        <button
+                            type="button"
+                            onclick={() => toggleSort('age', 'Edad')}
+                            class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                        >
+                            <span>Edad</span>
+                            <span aria-hidden="true" class="sort-indicator"></span>
+                        </button>
+                    </th>
+                    <th
+                        scope="col"
+                        aria-sort={sortColumn === 'classroom'
+                            ? sortDirection
+                            : undefined}
+                        class="sortable-th"
+                    >
+                        <button
+                            type="button"
+                            onclick={() =>
+                                toggleSort('classroom', 'Nivel y Aula')}
+                            class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                        >
+                            <span>Nivel y Aula</span>
+                            <span aria-hidden="true" class="sort-indicator"></span>
+                        </button>
+                    </th>
+                    <th
+                        scope="col"
+                        aria-sort={sortColumn === 'status'
+                            ? sortDirection
+                            : undefined}
+                        class="sortable-th"
+                    >
+                        <button
+                            type="button"
+                            onclick={() => toggleSort('status', 'Estado')}
+                            class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                        >
+                            <span>Estado</span>
+                            <span aria-hidden="true" class="sort-indicator"></span>
+                        </button>
+                    </th>
+                    <th
+                        scope="col"
+                        class="px-4 py-2.5 text-right font-bold"
+                    >
+                        Acciones
+                    </th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-neutral-200/70 dark:divide-neutral-800/60">
-                {#if students.data.length === 0}
-                    <tr>
-                        <td colspan="8" class="py-12 text-center text-neutral-400 dark:text-neutral-500">
-                            <div class="flex flex-col items-center justify-center gap-2">
-                                <span class="rounded-full bg-neutral-100 p-3 text-neutral-400 dark:bg-neutral-800">
-                                    <UserX class="size-6" />
-                                </span>
-                                <p class="text-sm font-semibold text-neutral-700 dark:text-neutral-300">No se encontraron alumnos</p>
-                                <p class="text-xs text-neutral-400">Intenta ajustar los filtros de búsqueda o registra un nuevo alumno.</p>
-                            </div>
-                        </td>
-                    </tr>
-                {:else}
-                    {#each students.data as student (student.id)}
-                        {@const currentClass = student.current_enrollment?.classroom}
-                        {@const currentLevel = currentClass?.educational_level}
-                        <tr class="transition-colors hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40">
-                            <!-- Photo -->
-                            <td class="py-3 pl-4 pr-2">
+            <tbody class="divide-y divide-[#eceef0] dark:divide-neutral-800">
+                {#each sortedStudents as student (student.id)}
+                    {@const currentClass = student.current_enrollment?.classroom}
+                    {@const currentLevel = currentClass?.educational_level}
+                    {@const studentAge = calculateAge(student.birth_date)}
+                    <tr
+                        class="even:bg-[#fcfcfc] hover:bg-[#eef7f7]/60 dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/50"
+                    >
+                        <!-- Student Identity (Primary Column) -->
+                        <th
+                            scope="row"
+                            class="px-4 py-2.5 font-normal text-[#212529] dark:text-white"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <span
+                                    aria-hidden="true"
+                                    class="h-2 w-2 shrink-0 {getStatusDot(student.status)}"
+                                ></span>
                                 <StudentAvatar
                                     src={student.photo_url}
                                     name={student.full_name}
                                     size="sm"
                                 />
-                            </td>
-
-                            <!-- Code -->
-                            <td class="px-3 py-3 font-mono font-semibold text-neutral-900 dark:text-white">
-                                {student.code}
-                            </td>
-
-                            <!-- Names -->
-                            <td class="px-3 py-3">
-                                <div class="font-medium text-neutral-900 dark:text-neutral-100">
-                                    {student.last_name}, {student.first_name}
-                                </div>
-                                {#if student.email}
-                                    <div class="text-[11px] text-neutral-400 lowercase">
-                                        {student.email}
-                                    </div>
-                                {/if}
-                            </td>
-
-                            <!-- Document -->
-                            <td class="px-3 py-3 whitespace-nowrap">
-                                {#if student.document_number}
-                                    <span class="inline-flex items-center gap-1 font-medium text-neutral-700 dark:text-neutral-300">
-                                        <span class="text-[10px] uppercase text-neutral-400 font-semibold">{student.document_type || 'DOC'}:</span>
-                                        {student.document_number}
-                                    </span>
-                                {:else}
-                                    <span class="text-neutral-400 italic">Sin documento</span>
-                                {/if}
-                            </td>
-
-                            <!-- Level -->
-                            <td class="px-3 py-3 whitespace-nowrap">
-                                {#if currentLevel}
-                                    <span class="inline-flex rounded-md bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                                        {currentLevel.name}
-                                    </span>
-                                {:else}
-                                    <span class="text-neutral-400 italic">-</span>
-                                {/if}
-                            </td>
-
-                            <!-- Grade & Section -->
-                            <td class="px-3 py-3 whitespace-nowrap font-medium text-neutral-800 dark:text-neutral-200">
-                                {#if currentClass}
-                                    {currentClass.grade} - {currentClass.section}
-                                {:else}
-                                    <span class="text-neutral-400 italic">Sin aula asignada</span>
-                                {/if}
-                            </td>
-
-                            <!-- Status -->
-                            <td class="px-3 py-3 whitespace-nowrap">
-                                <StudentStatusBadge status={student.status} size="sm" />
-                            </td>
-
-                            <!-- Actions -->
-                            <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-                                <div class="flex items-center justify-end gap-1.5">
-                                    <Link
-                                        href={studentsRoutes.show({ student: student.id })}
-                                        title="Ver expediente"
-                                        class="inline-flex size-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
-                                    >
-                                        <Eye class="size-4" />
-                                    </Link>
-                                    <Link
-                                        href={studentsRoutes.edit({ student: student.id })}
-                                        title="Editar datos"
-                                        class="inline-flex size-7 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
-                                    >
-                                        <Pencil class="size-4" />
-                                    </Link>
-                                    {#if onChangeStatus}
-                                        <button
-                                            type="button"
-                                            onclick={() => onChangeStatus?.(student)}
-                                            title="Cambiar estado"
-                                            class="inline-flex size-7 items-center justify-center rounded-lg text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-baseline">
+                                        <Link
+                                            href={studentsRoutes.show({
+                                                student: student.id,
+                                            })}
+                                            class="font-semibold text-[#212529] hover:text-[#00A09D] dark:text-white dark:hover:text-teal-400"
                                         >
-                                            <RefreshCw class="size-3.5" />
-                                        </button>
+                                            {student.last_name}, {student.first_name}
+                                        </Link>
+                                        <span class="mx-1 text-[#adb5bd]">·</span>
+                                        <Link
+                                            href={studentsRoutes.show({
+                                                student: student.id,
+                                            })}
+                                            class="font-mono text-xs font-semibold text-[#00A09D] hover:underline dark:text-teal-400"
+                                        >
+                                            {student.code}
+                                        </Link>
+                                    </div>
+                                    {#if student.email}
+                                        <div
+                                            class="text-xs text-[#6c757d] dark:text-neutral-400"
+                                        >
+                                            {student.email}
+                                        </div>
                                     {/if}
                                 </div>
-                            </td>
-                        </tr>
-                    {/each}
-                {/if}
+                            </div>
+                        </th>
+
+                        <!-- Document -->
+                        <td
+                            class="px-4 py-2.5 whitespace-nowrap text-xs text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            {#if student.document_number}
+                                <span
+                                    class="text-[10px] font-semibold uppercase text-[#6c757d]"
+                                >
+                                    {student.document_type || 'DOC'}
+                                </span>
+                                <span class="mx-1 text-[#adb5bd]">·</span>
+                                <span class="font-mono font-medium">
+                                    {student.document_number}
+                                </span>
+                            {:else}
+                                <span class="italic text-[#8f8f8f]">—</span>
+                            {/if}
+                        </td>
+
+                        <!-- Age -->
+                        <td
+                            class="px-4 py-2.5 whitespace-nowrap tabular-nums text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            {#if studentAge !== null}
+                                <strong>{studentAge}</strong>
+                                <span class="text-xs text-[#6c757d]">años</span>
+                            {:else}
+                                <span class="italic text-[#8f8f8f]">—</span>
+                            {/if}
+                        </td>
+
+                        <!-- Level & Classroom -->
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            {#if currentClass}
+                                <span
+                                    class="inline-flex items-center gap-1.5 border border-[#dee2e6] bg-[#f8f9fa] px-2.5 py-0.5 text-xs text-[#4c4c4c] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                >
+                                    <GraduationCap
+                                        class="h-3 w-3 shrink-0 text-[#714B67] dark:text-purple-400"
+                                    />
+                                    <span class="font-medium">
+                                        {currentClass.grade} "{currentClass.section}"
+                                    </span>
+                                    {#if currentLevel}
+                                        <span class="text-[#adb5bd]">·</span>
+                                        <span class="text-[#6c757d] dark:text-neutral-400">
+                                            {currentLevel.name}
+                                        </span>
+                                    {/if}
+                                </span>
+                            {:else}
+                                <span class="text-xs italic text-[#8f8f8f]">
+                                    Sin aula asignada
+                                </span>
+                            {/if}
+                        </td>
+
+                        <!-- Status -->
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            <StudentStatusBadge
+                                status={student.status}
+                                size="sm"
+                            />
+                        </td>
+
+                        <!-- Actions -->
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <Link
+                                    href={studentsRoutes.show({
+                                        student: student.id,
+                                    })}
+                                    class="border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                >
+                                    Ver ficha
+                                </Link>
+                                <Link
+                                    href={studentsRoutes.edit({
+                                        student: student.id,
+                                    })}
+                                    title="Editar"
+                                    class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D] dark:hover:bg-neutral-800"
+                                >
+                                    <Pencil class="h-3.5 w-3.5" />
+                                </Link>
+                                {#if onChangeStatus}
+                                    <button
+                                        type="button"
+                                        onclick={() =>
+                                            onChangeStatus?.(student)}
+                                        title="Cambiar estado"
+                                        class="cursor-pointer p-1 text-[#6c757d] hover:bg-[#f4eef2] hover:text-[#714B67] dark:hover:bg-purple-950/50"
+                                    >
+                                        <RefreshCw class="h-3.5 w-3.5" />
+                                    </button>
+                                {/if}
+                            </div>
+                        </td>
+                    </tr>
+                {:else}
+                    <tr>
+                        <td
+                            colspan="6"
+                            class="px-4 py-12 text-center text-xs text-[#6c757d] dark:text-neutral-400"
+                        >
+                            <div
+                                class="flex flex-col items-center justify-center gap-2"
+                            >
+                                <UserX class="h-6 w-6 opacity-40" />
+                                <p>
+                                    No se encontraron alumnos con los filtros
+                                    seleccionados.
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                {/each}
             </tbody>
         </table>
     </div>
-
-    <!-- Server-side Pagination -->
-    {#if students.total > 0}
-        <div class="flex flex-col items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 sm:flex-row dark:border-neutral-800">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Mostrando <span class="font-semibold text-neutral-700 dark:text-neutral-200">{students.from || 0}</span> a
-                <span class="font-semibold text-neutral-700 dark:text-neutral-200">{students.to || 0}</span> de
-                <span class="font-semibold text-neutral-700 dark:text-neutral-200">{students.total}</span> alumnos
-            </p>
-
-            <div class="inline-flex items-center gap-1">
-                {#each students.links as link}
-                    {#if link.label.includes('Previous') || link.label.includes('Anterior')}
-                        <button
-                            type="button"
-                            disabled={!link.url}
-                            onclick={() => link.url && router.visit(link.url, { preserveScroll: true, preserveState: true })}
-                            class="inline-flex size-8 items-center justify-center rounded-lg border border-neutral-300 text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                        >
-                            <ChevronLeft class="size-4" />
-                        </button>
-                    {:else if link.label.includes('Next') || link.label.includes('Siguiente')}
-                        <button
-                            type="button"
-                            disabled={!link.url}
-                            onclick={() => link.url && router.visit(link.url, { preserveScroll: true, preserveState: true })}
-                            class="inline-flex size-8 items-center justify-center rounded-lg border border-neutral-300 text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                        >
-                            <ChevronRight class="size-4" />
-                        </button>
-                    {:else}
-                        <button
-                            type="button"
-                            disabled={!link.url}
-                            onclick={() => link.url && router.visit(link.url, { preserveScroll: true, preserveState: true })}
-                            class="inline-flex size-8 items-center justify-center rounded-lg text-xs font-medium transition-colors {link.active ? 'bg-blue-600 text-white font-semibold' : 'border border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800'}"
-                        >
-                            {@html link.label}
-                        </button>
-                    {/if}
-                {/each}
-            </div>
-        </div>
-    {/if}
 </div>
+
+<style>
+    .sr-only-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .sortable-th {
+        padding: 0;
+    }
+
+    .sort-indicator::before {
+        content: '↕';
+        font-size: 0.7rem;
+        opacity: 0.4;
+    }
+
+    th[aria-sort='ascending'] .sort-indicator::before {
+        content: '↑';
+        opacity: 1;
+        color: #00a09d;
+    }
+
+    th[aria-sort='descending'] .sort-indicator::before {
+        content: '↓';
+        opacity: 1;
+        color: #00a09d;
+    }
+</style>

@@ -15,22 +15,30 @@
     import { Link, page, router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
-    import Download from '@lucide/svelte/icons/download';
     import FileDown from '@lucide/svelte/icons/file-down';
+    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import History from '@lucide/svelte/icons/history';
     import Layers from '@lucide/svelte/icons/layers';
     import Printer from '@lucide/svelte/icons/printer';
     import QrCode from '@lucide/svelte/icons/qr-code';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import ShieldAlert from '@lucide/svelte/icons/shield-alert';
-    import Users from '@lucide/svelte/icons/users';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
     import QrActions from '@/components/qr/QrActions.svelte';
     import QrCodeDisplay from '@/components/qr/QrCodeDisplay.svelte';
     import QrFilters from '@/components/qr/QrFilters.svelte';
     import QrStatusBadge from '@/components/qr/QrStatusBadge.svelte';
-    import type { EducationalLevel, Classroom, SchoolYear, PaginatedData, Student, QrMetrics, StudentQrCode } from '@/types';
+    import { toUrl } from '@/lib/utils';
+    import type {
+        Classroom,
+        EducationalLevel,
+        PaginatedData,
+        QrMetrics,
+        SchoolYear,
+        Student,
+        StudentQrCode,
+    } from '@/types';
 
     let {
         students,
@@ -58,7 +66,66 @@
         } | null;
     } = $props();
 
-    const flash = $derived(page.props.flash as { success?: string; error?: string } | undefined);
+    const flash = $derived(
+        page.props.flash as { success?: string; error?: string } | undefined,
+    );
+
+    type SortColumn = 'student' | 'classroom' | 'status' | 'issued';
+    type SortDirection = 'ascending' | 'descending';
+
+    const textCollator = new Intl.Collator('es', {
+        numeric: true,
+        sensitivity: 'base',
+    });
+
+    let sortColumn = $state<SortColumn | null>(null);
+    let sortDirection = $state<SortDirection>('ascending');
+    let sortAnnouncement = $state('');
+
+    function toggleSort(column: SortColumn, label: string) {
+        if (sortColumn === column) {
+            sortDirection =
+                sortDirection === 'ascending' ? 'descending' : 'ascending';
+        } else {
+            sortColumn = column;
+            sortDirection = 'ascending';
+        }
+        sortAnnouncement = `Ordenado por ${label}, ${sortDirection === 'ascending' ? 'ascendente' : 'descendente'}`;
+    }
+
+    const sortedStudents = $derived.by(() => {
+        if (!sortColumn) return students.data;
+        const factor = sortDirection === 'ascending' ? 1 : -1;
+        return [...students.data].sort((a, b) => {
+            if (sortColumn === 'classroom') {
+                const cA = a.current_enrollment?.classroom?.full_name ?? 'zzz';
+                const cB = b.current_enrollment?.classroom?.full_name ?? 'zzz';
+                return factor * textCollator.compare(cA, cB);
+            }
+            if (sortColumn === 'status') {
+                const sA = a.active_qr_code?.status ?? 'WITHOUT_QR';
+                const sB = b.active_qr_code?.status ?? 'WITHOUT_QR';
+                return factor * textCollator.compare(sA, sB);
+            }
+            if (sortColumn === 'issued') {
+                const tA = a.active_qr_code?.issued_at
+                    ? new Date(a.active_qr_code.issued_at).getTime()
+                    : 0;
+                const tB = b.active_qr_code?.issued_at
+                    ? new Date(b.active_qr_code.issued_at).getTime()
+                    : 0;
+                return factor * (tA - tB);
+            }
+            return factor * textCollator.compare(a.full_name, b.full_name);
+        });
+    });
+
+    function getQrDot(hasActive: boolean, status?: string): string {
+        if (hasActive && status === 'ACTIVE') return 'bg-[#00A09D]';
+        if (status === 'REVOKED') return 'bg-rose-500';
+        if (status === 'EXPIRED') return 'bg-amber-500';
+        return 'bg-[#adb5bd]';
+    }
 
     // Modals
     let showGenerateModal = $state(false);
@@ -78,19 +145,28 @@
     // Multi-selection for bulk card download
     let selectedStudentIds = $state<number[]>([]);
 
+    const selectableStudentIds = $derived(
+        students.data
+            .filter((s) => Boolean(s.active_qr_code))
+            .map((s) => s.id),
+    );
+
+    const allSelectableChecked = $derived(
+        selectableStudentIds.length > 0 &&
+            selectableStudentIds.every((id) => selectedStudentIds.includes(id)),
+    );
+
     function toggleSelectAll() {
-        if (selectedStudentIds.length === students.data.length) {
+        if (allSelectableChecked) {
             selectedStudentIds = [];
         } else {
-            selectedStudentIds = students.data
-                .filter(s => Boolean(s.active_qr_code))
-                .map(s => s.id);
+            selectedStudentIds = [...selectableStudentIds];
         }
     }
 
     function toggleSelect(id: number) {
         if (selectedStudentIds.includes(id)) {
-            selectedStudentIds = selectedStudentIds.filter(x => x !== id);
+            selectedStudentIds = selectedStudentIds.filter((x) => x !== id);
         } else {
             selectedStudentIds = [...selectedStudentIds, id];
         }
@@ -130,19 +206,22 @@
                     showSuccessQrModal = true;
                 },
                 onError: (errors) => {
-                    modalError = Object.values(errors)[0] as string || 'Error al generar código QR.';
+                    modalError =
+                        (Object.values(errors)[0] as string) ||
+                        'Error al generar código QR.';
                 },
                 onFinish: () => {
                     modalSubmitting = false;
                 },
-            }
+            },
         );
     }
 
     function confirmRevoke() {
         if (!activeStudent) return;
         if (!modalReason.trim() || modalReason.trim().length < 3) {
-            modalError = 'El motivo de revocación debe tener al menos 3 caracteres.';
+            modalError =
+                'El motivo de revocación debe tener al menos 3 caracteres.';
             return;
         }
 
@@ -158,19 +237,22 @@
                     activeStudent = null;
                 },
                 onError: (errors) => {
-                    modalError = Object.values(errors)[0] as string || 'Error al revocar código QR.';
+                    modalError =
+                        (Object.values(errors)[0] as string) ||
+                        'Error al revocar código QR.';
                 },
                 onFinish: () => {
                     modalSubmitting = false;
                 },
-            }
+            },
         );
     }
 
     function confirmRegenerate() {
         if (!activeStudent) return;
         if (!modalReason.trim() || modalReason.trim().length < 3) {
-            modalError = 'El motivo de regeneración debe tener al menos 3 caracteres.';
+            modalError =
+                'El motivo de regeneración debe tener al menos 3 caracteres.';
             return;
         }
 
@@ -186,226 +268,399 @@
                     showSuccessQrModal = true;
                 },
                 onError: (errors) => {
-                    modalError = Object.values(errors)[0] as string || 'Error al regenerar código QR.';
+                    modalError =
+                        (Object.values(errors)[0] as string) ||
+                        'Error al regenerar código QR.';
                 },
                 onFinish: () => {
                     modalSubmitting = false;
                 },
-            }
+            },
         );
     }
 </script>
 
 <AppHead title="Identificación QR - Carnets Escolares" />
 
-<div class="space-y-6 p-4 sm:p-6 lg:p-8">
-    <!-- Header banner -->
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <div class="flex items-center gap-2">
-                <span class="flex size-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-                    <QrCode class="size-5" />
-                </span>
-                <h1 class="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
-                    Identificación QR y Carnets Escolares
+<div
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950"
+>
+    <!-- Odoo 13 Control Panel -->
+    <div
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <!-- Top Row: Title + Compact KPI Strip -->
+        <div
+            class="flex flex-wrap items-center justify-between gap-3 pb-2.5"
+        >
+            <div>
+                <h1
+                    class="text-[17px] font-semibold tracking-tight text-[#212529] dark:text-white"
+                >
+                    Identificaciones QR
                 </h1>
+                <p class="text-[12px] text-[#6c757d] dark:text-neutral-400">
+                    Emisión de identificadores QR criptográficos y carnets escolares
+                </p>
             </div>
-            <p class="mt-1 text-sm text-neutral-500">
-                Emisión de identificadores QR criptográficos, diseño y descarga de carnets escolares.
-            </p>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-            <Link
-                href={qrRoutes.bulk.create()}
-                class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-blue-700"
+            <!-- Compact Odoo Stat Strip -->
+            <div
+                class="flex flex-wrap items-center divide-x divide-[#dee2e6] border border-[#dee2e6] bg-[#f8f9fa] text-[12px] dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-950"
             >
-                <Layers class="size-4" />
-                <span>Emisión Masiva</span>
-            </Link>
-
-            <Link
-                href={qrRoutes.batches.index()}
-                class="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-bold text-neutral-700 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-                <CheckCircle2 class="size-4 text-emerald-600" />
-                <span>Lotes</span>
-            </Link>
-
-            <Link
-                href={qrRoutes.history()}
-                class="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-bold text-neutral-700 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-                <History class="size-4" />
-                <span>Historial</span>
-            </Link>
-        </div>
-    </div>
-
-    <!-- Metrics Cards -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- Total Active Students -->
-        <div class="flex items-center gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-            <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-                <Users class="size-6" />
-            </div>
-            <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">Total Alumnos</span>
-                <p class="text-2xl font-black text-neutral-900 dark:text-white">{metrics.total_students}</p>
-            </div>
-        </div>
-
-        <!-- With Active QR -->
-        <div class="flex items-center gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-            <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
-                <CheckCircle2 class="size-6" />
-            </div>
-            <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">Con QR Activo</span>
-                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{metrics.with_active_qr}</p>
+                <div class="px-3 py-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-[#6c757d]">
+                        Alumnos
+                    </span>
+                    <div class="font-bold text-[#212529] dark:text-white">
+                        {metrics.total_students}
+                    </div>
+                </div>
+                <div class="px-3 py-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-[#007a78] dark:text-teal-400">
+                        QR Activo
+                    </span>
+                    <div class="font-bold text-[#00A09D] dark:text-teal-400">
+                        {metrics.with_active_qr}
+                    </div>
+                </div>
+                <div class="px-3 py-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                        Sin QR
+                    </span>
+                    <div class="font-bold text-amber-700 dark:text-amber-400">
+                        {metrics.without_qr}
+                    </div>
+                </div>
+                <div class="px-3 py-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                        Revocados
+                    </span>
+                    <div class="font-bold text-rose-700 dark:text-rose-400">
+                        {metrics.revoked_count}
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Without QR -->
-        <div class="flex items-center gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-            <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-                <QrCode class="size-6" />
-            </div>
-            <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">Sin QR Activo</span>
-                <p class="text-2xl font-black text-amber-600 dark:text-amber-400">{metrics.without_qr}</p>
-            </div>
-        </div>
+        <!-- Bottom Row: Primary Actions + Multi-select Contextual Bar + Pager -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <Link
+                    href={qrRoutes.bulk.create()}
+                    class="inline-flex h-8 items-center gap-1.5 bg-[#00A09D] px-3.5 text-[12px] font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#008784]"
+                >
+                    <Layers class="size-3.5" />
+                    <span>Emisión Masiva</span>
+                </Link>
 
-        <!-- Revoked QRs -->
-        <div class="flex items-center gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-            <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-                <ShieldAlert class="size-6" />
+                <Link
+                    href={qrRoutes.batches.index()}
+                    class="inline-flex h-8 items-center gap-1.5 border border-[#ced4da] bg-white px-3 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] transition-colors hover:bg-[#f8f9fa] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                >
+                    <CheckCircle2 class="size-3.5 text-[#00A09D]" />
+                    <span>Lotes</span>
+                </Link>
+
+                <Link
+                    href={qrRoutes.history()}
+                    class="inline-flex h-8 items-center gap-1.5 border border-[#ced4da] bg-white px-3 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] transition-colors hover:bg-[#f8f9fa] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                >
+                    <History class="size-3.5 text-[#714B67] dark:text-purple-400" />
+                    <span>Historial</span>
+                </Link>
+
+                {#if selectedStudentIds.length > 0}
+                    <div class="mx-1 hidden h-5 w-px bg-[#dee2e6] sm:block dark:bg-neutral-800"></div>
+                    <a
+                        href={`${toUrl(qrRoutes.export.cards())}?student_ids=${selectedStudentIds.join(',')}`}
+                        class="inline-flex h-8 items-center gap-1.5 bg-[#714B67] px-3 text-[12px] font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#5D3D54]"
+                    >
+                        <FileDown class="size-3.5" />
+                        <span>Descargar Carnets PDF ({selectedStudentIds.length})</span>
+                    </a>
+                {/if}
             </div>
-            <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">QR Revocados</span>
-                <p class="text-2xl font-black text-rose-600 dark:text-rose-400">{metrics.revoked_count}</p>
+
+            <div class="flex items-center gap-3 text-[12px] text-[#6c757d] dark:text-neutral-400">
+                {#if recentIssuances.length > 0}
+                    <span class="hidden md:inline">
+                        Última emisión:
+                        <strong class="font-semibold text-[#4c4c4c] dark:text-neutral-300">
+                            {recentIssuances[0]?.student?.full_name || '—'}
+                        </strong>
+                    </span>
+                {/if}
+                <span class="font-medium text-[#4c4c4c] dark:text-neutral-300">
+                    {students.from || 0}-{students.to || 0} / {students.total}
+                </span>
             </div>
         </div>
     </div>
 
     <!-- Flash notifications -->
     {#if flash?.success}
-        <div class="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800 shadow-2xs dark:bg-emerald-950/40 dark:text-emerald-300">
-            <CheckCircle2 class="size-5 shrink-0 text-emerald-600" />
+        <div
+            class="flex shrink-0 items-center gap-2.5 border-b border-[#00A09D]/30 bg-[#e6f6f5] px-4 py-2 text-[13px] font-medium text-[#007a78] dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300"
+        >
+            <CheckCircle2 class="size-4 shrink-0 text-[#00A09D]" />
             <span>{flash.success}</span>
         </div>
     {/if}
 
     {#if flash?.error}
-        <div class="flex items-center gap-3 rounded-2xl bg-rose-50 p-4 text-sm font-medium text-rose-800 shadow-2xs dark:bg-rose-950/40 dark:text-rose-300">
-            <AlertCircle class="size-5 shrink-0 text-rose-600" />
+        <div
+            class="flex shrink-0 items-center gap-2.5 border-b border-rose-200 bg-rose-50 px-4 py-2 text-[13px] font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
+        >
+            <AlertCircle class="size-4 shrink-0 text-rose-600" />
             <span>{flash.error}</span>
         </div>
     {/if}
 
-    <!-- Search & Filters -->
-    <QrFilters {filters} {formData} />
+    <!-- Odoo Filter Strip -->
+    <div class="shrink-0">
+        <QrFilters {filters} {formData} />
+    </div>
 
-    <!-- Table of Students -->
-    <div class="space-y-4">
-        <!-- Multi-select action bar -->
-        {#if selectedStudentIds.length > 0}
-            <div class="flex items-center justify-between rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:bg-blue-950/60 dark:text-blue-200">
-                <span class="font-semibold">{selectedStudentIds.length} alumnos seleccionados con QR activo</span>
-                <a
-                    href={`${qrRoutes.export.cards()}?student_ids=${selectedStudentIds.join(',')}`}
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700"
+    <p role="status" class="sr-only-status">{sortAnnouncement}</p>
+
+    <!-- Scrollable Odoo List View -->
+    <div class="min-h-0 flex-1 overflow-auto bg-white dark:bg-neutral-900">
+        <div class="min-h-full bg-white dark:bg-neutral-900">
+            <div class="overflow-x-auto">
+                <table
+                    class="w-full min-w-[780px] border-collapse text-left text-[13px]"
                 >
-                    <FileDown class="size-3.5" />
-                    Descargar Carnets PDF ({selectedStudentIds.length})
-                </a>
-            </div>
-        {/if}
-
-        <div class="overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-            <table class="w-full text-left text-sm text-neutral-600 dark:text-neutral-300">
-                <thead class="border-b border-neutral-200/80 bg-neutral-50/50 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800 dark:bg-neutral-950/50 dark:text-neutral-400">
-                    <tr>
-                        <th class="w-10 px-4 py-3.5">
-                            <input
-                                type="checkbox"
-                                checked={selectedStudentIds.length > 0 && selectedStudentIds.length === students.data.filter(s => Boolean(s.active_qr_code)).length}
-                                onchange={toggleSelectAll}
-                                class="size-4 rounded-md border-neutral-300 text-blue-600 focus:ring-blue-500"
-                            />
-                        </th>
-                        <th class="px-4 py-3.5">Alumno</th>
-                        <th class="px-4 py-3.5">Código</th>
-                        <th class="px-4 py-3.5">Nivel / Aula</th>
-                        <th class="px-4 py-3.5">Estado QR</th>
-                        <th class="px-4 py-3.5">Emisión</th>
-                        <th class="px-4 py-3.5 text-right">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-neutral-200/70 dark:divide-neutral-800">
-                    {#if students.data.length === 0}
-                        <tr>
-                            <td colspan="7" class="px-4 py-12 text-center text-sm text-neutral-400">
-                                No se encontraron alumnos con los criterios de búsqueda seleccionados.
-                            </td>
+                    <thead class="sticky top-0 z-10">
+                        <tr
+                            class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[12px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-200"
+                        >
+                            <th scope="col" class="w-10 px-4 py-2.5">
+                                <input
+                                    type="checkbox"
+                                    checked={allSelectableChecked}
+                                    onchange={toggleSelectAll}
+                                    aria-label="Seleccionar todos los alumnos con QR activo"
+                                    class="size-4 border-[#ced4da] text-[#00A09D] focus:ring-[#00A09D]"
+                                />
+                            </th>
+                            <th
+                                scope="col"
+                                aria-sort={sortColumn === 'student'
+                                    ? sortDirection
+                                    : undefined}
+                                class="sortable-th"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        toggleSort('student', 'Alumno')}
+                                    class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                >
+                                    <span>Alumno</span>
+                                    <span
+                                        aria-hidden="true"
+                                        class="sort-indicator"
+                                    ></span>
+                                </button>
+                            </th>
+                            <th
+                                scope="col"
+                                aria-sort={sortColumn === 'classroom'
+                                    ? sortDirection
+                                    : undefined}
+                                class="sortable-th"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        toggleSort('classroom', 'Nivel y Aula')}
+                                    class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                >
+                                    <span>Nivel y Aula</span>
+                                    <span
+                                        aria-hidden="true"
+                                        class="sort-indicator"
+                                    ></span>
+                                </button>
+                            </th>
+                            <th
+                                scope="col"
+                                aria-sort={sortColumn === 'status'
+                                    ? sortDirection
+                                    : undefined}
+                                class="sortable-th"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        toggleSort('status', 'Estado QR')}
+                                    class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                >
+                                    <span>Estado QR</span>
+                                    <span
+                                        aria-hidden="true"
+                                        class="sort-indicator"
+                                    ></span>
+                                </button>
+                            </th>
+                            <th
+                                scope="col"
+                                aria-sort={sortColumn === 'issued'
+                                    ? sortDirection
+                                    : undefined}
+                                class="sortable-th"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        toggleSort('issued', 'Emisión')}
+                                    class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                >
+                                    <span>Emisión</span>
+                                    <span
+                                        aria-hidden="true"
+                                        class="sort-indicator"
+                                    ></span>
+                                </button>
+                            </th>
+                            <th
+                                scope="col"
+                                class="px-4 py-2.5 text-right font-bold"
+                            >
+                                Acciones
+                            </th>
                         </tr>
-                    {:else}
-                        {#each students.data as student (student.id)}
+                    </thead>
+                    <tbody
+                        class="divide-y divide-[#eceef0] dark:divide-neutral-800"
+                    >
+                        {#each sortedStudents as student (student.id)}
                             {@const hasActive = Boolean(student.active_qr_code)}
-                            <tr class="hover:bg-neutral-50/50 transition-colors dark:hover:bg-neutral-800/50">
-                                <td class="px-4 py-3.5">
+                            <tr
+                                class="even:bg-[#fcfcfc] hover:bg-[#eef7f7]/60 dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/50"
+                            >
+                                <td class="px-4 py-2.5">
                                     {#if hasActive}
                                         <input
                                             type="checkbox"
-                                            checked={selectedStudentIds.includes(student.id)}
-                                            onchange={() => toggleSelect(student.id)}
-                                            class="size-4 rounded-md border-neutral-300 text-blue-600 focus:ring-blue-500"
+                                            checked={selectedStudentIds.includes(
+                                                student.id,
+                                            )}
+                                            onchange={() =>
+                                                toggleSelect(student.id)}
+                                            aria-label="Seleccionar a {student.full_name}"
+                                            class="size-4 border-[#ced4da] text-[#00A09D] focus:ring-[#00A09D]"
                                         />
                                     {/if}
                                 </td>
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center gap-3">
-                                        <div class="size-9 shrink-0 overflow-hidden rounded-full border border-neutral-200 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                                <th
+                                    scope="row"
+                                    class="px-4 py-2.5 font-normal text-[#212529] dark:text-white"
+                                >
+                                    <div class="flex items-center gap-2.5">
+                                        <span
+                                            aria-hidden="true"
+                                            class="h-2 w-2 shrink-0 {getQrDot(
+                                                hasActive,
+                                                student.active_qr_code?.status,
+                                            )}"
+                                        ></span>
+                                        <div
+                                            class="size-8 shrink-0 overflow-hidden border border-[#dee2e6] bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800"
+                                        >
                                             {#if student.photo_url}
-                                                <img src={student.photo_url} alt={student.full_name} class="size-full object-cover" />
+                                                <img
+                                                    src={student.photo_url}
+                                                    alt={student.full_name}
+                                                    class="size-full object-cover"
+                                                />
                                             {:else}
-                                                <div class="flex size-full items-center justify-center text-xs font-bold text-neutral-400">
-                                                    {student.first_name[0] || 'A'}
+                                                <div
+                                                    class="flex size-full items-center justify-center text-[11px] font-bold text-[#714B67] dark:text-purple-300"
+                                                >
+                                                    {student.first_name?.[0] ||
+                                                        'A'}
                                                 </div>
                                             {/if}
                                         </div>
-                                        <div>
-                                            <Link
-                                                href={qrRoutes.show({ student: student.id })}
-                                                class="font-bold text-neutral-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                                        <div class="min-w-0">
+                                            <div
+                                                class="flex flex-wrap items-baseline"
                                             >
-                                                {student.full_name}
-                                            </Link>
-                                            <p class="text-xs text-neutral-400">DNI: {student.document_number}</p>
+                                                <Link
+                                                    href={qrRoutes.show({
+                                                        student: student.id,
+                                                    })}
+                                                    class="font-semibold text-[#212529] hover:text-[#00A09D] dark:text-white dark:hover:text-teal-400"
+                                                >
+                                                    {student.full_name}
+                                                </Link>
+                                                <span
+                                                    class="mx-1 text-[#adb5bd]"
+                                                >
+                                                    ·
+                                                </span>
+                                                <Link
+                                                    href={qrRoutes.show({
+                                                        student: student.id,
+                                                    })}
+                                                    class="font-mono text-xs font-semibold text-[#00A09D] hover:underline dark:text-teal-400"
+                                                >
+                                                    {student.code}
+                                                </Link>
+                                            </div>
+                                            <p
+                                                class="text-xs text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                DNI: {student.document_number}
+                                            </p>
                                         </div>
                                     </div>
+                                </th>
+                                <td class="px-4 py-2.5 whitespace-nowrap">
+                                    {#if student.current_enrollment?.classroom?.full_name}
+                                        <span
+                                            class="inline-flex items-center gap-1.5 border border-[#dee2e6] bg-[#f8f9fa] px-2.5 py-0.5 text-xs text-[#4c4c4c] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                        >
+                                            <GraduationCap
+                                                class="h-3 w-3 shrink-0 text-[#714B67] dark:text-purple-400"
+                                            />
+                                            <span>
+                                                {student.current_enrollment
+                                                    .classroom.full_name}
+                                            </span>
+                                        </span>
+                                    {:else}
+                                        <span
+                                            class="text-xs italic text-[#8f8f8f]"
+                                        >
+                                            Sin aula asignada
+                                        </span>
+                                    {/if}
                                 </td>
-                                <td class="px-4 py-3.5 font-mono text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                                    {student.code}
-                                </td>
-                                <td class="px-4 py-3.5 text-xs text-neutral-600 dark:text-neutral-400">
-                                    {student.current_enrollment?.classroom?.full_name || 'Sin aula asignada'}
-                                </td>
-                                <td class="px-4 py-3.5">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <QrStatusBadge
                                         status={student.active_qr_code?.status}
                                         hasQr={hasActive}
                                     />
                                 </td>
-                                <td class="px-4 py-3.5 text-xs text-neutral-500">
+                                <td
+                                    class="px-4 py-2.5 whitespace-nowrap tabular-nums text-xs text-[#4c4c4c] dark:text-neutral-300"
+                                >
                                     {#if student.active_qr_code?.issued_at}
-                                        {new Date(student.active_qr_code.issued_at).toLocaleDateString()}
+                                        {new Date(
+                                            student.active_qr_code.issued_at,
+                                        ).toLocaleDateString('es-PE')}
                                     {:else}
-                                        -
+                                        <span class="italic text-[#8f8f8f]">
+                                            —
+                                        </span>
                                     {/if}
                                 </td>
-                                <td class="px-4 py-3.5 text-right">
+                                <td
+                                    class="px-4 py-2.5 text-right whitespace-nowrap"
+                                >
                                     <QrActions
                                         {student}
                                         onGenerate={openGenerateModal}
@@ -414,67 +669,106 @@
                                     />
                                 </td>
                             </tr>
-                        {/each}
-                    {/if}
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Pagination -->
-        {#if students.links && students.links.length > 3}
-            <div class="flex items-center justify-between rounded-2xl border border-neutral-200/80 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-                <span class="text-xs text-neutral-500">
-                    Mostrando {students.from || 0} a {students.to || 0} de {students.total} alumnos
-                </span>
-                <div class="flex gap-1">
-                    {#each students.links as link}
-                        {#if link.url}
-                            <Link
-                                href={link.url}
-                                class="rounded-lg px-3 py-1 text-xs font-semibold {link.active
-                                    ? 'bg-blue-600 text-white'
-                                    : 'border border-neutral-200 hover:bg-neutral-50 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800'}"
-                            >
-                                {@html link.label}
-                            </Link>
                         {:else}
-                            <span class="px-2 py-1 text-xs text-neutral-400">{@html link.label}</span>
-                        {/if}
-                    {/each}
-                </div>
+                            <tr>
+                                <td
+                                    colspan="6"
+                                    class="px-4 py-12 text-center text-xs text-[#6c757d]"
+                                >
+                                    No se encontraron alumnos con los criterios
+                                    de búsqueda seleccionados.
+                                </td>
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
             </div>
-        {/if}
+        </div>
     </div>
+
+    <!-- Anchored Odoo Footer Pagination -->
+    {#if students.links && students.links.length > 3}
+        <div
+            class="flex shrink-0 items-center justify-between border-t border-[#dee2e6] bg-[#f8f9fa] px-4 py-2 dark:border-neutral-800 dark:bg-neutral-950"
+        >
+            <span class="text-[12px] text-[#6c757d] dark:text-neutral-400">
+                Mostrando {students.from || 0} a {students.to || 0} de {students.total} alumnos
+            </span>
+            <div class="flex items-center gap-1">
+                {#each students.links as link}
+                    {#if link.url}
+                        <Link
+                            href={link.url}
+                            class="border px-2.5 py-1 text-[12px] font-medium transition-colors {link.active
+                                ? 'border-[#00A09D] bg-[#00A09D] text-white'
+                                : 'border-[#ced4da] bg-white text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'}"
+                        >
+                            {@html link.label}
+                        </Link>
+                    {:else}
+                        <span class="px-2 py-1 text-[12px] text-[#adb5bd]">
+                            {@html link.label}
+                        </span>
+                    {/if}
+                {/each}
+            </div>
+        </div>
+    {/if}
 </div>
 
 <!-- MODAL: Generar QR -->
 {#if showGenerateModal && activeStudent}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl dark:bg-neutral-900">
-            <div class="flex items-start justify-between">
-                <div>
-                    <h3 class="text-lg font-bold text-neutral-900 dark:text-white">Generar Identificación QR</h3>
-                    <p class="text-xs text-neutral-500">Se creará un token criptográfico seguro para el alumno.</p>
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+            class="w-full max-w-md border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3.5 dark:border-neutral-800"
+            >
+                <div class="flex items-center gap-2">
+                    <QrCode class="size-4 text-[#00A09D]" />
+                    <h3 class="text-[15px] font-semibold text-[#212529] dark:text-white">
+                        Generar Identificación QR
+                    </h3>
                 </div>
-                <button type="button" onclick={() => (showGenerateModal = false)} class="text-neutral-400 hover:text-neutral-600">
-                    <X class="size-5" />
-                </button>
-            </div>
-
-            <div class="rounded-2xl bg-neutral-50 p-4 dark:bg-neutral-950">
-                <p class="text-sm font-bold text-neutral-900 dark:text-white">{activeStudent.full_name}</p>
-                <p class="text-xs text-neutral-500">{activeStudent.code} • {activeStudent.current_enrollment?.classroom?.full_name || 'Sin aula'}</p>
-            </div>
-
-            {#if modalError}
-                <p class="text-xs font-semibold text-rose-600">{modalError}</p>
-            {/if}
-
-            <div class="flex justify-end gap-2 pt-2">
                 <button
                     type="button"
                     onclick={() => (showGenerateModal = false)}
-                    class="rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
+                    class="text-[#6c757d] hover:text-[#212529] dark:hover:text-white"
+                >
+                    <X class="size-4" />
+                </button>
+            </div>
+
+            <div class="space-y-4 p-5">
+                <p class="text-[13px] text-[#4c4c4c] dark:text-neutral-300">
+                    Se creará un token criptográfico seguro con hash SHA-256 para el alumno seleccionado.
+                </p>
+
+                <div
+                    class="border border-[#dee2e6] bg-[#f8f9fa] p-3.5 dark:border-neutral-800 dark:bg-neutral-950"
+                >
+                    <p class="text-[13px] font-semibold text-[#212529] dark:text-white">
+                        {activeStudent.full_name}
+                    </p>
+                    <p class="mt-0.5 text-[12px] text-[#6c757d]">
+                        {activeStudent.code} • {activeStudent.current_enrollment?.classroom
+                            ?.full_name || 'Sin aula'}
+                    </p>
+                </div>
+
+                {#if modalError}
+                    <p class="text-[12px] font-semibold text-rose-600">{modalError}</p>
+                {/if}
+            </div>
+
+            <div
+                class="flex justify-end gap-2 border-t border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950"
+            >
+                <button
+                    type="button"
+                    onclick={() => (showGenerateModal = false)}
+                    class="h-8 border border-[#ced4da] bg-white px-3.5 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
                 >
                     Cancelar
                 </button>
@@ -482,7 +776,7 @@
                     type="button"
                     disabled={modalSubmitting}
                     onclick={confirmGenerate}
-                    class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 disabled:opacity-50"
+                    class="h-8 bg-[#00A09D] px-4 text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-50"
                 >
                     {modalSubmitting ? 'Generando...' : 'Confirmar y Generar'}
                 </button>
@@ -493,50 +787,72 @@
 
 <!-- MODAL: Revocar QR -->
 {#if showRevokeModal && activeStudent}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl dark:bg-neutral-900">
-            <div class="flex items-start justify-between">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+            class="w-full max-w-md border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3.5 dark:border-neutral-800"
+            >
                 <div class="flex items-center gap-2">
-                    <span class="flex size-8 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-                        <ShieldAlert class="size-4" />
-                    </span>
-                    <div>
-                        <h3 class="text-lg font-bold text-rose-700 dark:text-rose-400">Revocar Identificación QR</h3>
-                        <p class="text-xs text-neutral-500">Esta acción invalidará el carnet actual de forma permanente.</p>
-                    </div>
+                    <ShieldAlert class="size-4 text-rose-600" />
+                    <h3 class="text-[15px] font-semibold text-rose-700 dark:text-rose-400">
+                        Revocar Identificación QR
+                    </h3>
                 </div>
-                <button type="button" onclick={() => (showRevokeModal = false)} class="text-neutral-400 hover:text-neutral-600">
-                    <X class="size-5" />
-                </button>
-            </div>
-
-            <div class="rounded-2xl bg-neutral-50 p-4 dark:bg-neutral-950">
-                <p class="text-sm font-bold text-neutral-900 dark:text-white">{activeStudent.full_name}</p>
-                <p class="text-xs text-neutral-500">{activeStudent.code}</p>
-            </div>
-
-            <div>
-                <label for="revoke-reason" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
-                    Motivo de Revocación (Requerido)
-                </label>
-                <textarea
-                    id="revoke-reason"
-                    bind:value={modalReason}
-                    rows="3"
-                    placeholder="Ej. Pérdida física del carnet, deterioro grave, retiro del alumno..."
-                    class="w-full rounded-xl border border-neutral-200 bg-neutral-50/50 p-3 text-sm text-neutral-900 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                ></textarea>
-            </div>
-
-            {#if modalError}
-                <p class="text-xs font-semibold text-rose-600">{modalError}</p>
-            {/if}
-
-            <div class="flex justify-end gap-2 pt-2">
                 <button
                     type="button"
                     onclick={() => (showRevokeModal = false)}
-                    class="rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
+                    class="text-[#6c757d] hover:text-[#212529] dark:hover:text-white"
+                >
+                    <X class="size-4" />
+                </button>
+            </div>
+
+            <div class="space-y-4 p-5">
+                <p class="text-[13px] text-[#4c4c4c] dark:text-neutral-300">
+                    Esta acción invalidará el carnet actual de forma permanente.
+                </p>
+
+                <div
+                    class="border border-[#dee2e6] bg-[#f8f9fa] p-3.5 dark:border-neutral-800 dark:bg-neutral-950"
+                >
+                    <p class="text-[13px] font-semibold text-[#212529] dark:text-white">
+                        {activeStudent.full_name}
+                    </p>
+                    <p class="mt-0.5 font-mono text-[12px] text-[#6c757d]">
+                        {activeStudent.code}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="revoke-reason"
+                        class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6c757d]"
+                    >
+                        Motivo de Revocación (Requerido)
+                    </label>
+                    <textarea
+                        id="revoke-reason"
+                        bind:value={modalReason}
+                        rows="3"
+                        placeholder="Ej. Pérdida física del carnet, deterioro grave, retiro del alumno..."
+                        class="w-full border border-[#ced4da] bg-white p-2.5 text-[13px] text-[#212529] focus:border-rose-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                    ></textarea>
+                </div>
+
+                {#if modalError}
+                    <p class="text-[12px] font-semibold text-rose-600">{modalError}</p>
+                {/if}
+            </div>
+
+            <div
+                class="flex justify-end gap-2 border-t border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950"
+            >
+                <button
+                    type="button"
+                    onclick={() => (showRevokeModal = false)}
+                    class="h-8 border border-[#ced4da] bg-white px-3.5 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
                 >
                     Cancelar
                 </button>
@@ -544,7 +860,7 @@
                     type="button"
                     disabled={modalSubmitting}
                     onclick={confirmRevoke}
-                    class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 disabled:opacity-50"
+                    class="h-8 bg-rose-600 px-4 text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                     {modalSubmitting ? 'Revocando...' : 'Revocar QR'}
                 </button>
@@ -555,50 +871,72 @@
 
 <!-- MODAL: Regenerar QR -->
 {#if showRegenerateModal && activeStudent}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl dark:bg-neutral-900">
-            <div class="flex items-start justify-between">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+            class="w-full max-w-md border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3.5 dark:border-neutral-800"
+            >
                 <div class="flex items-center gap-2">
-                    <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400">
-                        <RefreshCw class="size-4" />
-                    </span>
-                    <div>
-                        <h3 class="text-lg font-bold text-amber-700 dark:text-amber-400">Regenerar Código QR</h3>
-                        <p class="text-xs text-neutral-500">Revoca el QR previo y emite uno completamente nuevo.</p>
-                    </div>
+                    <RefreshCw class="size-4 text-amber-600" />
+                    <h3 class="text-[15px] font-semibold text-amber-800 dark:text-amber-400">
+                        Regenerar Código QR
+                    </h3>
                 </div>
-                <button type="button" onclick={() => (showRegenerateModal = false)} class="text-neutral-400 hover:text-neutral-600">
-                    <X class="size-5" />
-                </button>
-            </div>
-
-            <div class="rounded-2xl bg-neutral-50 p-4 dark:bg-neutral-950">
-                <p class="text-sm font-bold text-neutral-900 dark:text-white">{activeStudent.full_name}</p>
-                <p class="text-xs text-neutral-500">{activeStudent.code}</p>
-            </div>
-
-            <div>
-                <label for="regenerate-reason" class="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
-                    Motivo de Regeneración (Requerido)
-                </label>
-                <textarea
-                    id="regenerate-reason"
-                    bind:value={modalReason}
-                    rows="3"
-                    placeholder="Ej. Carnet extraviado y reemplazado, daño en lámina..."
-                    class="w-full rounded-xl border border-neutral-200 bg-neutral-50/50 p-3 text-sm text-neutral-900 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                ></textarea>
-            </div>
-
-            {#if modalError}
-                <p class="text-xs font-semibold text-rose-600">{modalError}</p>
-            {/if}
-
-            <div class="flex justify-end gap-2 pt-2">
                 <button
                     type="button"
                     onclick={() => (showRegenerateModal = false)}
-                    class="rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
+                    class="text-[#6c757d] hover:text-[#212529] dark:hover:text-white"
+                >
+                    <X class="size-4" />
+                </button>
+            </div>
+
+            <div class="space-y-4 p-5">
+                <p class="text-[13px] text-[#4c4c4c] dark:text-neutral-300">
+                    Revoca el QR previo y emite uno completamente nuevo.
+                </p>
+
+                <div
+                    class="border border-[#dee2e6] bg-[#f8f9fa] p-3.5 dark:border-neutral-800 dark:bg-neutral-950"
+                >
+                    <p class="text-[13px] font-semibold text-[#212529] dark:text-white">
+                        {activeStudent.full_name}
+                    </p>
+                    <p class="mt-0.5 font-mono text-[12px] text-[#6c757d]">
+                        {activeStudent.code}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="regenerate-reason"
+                        class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6c757d]"
+                    >
+                        Motivo de Regeneración (Requerido)
+                    </label>
+                    <textarea
+                        id="regenerate-reason"
+                        bind:value={modalReason}
+                        rows="3"
+                        placeholder="Ej. Carnet extraviado y reemplazado, daño en lámina..."
+                        class="w-full border border-[#ced4da] bg-white p-2.5 text-[13px] text-[#212529] focus:border-amber-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                    ></textarea>
+                </div>
+
+                {#if modalError}
+                    <p class="text-[12px] font-semibold text-rose-600">{modalError}</p>
+                {/if}
+            </div>
+
+            <div
+                class="flex justify-end gap-2 border-t border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950"
+            >
+                <button
+                    type="button"
+                    onclick={() => (showRegenerateModal = false)}
+                    class="h-8 border border-[#ced4da] bg-white px-3.5 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
                 >
                     Cancelar
                 </button>
@@ -606,7 +944,7 @@
                     type="button"
                     disabled={modalSubmitting}
                     onclick={confirmRegenerate}
-                    class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-amber-700 disabled:opacity-50"
+                    class="h-8 bg-amber-600 px-4 text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-amber-700 disabled:opacity-50"
                 >
                     {modalSubmitting ? 'Regenerando...' : 'Regenerar QR'}
                 </button>
@@ -617,32 +955,55 @@
 
 <!-- MODAL: QR Emitido con Éxito -->
 {#if showSuccessQrModal && issuedQr}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div class="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 text-center shadow-2xl dark:bg-neutral-900">
-            <div class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                <CheckCircle2 class="size-6" />
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+            class="w-full max-w-sm border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3.5 dark:border-neutral-800"
+            >
+                <div class="flex items-center gap-2">
+                    <CheckCircle2 class="size-4 text-[#00A09D]" />
+                    <h3 class="text-[15px] font-semibold text-[#212529] dark:text-white">
+                        Identificación Emitida
+                    </h3>
+                </div>
+                <button
+                    type="button"
+                    onclick={() => (showSuccessQrModal = false)}
+                    class="text-[#6c757d] hover:text-[#212529] dark:hover:text-white"
+                >
+                    <X class="size-4" />
+                </button>
             </div>
 
-            <div>
-                <h3 class="text-lg font-bold text-neutral-900 dark:text-white">¡Identificación Emitida!</h3>
-                <p class="text-xs text-neutral-500">{issuedQr.student_name}</p>
+            <div class="space-y-4 p-5 text-center">
+                <p class="text-[13px] font-semibold text-[#212529] dark:text-white">
+                    {issuedQr.student_name}
+                </p>
+
+                <QrCodeDisplay
+                    qrDataUri={issuedQr.qr_data_uri}
+                    studentName={issuedQr.student_name}
+                    size="md"
+                />
             </div>
 
-            <QrCodeDisplay qrDataUri={issuedQr.qr_data_uri} studentName={issuedQr.student_name} size="md" />
-
-            <div class="flex flex-col gap-2 pt-2">
+            <div
+                class="flex flex-col gap-2 border-t border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950"
+            >
                 <Link
                     href={qrRoutes.card({ student: issuedQr.student_id })}
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700"
+                    class="inline-flex h-8 w-full items-center justify-center gap-2 bg-[#00A09D] text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
                 >
-                    <Printer class="size-4" />
+                    <Printer class="size-3.5" />
                     <span>Ver Carnet Escolar</span>
                 </Link>
 
                 <button
                     type="button"
                     onclick={() => (showSuccessQrModal = false)}
-                    class="w-full rounded-xl border border-neutral-200 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
+                    class="h-8 w-full border border-[#ced4da] bg-white text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
                 >
                     Cerrar
                 </button>
@@ -650,3 +1011,36 @@
         </div>
     </div>
 {/if}
+
+<style>
+    .sr-only-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .sortable-th {
+        padding: 0;
+    }
+
+    .sort-indicator::before {
+        content: '↕';
+        font-size: 0.7rem;
+        opacity: 0.4;
+    }
+
+    th[aria-sort='ascending'] .sort-indicator::before {
+        content: '↑';
+        opacity: 1;
+        color: #00a09d;
+    }
+
+    th[aria-sort='descending'] .sort-indicator::before {
+        content: '↓';
+        opacity: 1;
+        color: #00a09d;
+    }
+</style>

@@ -23,7 +23,7 @@ class ScanAttendanceRequest extends FormRequest
             'event_type' => ['required', 'string', Rule::enum(AttendanceEventType::class)],
             'gate_id' => ['required', 'integer', 'exists:attendance_gates,id'],
             'idempotency_key' => ['nullable', 'uuid'],
-            'source' => ['nullable', 'string', 'max:30'],
+            'source' => ['nullable', 'string', Rule::in(['SCANNER', 'CAMERA', 'MANUAL'])],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -40,6 +40,7 @@ class ScanAttendanceRequest extends FormRequest
             'gate_id.required' => 'Debe seleccionar una puerta o punto de control.',
             'gate_id.exists' => 'El punto de control seleccionado no existe.',
             'idempotency_key.uuid' => 'La clave de idempotencia debe ser un UUID válido.',
+            'source.in' => 'El origen de escaneo no es válido.',
         ];
     }
 }

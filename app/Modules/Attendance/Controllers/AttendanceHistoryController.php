@@ -35,12 +35,20 @@ class AttendanceHistoryController extends Controller
 
         // Filter by Date Range (America/Lima)
         if ($request->filled('date_from')) {
-            $fromUtc = Carbon::parse($request->date_from, 'America/Lima')->startOfDay()->setTimezone('UTC');
-            $query->where('occurred_at', '>=', $fromUtc);
+            try {
+                $fromUtc = Carbon::parse($request->date_from, 'America/Lima')->startOfDay()->setTimezone('UTC');
+                $query->where('occurred_at', '>=', $fromUtc);
+            } catch (\Throwable) {
+                // Ignore malformed date filter
+            }
         }
         if ($request->filled('date_to')) {
-            $toUtc = Carbon::parse($request->date_to, 'America/Lima')->endOfDay()->setTimezone('UTC');
-            $query->where('occurred_at', '<=', $toUtc);
+            try {
+                $toUtc = Carbon::parse($request->date_to, 'America/Lima')->endOfDay()->setTimezone('UTC');
+                $query->where('occurred_at', '<=', $toUtc);
+            } catch (\Throwable) {
+                // Ignore malformed date filter
+            }
         }
 
         // Filter by Movement Type (ENTRY / EXIT)
@@ -128,10 +136,18 @@ class AttendanceHistoryController extends Controller
             ->orderBy('section')
             ->get();
 
+        $user = $request->user();
+        $canVoid = $user !== null && (
+            $user->hasPermission('attendance.void')
+            || $user->hasPermission('attendance.manage')
+            || $user->role === 'admin'
+        );
+
         return Inertia::render('attendance/History', [
             'events' => $events,
             'gates' => $gates,
             'classrooms' => $classrooms,
+            'canVoid' => $canVoid,
             'filters' => $request->only([
                 'date_from',
                 'date_to',

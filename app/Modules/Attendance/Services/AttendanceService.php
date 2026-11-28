@@ -8,8 +8,10 @@ use App\Modules\Attendance\DTOs\AttendanceScanResult;
 use App\Modules\Attendance\Enums\AttendanceEventType;
 use App\Modules\Attendance\Enums\AttendanceRejectReason;
 use App\Modules\Attendance\Enums\StudentAttendanceState;
+use App\Modules\Attendance\Enums\UnclosedDeparturePolicy;
 use App\Modules\Attendance\Models\AttendanceEvent;
 use App\Modules\Attendance\Models\AttendanceGate;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\Students\Models\Student;
 use Carbon\Carbon;
@@ -131,14 +133,26 @@ class AttendanceService
                     $lastEventLima = $lastValidEvent->occurred_at->copy()->setTimezone('America/Lima');
                     $isPreviousDay = $lastEventLima->toDateString() < $scanLima->toDateString();
 
-                    if ($isPreviousDay && $eventType === AttendanceEventType::ENTRY) {
-                        // Mark yesterday's entry as unclosed departure
-                        $lastValidEvent->update([
-                            'is_unclosed' => true,
-                            'unclosed_resolved_at' => $scanTime,
-                        ]);
+                    if ($isPreviousDay) {
+                        if ($eventType === AttendanceEventType::ENTRY) {
+                            $policy = Institution::current()?->unclosed_departure_policy
+                                ?? UnclosedDeparturePolicy::AUTO_RESOLVE_NEXT_DAY_ENTRY;
 
-                        // Reset current state to OUTSIDE so the student can enter today
+                            // Mark yesterday's entry as unclosed departure
+                            $lastValidEvent->update([
+                                'is_unclosed' => true,
+                                'unclosed_resolved_at' => $policy === UnclosedDeparturePolicy::FLAG_OMITTED_FOR_INSPECTION
+                                    ? null
+                                    : $scanTime,
+                            ]);
+
+                            // Reset current state to OUTSIDE so the student can enter today
+                            $currentState = StudentAttendanceState::OUTSIDE;
+                        } else {
+                            // Cannot register today's EXIT against a previous day's unclosed ENTRY
+                            $currentState = StudentAttendanceState::OUTSIDE;
+                        }
+                    } elseif ($lastValidEvent->is_unclosed) {
                         $currentState = StudentAttendanceState::OUTSIDE;
                     }
                 }

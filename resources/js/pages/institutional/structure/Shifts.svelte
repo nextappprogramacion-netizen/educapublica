@@ -12,9 +12,11 @@
 </script>
 
 <script lang="ts">
-    import { page, useForm } from '@inertiajs/svelte';
+    import { page, router, useForm } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
+    import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
     import Search from '@lucide/svelte/icons/search';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
     import { toUrl } from '@/lib/utils';
@@ -42,6 +44,8 @@
 
     let showModal = $state<boolean>(false);
     let editingShift = $state<SchoolShift | null>(null);
+    let deletingShift = $state<SchoolShift | null>(null);
+    let isDeleting = $state<boolean>(false);
     const form = useForm({
         name: '',
         code: '',
@@ -146,6 +150,27 @@
                 },
             });
         }
+    }
+
+    function confirmDelete() {
+        if (!deletingShift) return;
+        isDeleting = true;
+        router.delete(
+            toUrl(
+                institutionalRoutes.shifts.destroy({
+                    schoolShift: deletingShift.id,
+                }),
+            ),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    deletingShift = null;
+                },
+                onFinish: () => {
+                    isDeleting = false;
+                },
+            },
+        );
     }
 </script>
 
@@ -283,13 +308,25 @@
                                 {classroomCountByShift[shift.id] ?? 0} aulas
                             </td>
                             <td class="px-4 py-2.5 text-right">
-                                <button
-                                    type="button"
-                                    onclick={() => openEdit(shift)}
-                                    class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                <div
+                                    class="inline-flex items-center justify-end gap-1.5"
                                 >
-                                    Editar
-                                </button>
+                                    <button
+                                        type="button"
+                                        onclick={() => openEdit(shift)}
+                                        class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                    >
+                                        Editar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick={() => (deletingShift = shift)}
+                                        title="Eliminar turno"
+                                        class="p-1.5 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     {/each}
@@ -461,6 +498,58 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+{/if}
+
+{#if deletingShift}
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (deletingShift = null)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3 dark:border-neutral-800"
+            >
+                <div class="flex items-center gap-2 text-rose-600">
+                    <AlertTriangle class="h-4 w-4" />
+                    <h3 class="text-sm font-bold">Eliminar Turno</h3>
+                </div>
+                <button type="button" onclick={() => (deletingShift = null)}>
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
+            </div>
+            <div class="space-y-3 p-5 text-xs">
+                <p>
+                    ¿Eliminar el turno <strong>{deletingShift.name}</strong>? No
+                    podrá eliminarse si tiene aulas asignadas.
+                </p>
+                <div class="flex gap-2 border-t border-[#dee2e6] pt-3">
+                    <button
+                        type="button"
+                        disabled={isDeleting}
+                        onclick={confirmDelete}
+                        class="bg-rose-600 px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-rose-700 disabled:opacity-60"
+                    >
+                        {isDeleting ? 'Eliminando...' : 'Eliminar'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (deletingShift = null)}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 {/if}

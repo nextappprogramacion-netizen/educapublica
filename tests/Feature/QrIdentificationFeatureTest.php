@@ -268,3 +268,102 @@ test('can view global QR audit history', function () {
             ->has('records')
         );
 });
+
+test('can filter QR index and bulk candidates by educational_level_id and school_year_id without SQL errors', function () {
+    $this->actingAs($this->operator);
+
+    $levelId = $this->student->currentEnrollment->classroom->educational_level_id;
+    $yearId = $this->student->currentEnrollment->school_year_id;
+
+    $this->get(route('qr.index', [
+        'educational_level_id' => $levelId,
+        'school_year_id' => $yearId,
+    ]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('qr/Index')
+            ->where('students.total', 1)
+        );
+
+    $this->getJson(route('qr.bulk.candidates', [
+        'educational_level_id' => $levelId,
+        'school_year_id' => $yearId,
+    ]))
+        ->assertOk()
+        ->assertJsonPath('total_selected', 1)
+        ->assertJsonPath('without_qr_count', 1);
+});
+
+test('regenerate enforces qr.regenerate permission instead of qr.revoke', function () {
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+
+    $revokeOnlyUser = User::factory()->create([
+        'role' => 'operator',
+        'permissions' => ['qr.view', 'qr.revoke'],
+    ]);
+
+    $regenerateOnlyUser = User::factory()->create([
+        'role' => 'operator',
+        'permissions' => ['qr.view', 'qr.regenerate'],
+    ]);
+
+    $this->actingAs($revokeOnlyUser)
+        ->post(route('qr.regenerate', $this->student), [
+            'reason' => 'Intento sin permiso de regeneración',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($regenerateOnlyUser)
+        ->post(route('qr.regenerate', $this->student), [
+            'reason' => 'Pérdida de carnet escolar',
+        ])
+        ->assertRedirect();
+});
+
+test('cannot generate, regenerate, or print card for inactive or withdrawn student', function () {
+    $this->actingAs($this->operator);
+
+    $inactiveStudent = Student::create([
+        'code' => 'ALU-INACT-QR-01',
+        'first_name' => 'Inactivo',
+        'last_name' => 'Alumno',
+        'status' => StudentStatus::Inactive,
+    ]);
+
+    $this->post(route('qr.generate', $inactiveStudent))
+        ->assertSessionHasErrors(['student']);
+
+    expect($inactiveStudent->fresh()->hasActiveQr())->toBeFalse();
+
+    // Active student gets QR, then becomes inactive -> cannot regenerate or view/download card
+    app(GenerateStudentQr::class)->execute($this->student, $this->operator);
+    $this->student->update(['status' => StudentStatus::Withdrawn]);
+
+    $this->post(route('qr.regenerate', $this->student), [
+        'reason' => 'Reemisión no permitida',
+    ])->assertSessionHasErrors(['student']);
+
+    $this->get(route('qr.card', $this->student))
+        ->assertRedirect(route('qr.show', $this->student))
+        ->assertSessionHas('error');
+
+    $this->get(route('qr.card.pdf', $this->student))
+        ->assertRedirect(route('qr.show', $this->student))
+        ->assertSessionHas('error');
+});
+
+test('bulk issue deduplicates student_ids and completes cleanly', function () {
+    $this->actingAs($this->operator);
+
+    $this->post(route('qr.bulk.store'), [
+        'student_ids' => [$this->student->id, $this->student->id],
+        'batch_name' => 'Lote Deduplicado',
+    ])->assertRedirect();
+
+    $batch = QrIssuanceBatch::where('name', 'Lote Deduplicado')->first();
+    expect($batch)->not->toBeNull()
+        ->and($batch->total_students)->toBe(1)
+        ->and($batch->successful_count)->toBe(1)
+        ->and($batch->failed_count)->toBe(0)
+        ->and($batch->status->value)->toBe('COMPLETED');
+});

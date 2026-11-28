@@ -778,3 +778,312 @@ test('creates, updates, protects, and deletes educational levels', function () {
         ->delete(route('institutional.levels.destroy', $this->level))
         ->assertSessionHasErrors(['error']);
 });
+
+test('can delete a draft school year without enrollments but cannot delete active year', function () {
+    $draftYear = SchoolYear::create([
+        'name' => '2029',
+        'code' => '2029',
+        'starts_at' => '2029-03-01',
+        'ends_at' => '2029-12-20',
+        'status' => SchoolYearStatus::DRAFT,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    $calendar = SchoolCalendar::create([
+        'school_year_id' => $draftYear->id,
+        'name' => 'Calendario 2029',
+        'status' => 'ACTIVE',
+    ]);
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.school-years.destroy', $draftYear))
+        ->assertRedirect();
+
+    $this->assertDatabaseMissing('school_years', ['id' => $draftYear->id]);
+    $this->assertDatabaseMissing('school_calendars', ['id' => $calendar->id]);
+
+    // Cannot delete active/current school year
+    $activeYear = SchoolYear::create([
+        'name' => '2030',
+        'code' => '2030',
+        'starts_at' => '2030-03-01',
+        'ends_at' => '2030-12-20',
+        'status' => SchoolYearStatus::ACTIVE,
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.school-years.destroy', $activeYear))
+        ->assertSessionHasErrors(['error']);
+
+    $this->assertDatabaseHas('school_years', ['id' => $activeYear->id]);
+});
+
+test('archived school year and its calendar events cannot be modified or deleted', function () {
+    $archivedYear = SchoolYear::create([
+        'name' => '2022',
+        'code' => '2022',
+        'starts_at' => '2022-03-01',
+        'ends_at' => '2022-12-20',
+        'status' => SchoolYearStatus::ARCHIVED,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    $calendar = SchoolCalendar::create([
+        'school_year_id' => $archivedYear->id,
+        'name' => 'Calendario 2022',
+        'status' => 'ACTIVE',
+    ]);
+
+    $existingEvent = SchoolCalendarEvent::create([
+        'school_calendar_id' => $calendar->id,
+        'title' => 'Feriado Histórico',
+        'event_type' => SchoolCalendarEventType::HOLIDAY,
+        'scope' => SchoolHolidayScope::NATIONAL,
+        'start_date' => '2022-07-28',
+        'end_date' => '2022-07-28',
+        'is_all_day' => true,
+        'affects_attendance' => true,
+        'status' => 'ACTIVE',
+    ]);
+
+    // Cannot update archived school year
+    $this->actingAs($this->director)
+        ->put(route('institutional.school-years.update', $archivedYear), [
+            'name' => '2022 Editado',
+            'starts_at' => '2022-03-01',
+            'ends_at' => '2022-12-20',
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Cannot create event on archived school year calendar
+    $this->actingAs($this->director)
+        ->post(route('institutional.calendar.events.store'), [
+            'school_calendar_id' => $calendar->id,
+            'title' => 'Evento Bloqueado',
+            'event_type' => SchoolCalendarEventType::HOLIDAY->value,
+            'scope' => SchoolHolidayScope::NATIONAL->value,
+            'start_date' => '2022-05-01',
+            'end_date' => '2022-05-01',
+            'is_all_day' => true,
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Cannot update event on archived school year calendar
+    $this->actingAs($this->director)
+        ->put(route('institutional.calendar.events.update', $existingEvent), [
+            'title' => 'Editado',
+            'event_type' => SchoolCalendarEventType::HOLIDAY->value,
+            'scope' => SchoolHolidayScope::NATIONAL->value,
+            'start_date' => '2022-07-28',
+            'end_date' => '2022-07-28',
+            'is_all_day' => true,
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Cannot delete event on archived school year calendar
+    $this->actingAs($this->director)
+        ->delete(route('institutional.calendar.events.destroy', $existingEvent))
+        ->assertSessionHasErrors(['error']);
+
+    $this->assertDatabaseHas('school_calendar_events', ['id' => $existingEvent->id]);
+});
+
+test('creating a school year auto-populates Peru national holidays within its date range', function () {
+    $this->actingAs($this->director)
+        ->post(route('institutional.school-years.store'), [
+            'name' => '2031',
+            'code' => '2031',
+            'starts_at' => '2031-03-01',
+            'ends_at' => '2031-12-20',
+            'enrollment_start_date' => '2031-01-15',
+            'enrollment_end_date' => '2031-02-28',
+        ])
+        ->assertRedirect();
+
+    $year2031 = SchoolYear::where('name', '2031')->firstOrFail();
+    $calendar = $year2031->calendar()->firstOrFail();
+
+    // Fiestas Patrias (28 Jul) is inside range; Año Nuevo (1 Ene) and Navidad (25 Dic) are outside Mar 1 - Dec 20
+    expect(
+        SchoolCalendarEvent::where('school_calendar_id', $calendar->id)
+            ->whereDate('start_date', '2031-07-28')
+            ->where('event_type', SchoolCalendarEventType::HOLIDAY->value)
+            ->exists()
+    )->toBeTrue();
+    expect(
+        SchoolCalendarEvent::where('school_calendar_id', $calendar->id)
+            ->whereDate('start_date', '2031-06-07')
+            ->exists()
+    )->toBeTrue();
+    expect(
+        SchoolCalendarEvent::where('school_calendar_id', $calendar->id)
+            ->whereDate('start_date', '2031-01-01')
+            ->exists()
+    )->toBeFalse();
+    expect(
+        SchoolCalendarEvent::where('school_calendar_id', $calendar->id)
+            ->whereDate('start_date', '2031-12-25')
+            ->exists()
+    )->toBeFalse();
+});
+
+test('cannot lower classroom capacity below active enrollments or change grade when enrolled', function () {
+    $year = SchoolYear::create([
+        'name' => '2032',
+        'code' => '2032',
+        'starts_at' => '2032-03-01',
+        'ends_at' => '2032-12-20',
+        'status' => SchoolYearStatus::ACTIVE,
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $gradeA = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '1RO CAP',
+        'code' => '1CAP',
+        'display_order' => 1,
+    ]);
+    $gradeB = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '2DO CAP',
+        'code' => '2CAP',
+        'display_order' => 2,
+    ]);
+
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $gradeA->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '1RO CAP',
+        'section' => 'Z',
+        'capacity' => 30,
+        'is_active' => true,
+    ]);
+
+    for ($i = 1; $i <= 3; $i++) {
+        $student = Student::create([
+            'code' => "ALU-CAP-0{$i}",
+            'first_name' => "Alumno {$i}",
+            'last_name' => 'Prueba',
+            'status' => StudentStatus::Active,
+        ]);
+
+        StudentEnrollment::create([
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'classroom_id' => $classroom->id,
+            'status' => 'ACTIVE',
+            'enrolled_at' => now(),
+        ]);
+    }
+
+    // Cannot lower capacity below 3 active enrollments
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $gradeA->id,
+            'grade' => '1RO CAP',
+            'section' => 'Z',
+            'school_shift_id' => $this->shift->id,
+            'capacity' => 2,
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Cannot change grade on classroom with enrollments
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $gradeB->id,
+            'grade' => '2DO CAP',
+            'section' => 'Z',
+            'school_shift_id' => $this->shift->id,
+            'capacity' => 30,
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Raising or keeping capacity >= 3 succeeds
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $gradeA->id,
+            'grade' => '1RO CAP',
+            'section' => 'Z',
+            'school_shift_id' => $this->shift->id,
+            'capacity' => 25,
+        ])
+        ->assertRedirect();
+
+    expect($classroom->fresh()->capacity)->toBe(25);
+});
+
+test('can delete unused school shift but cannot delete shift with classrooms assigned', function () {
+    $unusedShift = SchoolShift::create([
+        'name' => 'Nocturno Test',
+        'code' => 'NOCT-TEST',
+        'start_time' => '18:00:00',
+        'end_time' => '22:00:00',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.shifts.destroy', $unusedShift))
+        ->assertRedirect();
+
+    $this->assertDatabaseMissing('school_shifts', ['id' => $unusedShift->id]);
+
+    // Shift with classroom attached cannot be deleted
+    Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '1RO SHIFT',
+        'section' => 'S',
+        'capacity' => 25,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.shifts.destroy', $this->shift))
+        ->assertSessionHasErrors(['error']);
+
+    $this->assertDatabaseHas('school_shifts', ['id' => $this->shift->id]);
+});
+
+test('enforces strict school year lifecycle transitions for close and archive', function () {
+    $draftYear = SchoolYear::create([
+        'name' => '2035',
+        'code' => '2035',
+        'starts_at' => '2035-03-01',
+        'ends_at' => '2035-12-20',
+        'status' => SchoolYearStatus::DRAFT,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    // Cannot close or archive a DRAFT school year
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.close', $draftYear))
+        ->assertSessionHasErrors(['error']);
+
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.archive', $draftYear))
+        ->assertSessionHasErrors(['error']);
+
+    // Activate -> Close -> Archive succeeds in order
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.activate', $draftYear))
+        ->assertRedirect();
+
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.close', $draftYear))
+        ->assertRedirect();
+
+    expect($draftYear->fresh()->status)->toBe(SchoolYearStatus::CLOSED);
+
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.archive', $draftYear))
+        ->assertRedirect();
+
+    expect($draftYear->fresh()->status)->toBe(SchoolYearStatus::ARCHIVED);
+});

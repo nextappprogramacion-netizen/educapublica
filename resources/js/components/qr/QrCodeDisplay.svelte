@@ -1,6 +1,5 @@
 <script lang="ts">
     import Download from '@lucide/svelte/icons/download';
-    import Printer from '@lucide/svelte/icons/printer';
     import QrCodeIcon from '@lucide/svelte/icons/qr-code';
 
     let {
@@ -18,7 +17,7 @@
     } = $props();
 
     const sizeClasses = $derived(
-        size === 'sm' ? 'w-24 h-24' : size === 'lg' ? 'w-64 h-64' : 'w-44 h-44'
+        size === 'sm' ? 'w-24 h-24' : size === 'lg' ? 'w-60 h-60' : 'w-44 h-44',
     );
 
     function downloadPng() {
@@ -33,16 +32,16 @@
 
 <div class="flex flex-col items-center gap-3">
     <div
-        class="relative flex items-center justify-center rounded-2xl border-2 border-neutral-200 bg-white p-3 shadow-sm dark:border-neutral-800 dark:bg-white"
+        class="relative flex items-center justify-center border border-[#dee2e6] bg-white p-3 dark:border-neutral-700 dark:bg-white"
     >
         {#if qrDataUri}
             <img
                 src={qrDataUri}
-                alt="Código QR de Identificación"
-                class="{sizeClasses} object-contain transition-transform hover:scale-105"
+                alt={studentName ? `Código QR de ${studentName}` : 'Código QR de Identificación'}
+                class="{sizeClasses} object-contain"
             />
         {:else}
-            <div class="{sizeClasses} flex flex-col items-center justify-center text-neutral-400">
+            <div class="{sizeClasses} flex flex-col items-center justify-center text-[#6c757d]">
                 <QrCodeIcon class="size-10 stroke-1" />
                 <span class="mt-2 text-xs">Sin código QR</span>
             </div>
@@ -54,7 +53,7 @@
             <button
                 type="button"
                 onclick={downloadPng}
-                class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                class="inline-flex h-7 items-center gap-1.5 border border-[#ced4da] bg-white px-3 text-[12px] font-semibold text-[#4c4c4c] transition-colors hover:bg-[#f8f9fa] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
                 <Download class="size-3.5" />
                 Descargar PNG

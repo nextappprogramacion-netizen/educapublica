@@ -13,8 +13,6 @@
 
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
-    import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-    import Check from '@lucide/svelte/icons/check';
     import AppHead from '@/components/AppHead.svelte';
     import StudentForm from '@/components/students/StudentForm.svelte';
     import type { StudentFormData } from '@/types';
@@ -60,45 +58,69 @@
 
 <AppHead title="Registrar Alumno" />
 
-<div class="flex h-full flex-1 flex-col gap-5 overflow-x-hidden p-4 md:p-6">
-    <!-- Header with Action Buttons on Top Right -->
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-xl font-bold tracking-tight text-neutral-900 dark:text-white md:text-2xl">
-                Registrar Nuevo Alumno
-            </h1>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Ingresa los datos personales del alumno, carga su fotografía y asígnalo a su aula correspondiente
-            </p>
-        </div>
-
-        <div class="flex items-center gap-2.5 shrink-0">
+<div
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f0f2f5] dark:bg-neutral-950"
+>
+    <!-- Odoo 13 Form Control Panel + Statusbar -->
+    <div
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <div class="flex items-center gap-2 text-[15px]">
             <Link
                 href={studentsRoutes.index()}
-                class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                class="text-[#00A09D] hover:underline"
             >
-                <ArrowLeft class="size-3.5" />
-                Cancelar
+                Alumnos
             </Link>
-            <button
-                type="submit"
-                form="student-form"
-                disabled={isSubmitting}
-                class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+            <span class="text-[#adb5bd]">/</span>
+            <h1 class="font-medium text-[#4c4c4c] dark:text-white">Nuevo</h1>
+        </div>
+
+        <div
+            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        >
+            <div class="flex items-center gap-2">
+                <button
+                    type="submit"
+                    form="student-form"
+                    disabled={isSubmitting}
+                    class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-60 cursor-pointer"
+                >
+                    {isSubmitting ? 'Guardando...' : 'Guardar'}
+                </button>
+                <Link
+                    href={studentsRoutes.index()}
+                    class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                >
+                    Descartar
+                </Link>
+            </div>
+
+            <div
+                class="inline-flex items-center overflow-hidden border border-[#dee2e6] text-[11px] font-semibold uppercase dark:border-neutral-700"
             >
-                <Check class="size-3.5" />
-                {isSubmitting ? 'Guardando...' : 'Registrar Alumno'}
-            </button>
+                <span class="bg-[#714B67] px-3 py-1 text-white">Nuevo</span>
+                <span
+                    class="border-l border-[#dee2e6] bg-[#f8f9fa] px-3 py-1 text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400"
+                >
+                    Activo
+                </span>
+            </div>
         </div>
     </div>
 
-    <StudentForm
-        {formData}
-        {suggestedCode}
-        {errors}
-        {isSubmitting}
-        showBottomActions={false}
-        formId="student-form"
-        onSubmit={handleSubmit}
-    />
+    <!-- Scrollable Odoo Paper Sheet -->
+    <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="mx-auto my-5 w-full max-w-5xl px-3 md:px-6">
+            <StudentForm
+                {formData}
+                {suggestedCode}
+                {errors}
+                {isSubmitting}
+                showBottomActions={false}
+                formId="student-form"
+                onSubmit={handleSubmit}
+            />
+        </div>
+    </div>
 </div>

@@ -3,6 +3,7 @@
 namespace App\Modules\Attendance\Models;
 
 use App\Models\User;
+use App\Modules\Attendance\Enums\AttendanceAdjustmentType;
 use App\Modules\Attendance\Enums\AttendanceEventType;
 use App\Modules\Attendance\Enums\AttendanceScheduleStatus;
 use App\Modules\QrIdentification\Models\StudentQrCode;
@@ -139,14 +140,16 @@ class AttendanceEvent extends Model
         return Attribute::make(
             get: function () {
                 if ($this->relationLoaded('adjustments')) {
-                    return $this->adjustments->contains('adjustment_type', 'VOID');
+                    return $this->adjustments->contains(
+                        fn (AttendanceEventAdjustment $adj): bool => $adj->adjustment_type === AttendanceAdjustmentType::VOID
+                    );
                 }
 
                 if ($this->relationLoaded('adjustment')) {
                     return $this->adjustment !== null;
                 }
 
-                return $this->adjustments()->where('adjustment_type', 'VOID')->exists();
+                return $this->adjustments()->where('adjustment_type', AttendanceAdjustmentType::VOID->value)->exists();
             }
         );
     }

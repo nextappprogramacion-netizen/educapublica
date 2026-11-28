@@ -1,5 +1,4 @@
 <script lang="ts">
-    import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import LogIn from '@lucide/svelte/icons/log-in';
     import LogOut from '@lucide/svelte/icons/log-out';
     import User from '@lucide/svelte/icons/user';
@@ -12,69 +11,91 @@
     } = $props();
 </script>
 
-<div class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-    <div class="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+<div
+    class="flex h-full flex-col border border-[#dee2e6] bg-white dark:border-neutral-800 dark:bg-neutral-900"
+>
+    <div
+        class="flex shrink-0 items-center justify-between border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-950"
+    >
         <div class="flex items-center gap-2">
-            <span class="relative flex h-2 w-2">
-                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-            </span>
-            <h3 class="text-sm font-bold text-neutral-900 dark:text-white">
-                Movimientos Recientes del Terminal
+            <span class="size-2 bg-[#00A09D]"></span>
+            <h3
+                class="text-[12px] font-bold uppercase tracking-wider text-[#4c4c4c] dark:text-neutral-200"
+            >
+                Movimientos Recientes
             </h3>
         </div>
-        <span class="text-xs text-neutral-500 dark:text-neutral-400">
+        <span class="text-[11px] font-semibold text-[#6c757d]">
             {events.length} registros
         </span>
     </div>
 
     {#if events.length === 0}
-        <div class="py-8 text-center text-xs text-neutral-400">
+        <div class="flex flex-1 items-center justify-center px-4 py-12 text-center text-[12px] text-[#6c757d]">
             No se han registrado lecturas en esta sesión aún.
         </div>
     {:else}
-        <div class="divide-y divide-neutral-100 max-h-[360px] overflow-y-auto dark:divide-neutral-800/60">
+        <div class="min-h-0 flex-1 divide-y divide-[#eceef0] overflow-y-auto dark:divide-neutral-800">
             {#each events as item (item.id)}
-                <div class="flex items-center justify-between p-3 text-xs transition-colors hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30">
-                    <div class="flex items-center gap-3">
-                        {#if item.student_photo}
-                            <img src={item.student_photo} alt="" class="h-8 w-8 rounded-full object-cover" />
-                        {:else}
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 dark:bg-neutral-800">
-                                <User class="h-4 w-4" />
-                            </div>
-                        {/if}
+                <div
+                    class="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12px] transition-colors hover:bg-[#f0f2f5]/70 dark:hover:bg-neutral-800/50"
+                >
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <div
+                            class="size-8 shrink-0 overflow-hidden border border-[#dee2e6] bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800"
+                        >
+                            {#if item.student_photo}
+                                <img
+                                    src={item.student_photo}
+                                    alt=""
+                                    class="size-full object-cover"
+                                />
+                            {:else}
+                                <div class="flex size-full items-center justify-center text-[#6c757d]">
+                                    <User class="size-4" />
+                                </div>
+                            {/if}
+                        </div>
 
-                        <div>
+                        <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
-                                <span class="font-bold text-neutral-900 dark:text-white">
+                                <span
+                                    class="truncate font-semibold text-[#212529] dark:text-white"
+                                >
                                     {item.student_name}
                                 </span>
                                 {#if item.is_voided}
-                                    <span class="rounded bg-rose-100 px-1.5 py-0.2 text-[10px] font-black text-rose-700 dark:bg-rose-950/60 dark:text-rose-400">
-                                        ANULADO
+                                    <span
+                                        class="border border-rose-300 bg-rose-50 px-1 py-0 text-[10px] font-bold uppercase text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                    >
+                                        Anulado
                                     </span>
                                 {/if}
                             </div>
-                            <p class="text-[11px] text-neutral-500 dark:text-neutral-400">
-                                Cód: {item.student_code} {item.classroom_name ? `• ${item.classroom_name}` : ''}
+                            <p class="truncate text-[11px] text-[#6c757d]">
+                                {item.student_code}{item.classroom_name
+                                    ? ` • ${item.classroom_name}`
+                                    : ''}
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex flex-col items-end gap-1">
-                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold {item.event_type === 'ENTRY'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'}">
+                    <div class="flex shrink-0 flex-col items-end gap-1">
+                        <span
+                            class="inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold uppercase {item.event_type ===
+                            'ENTRY'
+                                ? 'border-[#00A09D]/40 bg-[#e6f6f5] text-[#007a78] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                                : 'border-[#714B67]/40 bg-purple-50 text-[#714B67] dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300'}"
+                        >
                             {#if item.event_type === 'ENTRY'}
-                                <LogIn class="h-3 w-3" />
+                                <LogIn class="size-3" />
                                 Ingreso
                             {:else}
-                                <LogOut class="h-3 w-3" />
+                                <LogOut class="size-3" />
                                 Salida
                             {/if}
                         </span>
-                        <span class="font-mono text-[10px] text-neutral-400">
+                        <span class="font-mono text-[10px] text-[#6c757d]">
                             {item.occurred_at_lima}
                         </span>
                     </div>

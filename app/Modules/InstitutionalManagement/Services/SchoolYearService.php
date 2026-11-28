@@ -13,7 +13,8 @@ use InvalidArgumentException;
 class SchoolYearService
 {
     public function __construct(
-        protected InstitutionalAuditService $auditService
+        protected InstitutionalAuditService $auditService,
+        protected SchoolCalendarService $calendarService
     ) {}
 
     /**
@@ -49,12 +50,15 @@ class SchoolYearService
             $year = SchoolYear::create($data);
 
             // Automatically create default main calendar for the school year
-            SchoolCalendar::create([
+            $calendar = SchoolCalendar::create([
                 'school_year_id' => $year->id,
                 'name' => "Calendario Académico {$year->name}",
                 'description' => "Calendario escolar para el año {$year->name}",
                 'status' => 'ACTIVE',
             ]);
+
+            // Pre-populate Peru's official national holidays within this school year's date range
+            $this->calendarService->seedPeruNationalHolidaysForCalendar($calendar, $user);
 
             $this->auditService->log(
                 action: 'CREATE_SCHOOL_YEAR',
@@ -77,6 +81,10 @@ class SchoolYearService
     public function updateYear(SchoolYear $year, array $data, ?User $user = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $data, $user) {
+            if ($year->status === SchoolYearStatus::ARCHIVED) {
+                throw new InvalidArgumentException('No se puede modificar un año escolar archivado (modo solo lectura).');
+            }
+
             $oldValues = $year->toArray();
 
             // Prevent changing lifecycle flags via basic update (must use activateYear / closeYear / archiveYear)
@@ -166,8 +174,8 @@ class SchoolYearService
     public function closeYear(SchoolYear $year, ?User $user = null, ?string $reason = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $user, $reason) {
-            if ($year->status === SchoolYearStatus::ARCHIVED) {
-                throw new InvalidArgumentException('No se puede cerrar un año escolar que ya se encuentra archivado.');
+            if ($year->status !== SchoolYearStatus::ACTIVE && ! $year->is_current) {
+                throw new InvalidArgumentException("Solo se puede cerrar un año escolar activo (estado actual: {$year->status->label()}).");
             }
 
             $oldValues = [
@@ -201,8 +209,12 @@ class SchoolYearService
     public function archiveYear(SchoolYear $year, ?User $user = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $user) {
-            if ($year->is_current) {
+            if ($year->is_current || $year->status === SchoolYearStatus::ACTIVE) {
                 throw new InvalidArgumentException('No se puede archivar el año escolar vigente. Ciérrelo o active otro año primero.');
+            }
+
+            if ($year->status !== SchoolYearStatus::CLOSED) {
+                throw new InvalidArgumentException("Solo se puede archivar un año escolar cerrado (estado actual: {$year->status->label()}).");
             }
 
             $oldValues = [
@@ -227,6 +239,46 @@ class SchoolYearService
             );
 
             return $year;
+        });
+    }
+
+    /**
+     * Delete a school year if it is not active/current and has no enrollments.
+     */
+    public function deleteYear(SchoolYear $year, ?User $user = null): void
+    {
+        DB::transaction(function () use ($year, $user) {
+            if ($year->is_current || $year->status === SchoolYearStatus::ACTIVE) {
+                throw new InvalidArgumentException('No se puede eliminar el año escolar vigente. Ciérrelo o active otro año primero.');
+            }
+
+            if ($year->enrollments()->exists()) {
+                throw new InvalidArgumentException('No se puede eliminar un año escolar que tiene matrículas registradas.');
+            }
+
+            $oldValues = [
+                'name' => $year->name,
+                'code' => $year->code,
+                'status' => $year->status->value,
+                'starts_at' => $year->starts_at?->toDateString(),
+                'ends_at' => $year->ends_at?->toDateString(),
+            ];
+
+            $year->calendars()->with('events')->get()->each(function ($calendar) {
+                $calendar->events()->delete();
+                $calendar->delete();
+            });
+
+            $this->auditService->log(
+                action: 'DELETE_SCHOOL_YEAR',
+                auditable: $year,
+                oldValues: $oldValues,
+                newValues: [],
+                user: $user,
+                reason: "Eliminación del año escolar {$year->name}"
+            );
+
+            $year->delete();
         });
     }
 }

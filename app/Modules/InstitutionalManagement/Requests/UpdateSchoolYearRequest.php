@@ -36,7 +36,16 @@ class UpdateSchoolYearRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $v) {
-            $yearId = $this->route('schoolYear')?->id ?? $this->route('school_year')?->id ?? $this->route('schoolYear');
+            $routeYear = $this->route('schoolYear') ?? $this->route('school_year');
+            $yearModel = $routeYear instanceof SchoolYear ? $routeYear : ($routeYear ? SchoolYear::find($routeYear) : null);
+            $yearId = $yearModel?->id;
+
+            if ($yearModel && $yearModel->status === SchoolYearStatus::ARCHIVED) {
+                $v->errors()->add('error', 'No se puede modificar un año escolar archivado (modo solo lectura).');
+
+                return;
+            }
+
             $startsAt = $this->input('starts_at');
             $endsAt = $this->input('ends_at');
 
@@ -49,6 +58,11 @@ class UpdateSchoolYearRequest extends FormRequest
 
                 if ($overlapping) {
                     $v->errors()->add('starts_at', "Las fechas se superponen con el año escolar {$overlapping->name} ({$overlapping->starts_at->toDateString()} al {$overlapping->ends_at->toDateString()}).");
+                }
+
+                $enrollmentStart = $this->input('enrollment_start_date');
+                if ($enrollmentStart && $enrollmentStart > $endsAt) {
+                    $v->errors()->add('enrollment_start_date', 'El inicio de matrícula no puede ser posterior al fin del año escolar.');
                 }
 
                 if ($yearId) {

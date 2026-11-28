@@ -16,8 +16,12 @@
         children?: Snippet;
     } = $props();
 
-    const isInstitutionalModule = $derived(
-        page.url.split('?')[0].startsWith('/institutional'),
+    const currentPath = $derived(page.url.split('?')[0]);
+    const isOdooModule = $derived(
+        currentPath.startsWith('/institutional') ||
+            currentPath.startsWith('/students') ||
+            currentPath.startsWith('/qr-identification') ||
+            currentPath.startsWith('/attendance'),
     );
 </script>
 
@@ -25,7 +29,7 @@
     <AppSidebar />
     <AppContent
         variant="sidebar"
-        class={isInstitutionalModule
+        class={isOdooModule
             ? 'h-dvh min-w-0 overflow-hidden rounded-none md:h-[calc(100dvh-1rem)] md:peer-data-[variant=inset]:rounded-none'
             : 'min-w-0 overflow-x-clip'}
     >

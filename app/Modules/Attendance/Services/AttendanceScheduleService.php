@@ -32,7 +32,7 @@ class AttendanceScheduleService
         CarbonInterface $occurredAt
     ): array {
         $limaTime = Carbon::parse($occurredAt)->setTimezone('America/Lima');
-        $institution = Institution::first();
+        $institution = Institution::current();
 
         // 1. Check if today is an official school/academic day
         if (! $this->calendarService->isSchoolDay($limaTime)) {

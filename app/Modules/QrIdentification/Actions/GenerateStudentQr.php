@@ -8,6 +8,7 @@ use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\QrIdentification\Services\QrGeneratorService;
 use App\Modules\QrIdentification\Services\QrTokenService;
 use App\Modules\QrIdentification\Services\StudentCardService;
+use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,12 @@ class GenerateStudentQr
      */
     public function execute(Student $student, ?User $user = null): array
     {
+        if ($student->status !== StudentStatus::Active) {
+            throw ValidationException::withMessages([
+                'student' => "Solo se puede emitir una identificación QR a alumnos en estado ACTIVO (estado actual: {$student->status->value}).",
+            ]);
+        }
+
         // Enforce rule: A student cannot have more than one active QR
         if ($student->hasActiveQr()) {
             throw ValidationException::withMessages([

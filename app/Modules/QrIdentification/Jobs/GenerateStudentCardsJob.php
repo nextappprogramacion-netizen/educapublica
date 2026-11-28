@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\QrIdentification\Actions\GenerateStudentQr;
 use App\Modules\QrIdentification\Enums\BatchStatus;
 use App\Modules\QrIdentification\Models\QrIssuanceBatch;
+use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,7 +43,7 @@ class GenerateStudentCardsJob implements ShouldQueue
             try {
                 $student = Student::with('activeQrCode')->find($studentId);
 
-                if (! $student || $student->hasActiveQr()) {
+                if (! $student || $student->status !== StudentStatus::Active || $student->hasActiveQr()) {
                     $failedCount++;
 
                     continue;

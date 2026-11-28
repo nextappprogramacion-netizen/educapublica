@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Attendance\Controllers\AttendanceGateController;
 use App\Modules\Attendance\Controllers\AttendanceHistoryController;
 use App\Modules\Attendance\Controllers\AttendanceScanController;
 use App\Modules\InstitutionalManagement\Controllers\AcademicStructureController;
@@ -71,6 +72,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('history', [AttendanceHistoryController::class, 'index'])->name('history');
         Route::post('events/{event}/void', [AttendanceHistoryController::class, 'void'])->name('events.void');
+
+        Route::get('gates', [AttendanceGateController::class, 'index'])->name('gates.index');
+        Route::post('gates', [AttendanceGateController::class, 'store'])->name('gates.store');
+        Route::put('gates/{gate}', [AttendanceGateController::class, 'update'])->name('gates.update');
+        Route::patch('gates/{gate}/toggle', [AttendanceGateController::class, 'toggle'])->name('gates.toggle');
+        Route::delete('gates/{gate}', [AttendanceGateController::class, 'destroy'])->name('gates.destroy');
     });
 
     // Módulo de Gestión Institucional
@@ -87,6 +94,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('school-years/{schoolYear}/activate', [InstitutionalSchoolYearController::class, 'activate'])->name('school-years.activate');
         Route::patch('school-years/{schoolYear}/close', [InstitutionalSchoolYearController::class, 'close'])->name('school-years.close');
         Route::patch('school-years/{schoolYear}/archive', [InstitutionalSchoolYearController::class, 'archive'])->name('school-years.archive');
+        Route::delete('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'destroy'])->name('school-years.destroy');
 
         // Estructura Educativa (Vistas independientes: Aulas, Grados, Niveles, Turnos)
         Route::redirect('structure', '/institutional/structure/classrooms');
@@ -109,6 +117,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::post('shifts', [AcademicStructureController::class, 'storeShift'])->name('shifts.store');
         Route::put('shifts/{schoolShift}', [AcademicStructureController::class, 'updateShift'])->name('shifts.update');
+        Route::delete('shifts/{schoolShift}', [AcademicStructureController::class, 'destroyShift'])->name('shifts.destroy');
 
         // Calendario Escolar y Feriados
         Route::get('calendar', [SchoolCalendarController::class, 'index'])->name('calendar.index');

@@ -44,6 +44,11 @@ class StoreSchoolYearRequest extends FormRequest
                 if ($overlapping) {
                     $v->errors()->add('starts_at', "Las fechas se superponen con el año escolar {$overlapping->name} ({$overlapping->starts_at->toDateString()} al {$overlapping->ends_at->toDateString()}).");
                 }
+
+                $enrollmentStart = $this->input('enrollment_start_date');
+                if ($enrollmentStart && $enrollmentStart > $endsAt) {
+                    $v->errors()->add('enrollment_start_date', 'El inicio de matrícula no puede ser posterior al fin del año escolar.');
+                }
             }
         });
     }

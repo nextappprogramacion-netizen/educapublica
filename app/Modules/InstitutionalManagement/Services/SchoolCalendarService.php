@@ -4,6 +4,9 @@ namespace App\Modules\InstitutionalManagement\Services;
 
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Enums\SchoolCalendarEventType;
+use App\Modules\InstitutionalManagement\Enums\SchoolHolidayScope;
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
+use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use Carbon\Carbon;
@@ -127,6 +130,11 @@ class SchoolCalendarService
     public function createEvent(array $data, ?User $user = null): SchoolCalendarEvent
     {
         return DB::transaction(function () use ($data, $user) {
+            $calendar = SchoolCalendar::with('schoolYear')->find($data['school_calendar_id'] ?? null);
+            if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
+                throw new InvalidArgumentException('No se pueden registrar eventos en el calendario de un año escolar archivado.');
+            }
+
             if ($data['end_date'] < $data['start_date']) {
                 throw new InvalidArgumentException('La fecha final no puede ser anterior a la fecha de inicio.');
             }
@@ -166,6 +174,11 @@ class SchoolCalendarService
     public function updateEvent(SchoolCalendarEvent $event, array $data, ?User $user = null): SchoolCalendarEvent
     {
         return DB::transaction(function () use ($event, $data, $user) {
+            $calendar = $event->calendar()->with('schoolYear')->first();
+            if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
+                throw new InvalidArgumentException('No se pueden modificar eventos en el calendario de un año escolar archivado.');
+            }
+
             if (isset($data['start_date'], $data['end_date']) && $data['end_date'] < $data['start_date']) {
                 throw new InvalidArgumentException('La fecha final no puede ser anterior a la fecha de inicio.');
             }
@@ -192,6 +205,11 @@ class SchoolCalendarService
     public function deleteEvent(SchoolCalendarEvent $event, ?User $user = null): void
     {
         DB::transaction(function () use ($event, $user) {
+            $calendar = $event->calendar()->with('schoolYear')->first();
+            if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
+                throw new InvalidArgumentException('No se pueden eliminar eventos en el calendario de un año escolar archivado.');
+            }
+
             $oldValues = $event->toArray();
             $event->delete();
 
@@ -204,5 +222,111 @@ class SchoolCalendarService
                 reason: "Eliminación de evento en calendario: {$event->title}"
             );
         });
+    }
+
+    /**
+     * Seed Peru's official national holidays that fall within the calendar's school year range.
+     */
+    public function seedPeruNationalHolidaysForCalendar(SchoolCalendar $calendar, ?User $user = null): int
+    {
+        $calendar->loadMissing('schoolYear');
+        $schoolYear = $calendar->schoolYear;
+
+        if (! $schoolYear) {
+            return 0;
+        }
+
+        $rangeStart = $schoolYear->starts_at->toDateString();
+        $rangeEnd = $schoolYear->ends_at->toDateString();
+        $startYear = (int) $schoolYear->starts_at->year;
+        $endYear = (int) $schoolYear->ends_at->year;
+
+        $createdCount = 0;
+
+        for ($y = $startYear; $y <= $endYear; $y++) {
+            foreach ($this->getPeruNationalHolidaysForYear($y) as $holiday) {
+                if ($holiday['date'] < $rangeStart || $holiday['date'] > $rangeEnd) {
+                    continue;
+                }
+
+                $event = SchoolCalendarEvent::firstOrCreate(
+                    [
+                        'school_calendar_id' => $calendar->id,
+                        'start_date' => $holiday['date'],
+                        'end_date' => $holiday['date'],
+                        'event_type' => SchoolCalendarEventType::HOLIDAY->value,
+                    ],
+                    [
+                        'title' => $holiday['title'],
+                        'description' => 'Feriado nacional oficial del Perú',
+                        'scope' => SchoolHolidayScope::NATIONAL->value,
+                        'is_all_day' => true,
+                        'affects_attendance' => true,
+                        'status' => 'ACTIVE',
+                        'created_by' => $user?->id,
+                    ]
+                );
+
+                if ($event->wasRecentlyCreated) {
+                    $createdCount++;
+                }
+            }
+        }
+
+        return $createdCount;
+    }
+
+    /**
+     * Compute Peru's 16 official national holidays for a given Gregorian year.
+     *
+     * @return list<array{date: string, title: string}>
+     */
+    public function getPeruNationalHolidaysForYear(int $year): array
+    {
+        $easter = $this->calculateEasterSunday($year);
+        $maundyThursday = $easter->copy()->subDays(3)->toDateString();
+        $goodFriday = $easter->copy()->subDays(2)->toDateString();
+
+        return [
+            ['date' => sprintf('%04d-01-01', $year), 'title' => 'Año Nuevo'],
+            ['date' => $maundyThursday, 'title' => 'Jueves Santo'],
+            ['date' => $goodFriday, 'title' => 'Viernes Santo'],
+            ['date' => sprintf('%04d-05-01', $year), 'title' => 'Día del Trabajo'],
+            ['date' => sprintf('%04d-06-07', $year), 'title' => 'Batalla de Arica y Día de la Bandera'],
+            ['date' => sprintf('%04d-06-29', $year), 'title' => 'San Pedro y San Pablo'],
+            ['date' => sprintf('%04d-07-23', $year), 'title' => 'Día de la Fuerza Aérea del Perú'],
+            ['date' => sprintf('%04d-07-28', $year), 'title' => 'Fiestas Patrias (Independencia del Perú)'],
+            ['date' => sprintf('%04d-07-29', $year), 'title' => 'Fiestas Patrias'],
+            ['date' => sprintf('%04d-08-06', $year), 'title' => 'Batalla de Junín'],
+            ['date' => sprintf('%04d-08-30', $year), 'title' => 'Santa Rosa de Lima'],
+            ['date' => sprintf('%04d-10-08', $year), 'title' => 'Combate de Angamos'],
+            ['date' => sprintf('%04d-11-01', $year), 'title' => 'Día de Todos los Santos'],
+            ['date' => sprintf('%04d-12-08', $year), 'title' => 'Inmaculada Concepción'],
+            ['date' => sprintf('%04d-12-09', $year), 'title' => 'Batalla de Ayacucho'],
+            ['date' => sprintf('%04d-12-25', $year), 'title' => 'Navidad'],
+        ];
+    }
+
+    /**
+     * Anonymous Gregorian algorithm (Meeus/Jones/Butcher) for Easter Sunday.
+     */
+    protected function calculateEasterSunday(int $year): Carbon
+    {
+        $a = $year % 19;
+        $b = intdiv($year, 100);
+        $c = $year % 100;
+        $d = intdiv($b, 4);
+        $e = $b % 4;
+        $f = intdiv($b + 8, 25);
+        $g = intdiv($b - $f + 1, 3);
+        $h = (19 * $a + $b - $d - $g + 15) % 30;
+        $i = intdiv($c, 4);
+        $k = $c % 4;
+        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+        $m = intdiv($a + 11 * $h + 22 * $l, 451);
+        $month = intdiv($h + $l - 7 * $m + 114, 31);
+        $day = (($h + $l - 7 * $m + 114) % 31) + 1;
+
+        return Carbon::createFromDate($year, $month, $day, 'America/Lima');
     }
 }

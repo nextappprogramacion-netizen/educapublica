@@ -57,7 +57,11 @@ class AttendanceValidationService
             AttendanceEventType::EXIT => 'attendance.register_exit',
         };
 
-        if (! $operator->hasPermission($requiredPermission) && ! $operator->hasPermission('attendance.scan')) {
+        if (
+            $operator->role !== 'admin'
+            && ! $operator->hasPermission($requiredPermission)
+            && ! $operator->hasPermission('attendance.scan')
+        ) {
             return [
                 'valid' => false,
                 'result' => AttendanceScanResult::reject(

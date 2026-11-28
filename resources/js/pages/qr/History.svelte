@@ -18,8 +18,6 @@
 <!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
-    import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-    import History from '@lucide/svelte/icons/history';
     import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
@@ -39,6 +37,10 @@
     let from_date = $state(filters.from_date || '');
     let to_date = $state(filters.to_date || '');
 
+    const hasActiveFilters = $derived(
+        Boolean(search || status || from_date || to_date),
+    );
+
     function applyFilters() {
         router.get(
             qrRoutes.history(),
@@ -51,7 +53,7 @@
             {
                 preserveState: true,
                 preserveScroll: true,
-            }
+            },
         );
     }
 
@@ -66,101 +68,125 @@
 
 <AppHead title="Historial Global de Identificaciones QR" />
 
-<div class="space-y-6 p-4 sm:p-6 lg:p-8">
-    <div class="flex items-center justify-between">
-        <div class="flex items-center gap-4">
-            <Link
-                href={qrRoutes.index()}
-                class="inline-flex size-10 items-center justify-center rounded-2xl border border-neutral-200 bg-white text-neutral-600 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
-            >
-                <ArrowLeft class="size-5" />
-            </Link>
+<div
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950"
+>
+    <!-- Odoo 13 Control Panel -->
+    <div
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
+                <h1
+                    class="text-[17px] font-semibold tracking-tight text-[#212529] dark:text-white"
+                >
                     Historial Global de Identificaciones QR
                 </h1>
-                <p class="text-sm text-neutral-500">
-                    Registro de auditoría de todas las emisiones, revocaciones y regeneraciones de códigos QR.
+                <p class="text-[12px] text-[#6c757d]">
+                    Registro de auditoría de todas las emisiones, revocaciones y regeneraciones de códigos QR
                 </p>
             </div>
+
+            <span class="text-[12px] font-medium text-[#6c757d]">
+                {records.from || 0}-{records.to || 0} / {records.total}
+            </span>
         </div>
     </div>
 
-    <!-- Filters -->
-    <div class="grid grid-cols-1 gap-3 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-xs sm:grid-cols-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <div class="relative sm:col-span-2">
-            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
+    <!-- Inline Odoo Filter Bar -->
+    <div
+        class="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2 dark:border-neutral-800 dark:bg-neutral-950/60"
+    >
+        <div class="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search
+                class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#6c757d]"
+            />
             <input
                 type="text"
                 bind:value={search}
                 onkeydown={(e) => e.key === 'Enter' && applyFilters()}
                 placeholder="Buscar alumno o código..."
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 pl-9 pr-3 text-sm dark:border-neutral-800 dark:bg-neutral-950"
+                class="h-8 w-full border border-[#ced4da] bg-white pl-8 pr-3 text-[13px] text-[#212529] placeholder:text-[#6c757d] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
             />
         </div>
 
-        <div>
-            <select
-                bind:value={status}
-                onchange={applyFilters}
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm dark:border-neutral-800 dark:bg-neutral-950"
-            >
-                <option value="">Todos los estados</option>
-                <option value="ACTIVE">Activo</option>
-                <option value="REVOKED">Revocado</option>
-                <option value="EXPIRED">Expirado</option>
-            </select>
-        </div>
+        <select
+            bind:value={status}
+            onchange={applyFilters}
+            class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+        >
+            <option value="">Estado: Todos</option>
+            <option value="ACTIVE">Activo</option>
+            <option value="REVOKED">Revocado</option>
+            <option value="EXPIRED">Expirado</option>
+        </select>
 
-        <div>
-            <input
-                type="date"
-                bind:value={from_date}
-                onchange={applyFilters}
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm dark:border-neutral-800 dark:bg-neutral-950"
-            />
-        </div>
+        <input
+            type="date"
+            bind:value={from_date}
+            onchange={applyFilters}
+            aria-label="Fecha desde"
+            class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+        />
 
-        <div class="flex items-center gap-2">
+        <input
+            type="date"
+            bind:value={to_date}
+            onchange={applyFilters}
+            aria-label="Fecha hasta"
+            class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+        />
+
+        <div class="flex items-center gap-1.5">
             <button
                 type="button"
                 onclick={applyFilters}
-                class="h-10 flex-1 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700"
+                class="inline-flex h-8 items-center border border-[#00A09D] bg-[#00A09D] px-3 text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
             >
                 Filtrar
             </button>
-            <button
-                type="button"
-                onclick={clearFilters}
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-800"
-            >
-                <X class="size-4" />
-            </button>
+            {#if hasActiveFilters}
+                <button
+                    type="button"
+                    onclick={clearFilters}
+                    title="Limpiar filtros"
+                    class="inline-flex h-8 items-center gap-1 border border-[#ced4da] bg-white px-2.5 text-[12px] font-medium text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
+                >
+                    <X class="size-3.5" />
+                    <span>Limpiar</span>
+                </button>
+            {/if}
         </div>
     </div>
 
-    <!-- Table -->
-    <QrHistoryTable records={records.data} />
+    <!-- Scrollable Odoo Table -->
+    <div class="min-h-0 flex-1 overflow-auto bg-white dark:bg-neutral-900">
+        <QrHistoryTable records={records.data} />
+    </div>
 
-    <!-- Pagination -->
+    <!-- Anchored Odoo Pagination Footer -->
     {#if records.links && records.links.length > 3}
-        <div class="flex items-center justify-between rounded-2xl border border-neutral-200/80 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
-            <span class="text-xs text-neutral-500">
+        <div
+            class="flex shrink-0 items-center justify-between border-t border-[#dee2e6] bg-[#f8f9fa] px-4 py-2 dark:border-neutral-800 dark:bg-neutral-950"
+        >
+            <span class="text-[12px] text-[#6c757d]">
                 Mostrando {records.from || 0} a {records.to || 0} de {records.total} registros
             </span>
-            <div class="flex gap-1">
+            <div class="flex items-center gap-1">
                 {#each records.links as link}
                     {#if link.url}
                         <Link
                             href={link.url}
-                            class="rounded-lg px-3 py-1 text-xs font-semibold {link.active
-                                ? 'bg-blue-600 text-white'
-                                : 'border border-neutral-200 hover:bg-neutral-50 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300'}"
+                            class="border px-2.5 py-1 text-[12px] font-medium transition-colors {link.active
+                                ? 'border-[#00A09D] bg-[#00A09D] text-white'
+                                : 'border-[#ced4da] bg-white text-[#4c4c4c] hover:bg-[#f0f2f5] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'}"
                         >
                             {@html link.label}
                         </Link>
                     {:else}
-                        <span class="px-2 py-1 text-xs text-neutral-400">{@html link.label}</span>
+                        <span class="px-2 py-1 text-[12px] text-[#adb5bd]">
+                            {@html link.label}
+                        </span>
                     {/if}
                 {/each}
             </div>

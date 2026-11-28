@@ -40,50 +40,78 @@
 
 <AppHead title="Impresión de Carnet - {student.full_name}" />
 
-<div class="space-y-6 p-4 sm:p-6 lg:p-8 print:p-0 print:m-0">
-    <!-- Non-print control bar -->
-    <div class="flex items-center justify-between rounded-3xl border border-neutral-200/80 bg-white p-5 shadow-xs print:hidden dark:border-neutral-800 dark:bg-neutral-900">
-        <div class="flex items-center gap-4">
-            <Link
-                href={qrRoutes.show({ student: student.id })}
-                class="inline-flex size-10 items-center justify-center rounded-2xl border border-neutral-200 bg-white text-neutral-600 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
-            >
-                <ArrowLeft class="size-5" />
-            </Link>
+<div
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f0f2f5] print:block print:h-auto print:overflow-visible print:bg-white dark:bg-neutral-950"
+>
+    <!-- Odoo 13 Control Panel (hidden on print) -->
+    <div
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 print:hidden dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-lg font-black text-neutral-900 dark:text-white">
-                    Vista Previa de Impresión
-                </h1>
-                <p class="text-xs text-neutral-500">
+                <div class="flex items-center gap-1.5 text-[15px]">
+                    <Link
+                        href={qrRoutes.index()}
+                        class="font-medium text-[#00A09D] hover:text-[#008784] hover:underline dark:text-teal-400"
+                    >
+                        Identificaciones QR
+                    </Link>
+                    <span class="text-[#adb5bd]">/</span>
+                    <Link
+                        href={qrRoutes.show({ student: student.id })}
+                        class="font-medium text-[#00A09D] hover:text-[#008784] hover:underline dark:text-teal-400"
+                    >
+                        {student.full_name}
+                    </Link>
+                    <span class="text-[#adb5bd]">/</span>
+                    <span class="font-semibold text-[#212529] dark:text-white">
+                        Impresión
+                    </span>
+                </div>
+                <p class="text-[12px] text-[#6c757d]">
                     Carnet físico tamaño CR-80 (54mm × 85.6mm)
                 </p>
             </div>
-        </div>
 
-        <div class="flex items-center gap-2">
-            <button
-                type="button"
-                onclick={triggerPrint}
-                class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700"
-            >
-                <Printer class="size-4" />
-                <span>Imprimir Ahora</span>
-            </button>
+            <div class="flex items-center gap-1.5">
+                <Link
+                    href={qrRoutes.show({ student: student.id })}
+                    class="inline-flex h-8 items-center gap-1.5 border border-[#ced4da] bg-white px-3 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
+                >
+                    <ArrowLeft class="size-3.5" />
+                    <span>Volver</span>
+                </Link>
 
-            <a
-                href={toUrl(qrRoutes.card.pdf({ student: student.id }))}
-                class="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-neutral-700 shadow-2xs hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
-            >
-                <FileDown class="size-4" />
-                <span>Descargar PDF</span>
-            </a>
+                <button
+                    type="button"
+                    onclick={triggerPrint}
+                    class="inline-flex h-8 items-center gap-1.5 bg-[#00A09D] px-3.5 text-[12px] font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
+                >
+                    <Printer class="size-3.5" />
+                    <span>Imprimir Ahora</span>
+                </button>
+
+                <a
+                    href={toUrl(qrRoutes.card.pdf({ student: student.id }))}
+                    class="inline-flex h-8 items-center gap-1.5 border border-[#ced4da] bg-white px-3 text-[12px] font-semibold uppercase tracking-wide text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
+                >
+                    <FileDown class="size-3.5" />
+                    <span>Descargar PDF</span>
+                </a>
+            </div>
         </div>
     </div>
 
-    <!-- Card container centered -->
-    <div class="flex min-h-[500px] items-center justify-center rounded-3xl border border-dashed border-neutral-200 bg-neutral-100/60 p-12 print:border-none print:bg-white print:p-0 dark:border-neutral-800 dark:bg-neutral-950/40">
-        <div class="print:m-0">
-            <StudentCardPreview {card} scale={1.1} />
+    <!-- Centered Print Canvas -->
+    <div
+        class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-6 print:overflow-visible print:p-0"
+    >
+        <div
+            class="flex min-h-[420px] w-full max-w-3xl items-center justify-center border border-dashed border-[#ced4da] bg-white p-10 print:min-h-0 print:border-none print:bg-white print:p-0 dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div class="print:m-0">
+                <StudentCardPreview {card} scale={1.1} />
+            </div>
         </div>
     </div>
 </div>
@@ -93,7 +121,9 @@
         :global(body) {
             background: white !important;
         }
-        :global(nav), :global(aside), :global(header) {
+        :global(nav),
+        :global(aside),
+        :global(header) {
             display: none !important;
         }
     }

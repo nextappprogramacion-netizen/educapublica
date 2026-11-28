@@ -148,80 +148,94 @@
     }
 </script>
 
-<div class="space-y-6">
-    <!-- Stepper indicator -->
-    <div class="flex items-center justify-between max-w-xl mx-auto px-4 py-2">
-        <div class="flex items-center gap-2">
-            <span class="flex size-7 items-center justify-center rounded-full text-xs font-bold {currentStep >= 1 ? 'bg-blue-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'}">
-                1
+<div class="space-y-4">
+    <!-- Odoo 13 Pipeline Stepper -->
+    <div
+        class="flex flex-wrap items-center justify-between gap-2 border border-[#dee2e6] bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
+    >
+        <span class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-200">
+            Asistente de Importación
+        </span>
+        <div
+            class="inline-flex items-center overflow-hidden border border-[#dee2e6] text-[11px] font-semibold uppercase dark:border-neutral-700"
+        >
+            <span
+                class="px-3 py-1 {currentStep === 1
+                    ? 'bg-[#714B67] text-white'
+                    : currentStep > 1
+                      ? 'bg-[#e6f6f5] text-[#007a78]'
+                      : 'bg-[#f8f9fa] text-[#6c757d]'}"
+            >
+                1. Archivo
             </span>
-            <span class="text-xs font-semibold {currentStep >= 1 ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}">
-                Carga de Archivo
-            </span>
-        </div>
-        <div class="h-0.5 w-12 {currentStep >= 2 ? 'bg-blue-600' : 'bg-neutral-200 dark:bg-neutral-800'}"></div>
-        <div class="flex items-center gap-2">
-            <span class="flex size-7 items-center justify-center rounded-full text-xs font-bold {currentStep >= 2 ? 'bg-blue-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'}">
+            <span
+                class="border-l border-[#dee2e6] px-3 py-1 dark:border-neutral-700 {currentStep ===
                 2
+                    ? 'bg-[#714B67] text-white'
+                    : currentStep > 2
+                      ? 'bg-[#e6f6f5] text-[#007a78]'
+                      : 'bg-[#f8f9fa] text-[#6c757d]'}"
+            >
+                2. Validación
             </span>
-            <span class="text-xs font-semibold {currentStep >= 2 ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}">
-                Validación & Errores
-            </span>
-        </div>
-        <div class="h-0.5 w-12 {currentStep >= 3 ? 'bg-blue-600' : 'bg-neutral-200 dark:bg-neutral-800'}"></div>
-        <div class="flex items-center gap-2">
-            <span class="flex size-7 items-center justify-center rounded-full text-xs font-bold {currentStep >= 3 ? 'bg-emerald-600 text-white' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800'}">
+            <span
+                class="border-l border-[#dee2e6] px-3 py-1 dark:border-neutral-700 {currentStep ===
                 3
-            </span>
-            <span class="text-xs font-semibold {currentStep >= 3 ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}">
-                Resultado
+                    ? 'bg-[#00A09D] text-white'
+                    : 'bg-[#f8f9fa] text-[#6c757d]'}"
+            >
+                3. Resultado
             </span>
         </div>
     </div>
 
     <!-- STEP 1: Upload & Template -->
     {#if currentStep === 1}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
             <!-- Left: Template Download Instructions -->
-            <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900 md:col-span-1">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="rounded-lg bg-emerald-50 p-2 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-                        <FileSpreadsheet class="size-5" />
-                    </span>
-                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white">Plantilla Oficial</h3>
+            <div class="border border-[#dee2e6] bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900 md:col-span-1">
+                <div class="mb-3 flex items-center gap-2 border-b border-[#eceef0] pb-2 dark:border-neutral-800">
+                    <FileSpreadsheet class="size-4 text-[#00A09D]" />
+                    <h3 class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-white">
+                        Plantilla Oficial
+                    </h3>
                 </div>
-                <p class="text-xs text-neutral-500 mb-4 leading-relaxed">
-                    Descarga la plantilla con las columnas estandarizadas y ejemplos reales de registros para completar tu lista de alumnos.
+                <p class="mb-4 text-xs leading-relaxed text-[#6c757d]">
+                    Descarga la plantilla con las columnas estandarizadas y ejemplos reales para completar tu lista de alumnos.
                 </p>
 
                 <a
                     href="/students/import/template"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+                    class="inline-flex w-full items-center justify-center gap-2 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] transition-colors"
                 >
-                    <Download class="size-4" />
-                    Descargar Plantilla Excel
+                    <Download class="size-3.5" />
+                    Descargar Plantilla
                 </a>
 
-                <div class="mt-6 border-t border-neutral-100 pt-4 text-xs text-neutral-500 dark:border-neutral-800">
-                    <p class="font-semibold text-neutral-700 dark:text-neutral-300 mb-2">Columnas requeridas:</p>
-                    <ul class="space-y-1 text-[11px] list-disc list-inside text-neutral-500">
-                        <li><span class="font-mono text-neutral-700 dark:text-neutral-300">nombres</span> y <span class="font-mono text-neutral-700 dark:text-neutral-300">apellidos</span> (obligatorios)</li>
-                        <li><span class="font-mono text-neutral-700 dark:text-neutral-300">codigo</span> (se autogenera si se omite)</li>
-                        <li><span class="font-mono text-neutral-700 dark:text-neutral-300">numero_documento</span> (DNI único)</li>
-                        <li><span class="font-mono text-neutral-700 dark:text-neutral-300">nivel</span>, <span class="font-mono text-neutral-700 dark:text-neutral-300">grado</span>, <span class="font-mono text-neutral-700 dark:text-neutral-300">seccion</span></li>
-                        <li><span class="font-mono text-neutral-700 dark:text-neutral-300">anio_escolar</span></li>
+                <div class="mt-5 border-t border-[#eceef0] pt-4 text-xs text-[#6c757d] dark:border-neutral-800">
+                    <p class="mb-2 font-semibold text-[#4c4c4c] dark:text-neutral-300">Columnas requeridas:</p>
+                    <ul class="list-inside list-disc space-y-1 text-[11px]">
+                        <li><span class="font-mono text-[#714B67] dark:text-purple-300">nombres</span> y <span class="font-mono text-[#714B67] dark:text-purple-300">apellidos</span></li>
+                        <li><span class="font-mono text-[#714B67] dark:text-purple-300">codigo</span> (autogenerado si se omite)</li>
+                        <li><span class="font-mono text-[#714B67] dark:text-purple-300">numero_documento</span> (DNI único)</li>
+                        <li><span class="font-mono text-[#714B67] dark:text-purple-300">nivel</span>, <span class="font-mono text-[#714B67] dark:text-purple-300">grado</span>, <span class="font-mono text-[#714B67] dark:text-purple-300">seccion</span></li>
+                        <li><span class="font-mono text-[#714B67] dark:text-purple-300">anio_escolar</span></li>
                     </ul>
                 </div>
             </div>
 
             <!-- Right: Upload Dropzone -->
-            <div class="rounded-xl border border-neutral-200/80 bg-white p-5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900 md:col-span-2 flex flex-col justify-between">
+            <div class="flex flex-col justify-between border border-[#dee2e6] bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900 md:col-span-2">
                 <div>
-                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white mb-1">Subir Archivo Excel o CSV</h3>
-                    <p class="text-xs text-neutral-500 mb-4">Selecciona el archivo completado para validar su contenido antes de importar.</p>
+                    <h3 class="mb-1 text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-white">
+                        Subir Archivo Excel o CSV
+                    </h3>
+                    <p class="mb-4 text-xs text-[#6c757d]">
+                        Selecciona el archivo completado para validar su contenido antes de importar.
+                    </p>
 
                     <div
-                        class="relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-50/60 p-8 text-center transition-colors hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-950/50 dark:hover:bg-neutral-900 cursor-pointer"
+                        class="relative flex flex-col items-center justify-center border border-dashed border-[#ced4da] bg-[#f8f9fa] p-8 text-center transition-colors hover:border-[#00A09D] dark:border-neutral-700 dark:bg-neutral-950/50 cursor-pointer"
                         onclick={() => fileInput?.click()}
                         role="button"
                         tabindex="0"
@@ -235,42 +249,44 @@
                             onchange={handleFileSelected}
                         />
 
-                        <div class="rounded-full bg-blue-50 p-3 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400 mb-3">
-                            <Upload class="size-6" />
+                        <div class="mb-3 bg-[#e6f6f5] p-3 text-[#00A09D] dark:bg-teal-950/50">
+                            <Upload class="size-5" />
                         </div>
 
                         {#if selectedFile}
-                            <p class="text-xs font-semibold text-neutral-900 dark:text-white">
+                            <p class="text-xs font-semibold text-[#212529] dark:text-white">
                                 {selectedFile.name}
                             </p>
-                            <p class="text-[11px] text-neutral-500 mt-1">
+                            <p class="mt-1 text-[11px] text-[#6c757d]">
                                 {(selectedFile.size / 1024).toFixed(1)} KB
                             </p>
-                            <p class="text-xs font-medium text-blue-600 mt-2">Haz clic para cambiar el archivo</p>
+                            <p class="mt-2 text-xs font-semibold text-[#00A09D]">
+                                Haz clic para cambiar el archivo
+                            </p>
                         {:else}
-                            <p class="text-xs font-semibold text-neutral-900 dark:text-white">
+                            <p class="text-xs font-semibold text-[#212529] dark:text-white">
                                 Arrastra tu archivo o haz clic para seleccionarlo
                             </p>
-                            <p class="text-[11px] text-neutral-400 mt-1">
+                            <p class="mt-1 text-[11px] text-[#8f8f8f]">
                                 Formatos soportados: .xlsx, .xls, .csv (máximo 10 MB)
                             </p>
                         {/if}
                     </div>
 
                     {#if uploadError}
-                        <div class="mt-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-400">
+                        <div class="mt-4 flex items-center gap-2 border-l-2 border-l-rose-600 bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-400">
                             <AlertCircle class="size-4 shrink-0" />
                             <span>{uploadError}</span>
                         </div>
                     {/if}
                 </div>
 
-                <div class="mt-6 flex justify-end">
+                <div class="mt-6 flex justify-end border-t border-[#eceef0] pt-4 dark:border-neutral-800">
                     <button
                         type="button"
                         disabled={!selectedFile || isUploading}
                         onclick={uploadAndPreview}
-                        class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
+                        class="inline-flex items-center gap-2 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] disabled:opacity-50 cursor-pointer transition-colors"
                     >
                         {#if isUploading}
                             Analizando archivo...
@@ -286,44 +302,44 @@
 
     <!-- STEP 2: Preview & Error Review -->
     {#if currentStep === 2 && previewData}
-        <div class="space-y-5">
+        <div class="space-y-4">
             <!-- Stats overview cards -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-                    <p class="text-xs text-neutral-500">Total de Filas Leídas</p>
-                    <p class="text-2xl font-bold text-neutral-900 dark:text-white mt-1">{previewData.total_rows}</p>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="border border-[#dee2e6] border-l-[3px] border-l-[#714B67] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+                    <p class="text-xs text-[#6c757d]">Total de Filas Leídas</p>
+                    <p class="mt-1 text-2xl font-bold tabular-nums text-[#212529] dark:text-white">{previewData.total_rows}</p>
                 </div>
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                    <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">Registros Válidos Listos</p>
-                    <p class="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{previewData.valid_rows_count}</p>
+                <div class="border border-[#dee2e6] border-l-[3px] border-l-[#00A09D] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+                    <p class="text-xs font-medium text-[#007a78]">Registros Válidos Listos</p>
+                    <p class="mt-1 text-2xl font-bold tabular-nums text-[#007a78]">{previewData.valid_rows_count}</p>
                 </div>
-                <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-900/50 dark:bg-rose-950/20">
-                    <p class="text-xs text-rose-700 dark:text-rose-400 font-medium">Filas con Errores</p>
-                    <p class="text-2xl font-bold text-rose-700 dark:text-rose-400 mt-1">{previewData.error_rows_count}</p>
+                <div class="border border-[#dee2e6] border-l-[3px] border-l-rose-600 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+                    <p class="text-xs font-medium text-rose-700">Filas con Errores</p>
+                    <p class="mt-1 text-2xl font-bold tabular-nums text-rose-700">{previewData.error_rows_count}</p>
                 </div>
             </div>
 
             <!-- Errors table if any -->
             {#if previewData.error_rows_count > 0}
-                <div class="rounded-xl border border-rose-200 bg-white p-4 dark:border-rose-900/50 dark:bg-neutral-900">
-                    <div class="flex items-center gap-2 text-rose-600 mb-3">
+                <div class="border border-rose-200 bg-white p-4 dark:border-rose-900/50 dark:bg-neutral-900">
+                    <div class="mb-3 flex items-center gap-2 text-rose-600">
                         <AlertCircle class="size-4" />
                         <h4 class="text-xs font-bold uppercase tracking-wider">Filas que serán omitidas por inconsistencias</h4>
                     </div>
-                    <div class="max-h-56 overflow-y-auto divide-y divide-neutral-100 text-xs dark:divide-neutral-800">
+                    <div class="max-h-56 divide-y divide-[#eceef0] overflow-y-auto text-xs dark:divide-neutral-800">
                         {#each previewData.errors as err}
-                            <div class="py-2 flex items-start gap-3">
-                                <span class="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
+                            <div class="flex items-start gap-3 py-2">
+                                <span class="bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
                                     Fila {err.row}
                                 </span>
                                 <div class="flex-1">
-                                    <p class="font-medium text-neutral-800 dark:text-neutral-200">
+                                    <p class="font-medium text-[#212529] dark:text-neutral-200">
                                         {err.row_data.apellidos || ''} {err.row_data.nombres || ''}
                                         {#if err.row_data.numero_documento}
-                                            <span class="text-neutral-400 font-normal">({err.row_data.numero_documento})</span>
+                                            <span class="font-normal text-[#6c757d]">({err.row_data.numero_documento})</span>
                                         {/if}
                                     </p>
-                                    <ul class="text-[11px] text-rose-600 dark:text-rose-400 list-disc list-inside mt-0.5">
+                                    <ul class="mt-0.5 list-inside list-disc text-[11px] text-rose-600 dark:text-rose-400">
                                         {#each err.errors as msg}
                                             <li>{msg}</li>
                                         {/each}
@@ -336,41 +352,43 @@
             {/if}
 
             <!-- Preview table (first 15 rows) -->
-            <div class="rounded-xl border border-neutral-200 bg-white overflow-hidden dark:border-neutral-800 dark:bg-neutral-900">
-                <div class="bg-neutral-50 px-4 py-3 border-b border-neutral-200 dark:bg-neutral-800/60 dark:border-neutral-800">
-                    <h4 class="text-xs font-bold text-neutral-700 dark:text-neutral-200">Previsualización de registros (primeras 15 filas)</h4>
+            <div class="overflow-hidden border border-[#dee2e6] bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                <div class="border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-800/60">
+                    <h4 class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-200">
+                        Previsualización de registros (primeras 15 filas)
+                    </h4>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs text-neutral-600 dark:text-neutral-300">
-                        <thead class="border-b border-neutral-200 bg-neutral-50/50 text-[10px] uppercase font-bold text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900">
+                    <table class="w-full border-collapse text-left text-xs text-[#4c4c4c] dark:text-neutral-300">
+                        <thead class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[11px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-900">
                             <tr>
-                                <th class="py-2.5 px-3">Fila</th>
-                                <th class="py-2.5 px-3">Código</th>
-                                <th class="py-2.5 px-3">Apellidos y Nombres</th>
-                                <th class="py-2.5 px-3">Documento</th>
-                                <th class="py-2.5 px-3">Nivel</th>
-                                <th class="py-2.5 px-3">Grado & Sec.</th>
-                                <th class="py-2.5 px-3">Año</th>
-                                <th class="py-2.5 px-3">Estado Fila</th>
+                                <th class="px-3 py-2">Fila</th>
+                                <th class="px-3 py-2">Código</th>
+                                <th class="px-3 py-2">Apellidos y Nombres</th>
+                                <th class="px-3 py-2">Documento</th>
+                                <th class="px-3 py-2">Nivel</th>
+                                <th class="px-3 py-2">Grado & Sec.</th>
+                                <th class="px-3 py-2">Año</th>
+                                <th class="px-3 py-2">Estado Fila</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-neutral-200/60 dark:divide-neutral-800/50">
+                        <tbody class="divide-y divide-[#eceef0] dark:divide-neutral-800/50">
                             {#each previewData.preview_rows as row}
-                                <tr class={row.errors.length > 0 ? 'bg-rose-50/30 dark:bg-rose-950/20' : ''}>
-                                    <td class="py-2 px-3 font-mono text-[11px]">{row.row}</td>
-                                    <td class="py-2 px-3 font-mono font-medium text-neutral-800 dark:text-neutral-200">{row.codigo || '(Auto)'}</td>
-                                    <td class="py-2 px-3">{row.apellidos}, {row.nombres}</td>
-                                    <td class="py-2 px-3">{row.numero_documento || '-'}</td>
-                                    <td class="py-2 px-3">{row.nivel || '-'}</td>
-                                    <td class="py-2 px-3">{row.grado || '-'} {row.seccion ? `Sec. ${row.seccion}` : ''}</td>
-                                    <td class="py-2 px-3">{row.anio_escolar || '(Activo)'}</td>
-                                    <td class="py-2 px-3">
+                                <tr class={row.errors.length > 0 ? 'bg-rose-50/40 dark:bg-rose-950/20' : 'even:bg-[#fcfcfc]'}>
+                                    <td class="px-3 py-2 font-mono text-[11px]">{row.row}</td>
+                                    <td class="px-3 py-2 font-mono font-medium text-[#714B67] dark:text-purple-300">{row.codigo || '(Auto)'}</td>
+                                    <td class="px-3 py-2">{row.apellidos}, {row.nombres}</td>
+                                    <td class="px-3 py-2">{row.numero_documento || '-'}</td>
+                                    <td class="px-3 py-2">{row.nivel || '-'}</td>
+                                    <td class="px-3 py-2">{row.grado || '-'} {row.seccion ? `Sec. ${row.seccion}` : ''}</td>
+                                    <td class="px-3 py-2">{row.anio_escolar || '(Activo)'}</td>
+                                    <td class="px-3 py-2">
                                         {#if row.errors.length > 0}
-                                            <span class="inline-flex items-center gap-1 text-[11px] text-rose-600 font-semibold">
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600">
                                                 <XCircle class="size-3" /> Error
                                             </span>
                                         {:else}
-                                            <span class="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007a78]">
                                                 <CheckCircle2 class="size-3" /> Válido
                                             </span>
                                         {/if}
@@ -383,11 +401,11 @@
             </div>
 
             <!-- Action buttons -->
-            <div class="flex items-center justify-between pt-2">
+            <div class="flex items-center justify-between pt-1">
                 <button
                     type="button"
                     onclick={resetWizard}
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                    class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-3.5 py-2 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 cursor-pointer"
                 >
                     <RotateCcw class="size-3.5" />
                     Cancelar y Cambiar Archivo
@@ -397,10 +415,10 @@
                     type="button"
                     disabled={isConfirming || previewData.valid_rows_count === 0}
                     onclick={confirmImport}
-                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
+                    class="inline-flex items-center gap-2 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] disabled:opacity-50 cursor-pointer transition-colors"
                 >
                     <CheckCircle2 class="size-4" />
-                    {isConfirming ? 'Procesando registros en base de datos...' : `Confirmar e Importar ${previewData.valid_rows_count} Alumnos`}
+                    {isConfirming ? 'Procesando registros...' : `Confirmar e Importar ${previewData.valid_rows_count} Alumnos`}
                 </button>
             </div>
         </div>
@@ -408,36 +426,36 @@
 
     <!-- STEP 3: Result Summary -->
     {#if currentStep === 3 && resultData}
-        <div class="rounded-xl border border-neutral-200 bg-white p-8 text-center shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-            <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 mb-4">
-                <CheckCircle2 class="size-8" />
+        <div class="border border-[#dee2e6] bg-white p-8 text-center dark:border-neutral-800 dark:bg-neutral-900">
+            <div class="mx-auto mb-4 flex size-12 items-center justify-center bg-[#e6f6f5] text-[#00A09D] dark:bg-teal-950/60">
+                <CheckCircle2 class="size-7" />
             </div>
 
-            <h3 class="text-lg font-bold text-neutral-900 dark:text-white">¡Importación Masiva Completada!</h3>
-            <p class="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
+            <h3 class="text-base font-bold text-[#212529] dark:text-white">Importación Masiva Completada</h3>
+            <p class="mx-auto mt-1 max-w-md text-xs text-[#6c757d]">
                 Los registros válidos han sido creados de manera segura y están listos para el control de asistencia.
             </p>
 
-            <div class="my-6 grid grid-cols-3 gap-4 max-w-lg mx-auto">
-                <div class="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-800">
-                    <p class="text-xs text-neutral-400">Total Filas</p>
-                    <p class="text-xl font-bold text-neutral-900 dark:text-white">{resultData.total_rows}</p>
+            <div class="mx-auto my-6 grid max-w-lg grid-cols-3 gap-3">
+                <div class="border border-[#dee2e6] bg-[#f8f9fa] p-3 dark:border-neutral-800 dark:bg-neutral-800">
+                    <p class="text-xs text-[#6c757d]">Total Filas</p>
+                    <p class="text-xl font-bold tabular-nums text-[#212529] dark:text-white">{resultData.total_rows}</p>
                 </div>
-                <div class="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/40">
-                    <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Importados</p>
-                    <p class="text-xl font-bold text-emerald-700 dark:text-emerald-400">{resultData.imported_rows}</p>
+                <div class="border border-[#b3e5e4] bg-[#e6f6f5] p-3 dark:border-teal-900 dark:bg-teal-950/40">
+                    <p class="text-xs font-medium text-[#007a78]">Importados</p>
+                    <p class="text-xl font-bold tabular-nums text-[#007a78]">{resultData.imported_rows}</p>
                 </div>
-                <div class="rounded-lg bg-rose-50 p-3 dark:bg-rose-950/40">
-                    <p class="text-xs text-rose-600 dark:text-rose-400 font-medium">Rechazados</p>
-                    <p class="text-xl font-bold text-rose-700 dark:text-rose-400">{resultData.rejected_rows}</p>
+                <div class="border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
+                    <p class="text-xs font-medium text-rose-700">Rechazados</p>
+                    <p class="text-xl font-bold tabular-nums text-rose-700">{resultData.rejected_rows}</p>
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-center gap-3">
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
                 {#if resultData.rejected_rows > 0}
                     <a
                         href="/students/import/{resultData.batch_id}/errors"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400"
+                        class="inline-flex items-center gap-1.5 border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                     >
                         <Download class="size-3.5" />
                         Descargar Reporte de Errores (.xlsx)
@@ -447,7 +465,7 @@
                 <button
                     type="button"
                     onclick={resetWizard}
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                    class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-3.5 py-2 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] cursor-pointer"
                 >
                     <RotateCcw class="size-3.5" />
                     Importar Otro Archivo
@@ -456,7 +474,7 @@
                 <button
                     type="button"
                     onclick={() => router.visit(studentsRoutes.index())}
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700"
+                    class="inline-flex items-center gap-1.5 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] cursor-pointer"
                 >
                     Ir al Listado de Alumnos
                     <ArrowRight class="size-3.5" />

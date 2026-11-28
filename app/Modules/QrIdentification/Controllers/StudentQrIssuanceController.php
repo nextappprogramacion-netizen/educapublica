@@ -53,15 +53,21 @@ class StudentQrIssuanceController extends Controller
             ->with(['currentEnrollment.classroom.educationalLevel', 'activeQrCode'])
             ->where('status', StudentStatus::Active);
 
-        if ($request->filled('classroom_id')) {
+        if ($request->filled('classroom_id') || $request->filled('educational_level_id') || $request->filled('school_year_id')) {
             $query->whereHas('enrollments', function ($q) use ($request) {
-                $q->where('classroom_id', $request->classroom_id)
-                    ->where('status', 'ACTIVE');
-            });
-        } elseif ($request->filled('educational_level_id')) {
-            $query->whereHas('enrollments.classroom', function ($q) use ($request) {
-                $q->where('educational_level_id', $request->educational_level_id)
-                    ->where('status', 'ACTIVE');
+                $q->where('status', 'ACTIVE');
+
+                if ($request->filled('school_year_id')) {
+                    $q->where('school_year_id', $request->school_year_id);
+                }
+
+                if ($request->filled('classroom_id')) {
+                    $q->where('classroom_id', $request->classroom_id);
+                } elseif ($request->filled('educational_level_id')) {
+                    $q->whereHas('classroom', function ($cq) use ($request) {
+                        $cq->where('educational_level_id', $request->educational_level_id);
+                    });
+                }
             });
         }
 
@@ -90,19 +96,27 @@ class StudentQrIssuanceController extends Controller
      */
     public function bulkIssue(BulkIssueQrRequest $request, GenerateStudentQr $generateAction): RedirectResponse
     {
-        $studentIds = $request->input('student_ids', []);
+        $studentIds = array_values(array_unique(array_map('intval', $request->input('student_ids', []))));
 
         if (empty($studentIds)) {
-            // Auto-resolve students from classroom/level filters if no manual selection
+            // Auto-resolve students from classroom/level/year filters if no manual selection
             $query = Student::query()->where('status', StudentStatus::Active)->whereDoesntHave('activeQrCode');
 
-            if ($request->filled('classroom_id')) {
+            if ($request->filled('classroom_id') || $request->filled('educational_level_id') || $request->filled('school_year_id')) {
                 $query->whereHas('enrollments', function ($q) use ($request) {
-                    $q->where('classroom_id', $request->classroom_id)->where('status', 'ACTIVE');
-                });
-            } elseif ($request->filled('educational_level_id')) {
-                $query->whereHas('enrollments.classroom', function ($q) use ($request) {
-                    $q->where('educational_level_id', $request->educational_level_id)->where('status', 'ACTIVE');
+                    $q->where('status', 'ACTIVE');
+
+                    if ($request->filled('school_year_id')) {
+                        $q->where('school_year_id', $request->school_year_id);
+                    }
+
+                    if ($request->filled('classroom_id')) {
+                        $q->where('classroom_id', $request->classroom_id);
+                    } elseif ($request->filled('educational_level_id')) {
+                        $q->whereHas('classroom', function ($cq) use ($request) {
+                            $cq->where('educational_level_id', $request->educational_level_id);
+                        });
+                    }
                 });
             }
 

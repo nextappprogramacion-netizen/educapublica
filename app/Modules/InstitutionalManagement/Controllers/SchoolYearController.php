@@ -63,9 +63,13 @@ class SchoolYearController extends Controller
     ): RedirectResponse {
         Gate::authorize('updateYear', Institution::class);
 
-        $this->service->updateYear($schoolYear, $request->validated(), $request->user());
+        try {
+            $this->service->updateYear($schoolYear, $request->validated(), $request->user());
 
-        return back()->with('success', 'Año escolar actualizado exitosamente.');
+            return back()->with('success', 'Año escolar actualizado exitosamente.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -118,6 +122,24 @@ class SchoolYearController extends Controller
             $this->service->archiveYear($schoolYear, $request->user());
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido archivado.");
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Delete a school year.
+     */
+    public function destroy(Request $request, SchoolYear $schoolYear): RedirectResponse
+    {
+        Gate::authorize('updateYear', Institution::class);
+
+        $yearName = $schoolYear->name;
+
+        try {
+            $this->service->deleteYear($schoolYear, $request->user());
+
+            return back()->with('success', "El año escolar {$yearName} ha sido eliminado correctamente.");
         } catch (\Throwable $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }

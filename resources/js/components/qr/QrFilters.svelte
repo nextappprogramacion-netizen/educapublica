@@ -1,8 +1,8 @@
 <!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
+    import { router } from '@inertiajs/svelte';
     import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';
-    import { router } from '@inertiajs/svelte';
     import qrRoutes from '@/routes/qr';
     import type { EducationalLevel, Classroom, SchoolYear } from '@/types';
 
@@ -27,8 +27,12 @@
 
     const filteredClassrooms = $derived(
         educational_level_id
-            ? formData.classrooms.filter(c => c.educational_level_id === Number(educational_level_id))
-            : formData.classrooms
+            ? formData.classrooms.filter((c) => c.educational_level_id === Number(educational_level_id))
+            : formData.classrooms,
+    );
+
+    const hasActiveFilters = $derived(
+        Boolean(search || code || educational_level_id || classroom_id || qr_status),
     );
 
     function applyFilters() {
@@ -44,7 +48,7 @@
             {
                 preserveState: true,
                 preserveScroll: true,
-            }
+            },
         );
     }
 
@@ -58,82 +62,77 @@
     }
 </script>
 
-<div class="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <!-- Search Name / Doc -->
-        <div class="relative">
-            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" />
-            <input
-                type="text"
-                bind:value={search}
-                onkeydown={(e) => e.key === 'Enter' && applyFilters()}
-                placeholder="Buscar por alumno o DNI..."
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-            />
-        </div>
+<div class="flex flex-wrap items-center gap-2 border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2 dark:border-neutral-800 dark:bg-neutral-950/60">
+    <!-- Search Name / Doc -->
+    <div class="relative min-w-[200px] flex-1 sm:max-w-xs">
+        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#6c757d]" />
+        <input
+            type="text"
+            bind:value={search}
+            onkeydown={(e) => e.key === 'Enter' && applyFilters()}
+            placeholder="Buscar alumno, código o DNI..."
+            class="h-8 w-full border border-[#ced4da] bg-white pl-8 pr-3 text-[13px] text-[#212529] placeholder:text-[#6c757d] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+        />
+    </div>
 
-        <!-- Level -->
-        <div>
-            <select
-                bind:value={educational_level_id}
-                onchange={() => {
-                    classroom_id = '';
-                    applyFilters();
-                }}
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-            >
-                <option value="">Todos los niveles</option>
-                {#each formData.levels as level (level.id)}
-                    <option value={level.id}>{level.name}</option>
-                {/each}
-            </select>
-        </div>
+    <!-- Level -->
+    <select
+        bind:value={educational_level_id}
+        onchange={() => {
+            classroom_id = '';
+            applyFilters();
+        }}
+        class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+    >
+        <option value="">Nivel: Todos</option>
+        {#each formData.levels as level (level.id)}
+            <option value={level.id}>{level.name}</option>
+        {/each}
+    </select>
 
-        <!-- Classroom -->
-        <div>
-            <select
-                bind:value={classroom_id}
-                onchange={applyFilters}
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-            >
-                <option value="">Todas las aulas</option>
-                {#each filteredClassrooms as room (room.id)}
-                    <option value={room.id}>{room.full_name || `${room.grade} - ${room.section}`}</option>
-                {/each}
-            </select>
-        </div>
+    <!-- Classroom -->
+    <select
+        bind:value={classroom_id}
+        onchange={applyFilters}
+        class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+    >
+        <option value="">Aula: Todas</option>
+        {#each filteredClassrooms as room (room.id)}
+            <option value={room.id}>{room.full_name || `${room.grade} - ${room.section}`}</option>
+        {/each}
+    </select>
 
-        <!-- QR Status -->
-        <div>
-            <select
-                bind:value={qr_status}
-                onchange={applyFilters}
-                class="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-            >
-                <option value="">Estado QR: Todos</option>
-                <option value="WITH_QR">Con QR Activo</option>
-                <option value="WITHOUT_QR">Sin QR</option>
-                <option value="REVOKED">QR Revocado</option>
-            </select>
-        </div>
+    <!-- QR Status -->
+    <select
+        bind:value={qr_status}
+        onchange={applyFilters}
+        class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+    >
+        <option value="">Estado QR: Todos</option>
+        <option value="WITH_QR">Con QR Activo</option>
+        <option value="WITHOUT_QR">Sin QR</option>
+        <option value="REVOKED">QR Revocado</option>
+    </select>
 
-        <!-- Action buttons -->
-        <div class="flex items-center gap-2">
-            <button
-                type="button"
-                onclick={applyFilters}
-                class="h-10 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-blue-700 focus:outline-none"
-            >
-                Filtrar
-            </button>
+    <!-- Action buttons -->
+    <div class="flex items-center gap-1.5">
+        <button
+            type="button"
+            onclick={applyFilters}
+            class="inline-flex h-8 items-center border border-[#00A09D] bg-[#00A09D] px-3 text-[12px] font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#008784]"
+        >
+            Filtrar
+        </button>
+        {#if hasActiveFilters}
             <button
                 type="button"
                 onclick={clearFilters}
                 title="Limpiar filtros"
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-white"
+                class="inline-flex h-8 items-center gap-1 border border-[#ced4da] bg-white px-2.5 text-[12px] font-medium text-[#4c4c4c] hover:bg-[#f0f2f5] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
             >
-                <X class="size-4" />
+                <X class="size-3.5" />
+                <span>Limpiar</span>
             </button>
-        </div>
+        {/if}
     </div>
 </div>

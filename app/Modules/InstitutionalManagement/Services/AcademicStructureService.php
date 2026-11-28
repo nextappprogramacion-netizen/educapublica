@@ -255,12 +255,22 @@ class AcademicStructureService
     public function updateClassroom(Classroom $classroom, array $data, ?User $user = null): Classroom
     {
         return DB::transaction(function () use ($classroom, $data, $user) {
+            $activeEnrollmentsCount = $classroom->enrollments()->where('status', 'ACTIVE')->count();
+
             if (
                 array_key_exists('is_active', $data)
                 && $data['is_active'] === false
-                && $classroom->enrollments()->where('status', 'ACTIVE')->exists()
+                && $activeEnrollmentsCount > 0
             ) {
                 throw new InvalidArgumentException('No se puede desactivar el aula porque tiene estudiantes matriculados activos.');
+            }
+
+            if (
+                array_key_exists('capacity', $data)
+                && $data['capacity'] !== null
+                && (int) $data['capacity'] < $activeEnrollmentsCount
+            ) {
+                throw new InvalidArgumentException("El aforo ({$data['capacity']}) no puede ser menor al número de estudiantes matriculados activos ({$activeEnrollmentsCount}).");
             }
 
             $oldValues = $classroom->toArray();
@@ -271,6 +281,18 @@ class AcademicStructureService
                     $data['grade'] = $gradeModel->name;
                     $data['educational_level_id'] = $gradeModel->educational_level_id;
                 }
+            }
+
+            $targetLevelId = (int) ($data['educational_level_id'] ?? $classroom->educational_level_id);
+            $targetGradeId = array_key_exists('grade_id', $data)
+                ? ($data['grade_id'] !== null ? (int) $data['grade_id'] : null)
+                : $classroom->grade_id;
+
+            if (
+                ($targetLevelId !== (int) $classroom->educational_level_id || $targetGradeId !== $classroom->grade_id)
+                && $classroom->enrollments()->exists()
+            ) {
+                throw new InvalidArgumentException('No se puede cambiar el nivel o grado de un aula que ya tiene matrículas registradas.');
             }
 
             $this->ensureUniqueClassroom(
@@ -376,6 +398,30 @@ class AcademicStructureService
             );
 
             return $shift;
+        });
+    }
+
+    /**
+     * Delete a school shift safely when it has no classrooms assigned.
+     */
+    public function deleteShift(SchoolShift $shift, ?User $user = null): void
+    {
+        if ($shift->classrooms()->exists()) {
+            throw new InvalidArgumentException('No se puede eliminar el turno porque tiene secciones o aulas asignadas.');
+        }
+
+        DB::transaction(function () use ($shift, $user) {
+            $oldValues = $shift->toArray();
+            $shift->delete();
+
+            $this->auditService->log(
+                action: 'DELETE_SHIFT',
+                auditable: $shift,
+                oldValues: $oldValues,
+                newValues: null,
+                user: $user,
+                reason: "Eliminación de turno: {$shift->name}"
+            );
         });
     }
 

@@ -5,6 +5,7 @@ namespace App\Modules\QrIdentification\Actions;
 use App\Models\User;
 use App\Modules\QrIdentification\Enums\QrCodeStatus;
 use App\Modules\QrIdentification\Models\StudentQrCode;
+use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,12 @@ class RegenerateStudentQr
      */
     public function execute(Student $student, string $reason, ?User $user = null): array
     {
+        if ($student->status !== StudentStatus::Active) {
+            throw ValidationException::withMessages([
+                'student' => "Solo se puede regenerar una identificación QR a alumnos en estado ACTIVO (estado actual: {$student->status->value}).",
+            ]);
+        }
+
         return DB::transaction(function () use ($student, $reason, $user) {
             /** @var StudentQrCode|null $activeQr */
             $activeQr = StudentQrCode::where('student_id', $student->id)

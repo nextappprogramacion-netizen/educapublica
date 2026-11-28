@@ -23,19 +23,24 @@ class AttendanceStateService
     }
 
     /**
-     * Determine whether the student is currently INSIDE or OUTSIDE the institution.
+     * Determine whether the student is currently INSIDE or OUTSIDE the institution today.
      */
     public function getCurrentStatus(int $studentId): StudentAttendanceState
     {
         $lastEvent = $this->getLastValidEvent($studentId);
 
-        if (! $lastEvent) {
+        if (! $lastEvent || $lastEvent->event_type !== AttendanceEventType::ENTRY || $lastEvent->is_unclosed) {
             return StudentAttendanceState::OUTSIDE;
         }
 
-        return $lastEvent->event_type === AttendanceEventType::ENTRY
-            ? StudentAttendanceState::INSIDE
-            : StudentAttendanceState::OUTSIDE;
+        $todayLima = Carbon::now('America/Lima')->toDateString();
+        $lastEventLimaDate = $lastEvent->occurred_at->copy()->setTimezone('America/Lima')->toDateString();
+
+        if ($lastEventLimaDate < $todayLima) {
+            return StudentAttendanceState::OUTSIDE;
+        }
+
+        return StudentAttendanceState::INSIDE;
     }
 
     /**
@@ -66,10 +71,12 @@ class AttendanceStateService
 
         $totalScansToday = AttendanceEvent::whereBetween('occurred_at', [$startUtc, $endUtc])->count();
 
-        // Count distinct students currently inside:
-        // A student is inside if their latest valid event overall has event_type = 'ENTRY'
+        // Count distinct students currently inside today:
+        // A student is inside if their latest valid event today is an open ENTRY (not unclosed)
         $studentsInside = DB::table('attendance_events as ae1')
             ->select('ae1.student_id')
+            ->whereBetween('ae1.occurred_at', [$startUtc, $endUtc])
+            ->where('ae1.is_unclosed', false)
             ->whereNotExists(function ($query) {
                 $query->select(DB::raw(1))
                     ->from('attendance_event_adjustments as aea')
@@ -79,6 +86,7 @@ class AttendanceStateService
             ->whereRaw('ae1.id = (
                 SELECT ae2.id FROM attendance_events as ae2
                 WHERE ae2.student_id = ae1.student_id
+                AND ae2.occurred_at BETWEEN ? AND ?
                 AND NOT EXISTS (
                     SELECT 1 FROM attendance_event_adjustments as aea2
                     WHERE aea2.attendance_event_id = ae2.id
@@ -86,7 +94,7 @@ class AttendanceStateService
                 )
                 ORDER BY ae2.occurred_at DESC, ae2.id DESC
                 LIMIT 1
-            )')
+            )', [$startUtc, $endUtc])
             ->where('ae1.event_type', AttendanceEventType::ENTRY->value)
             ->count();
 

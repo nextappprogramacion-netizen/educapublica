@@ -39,7 +39,7 @@
 </script>
 
 <div
-    class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:ring-neutral-700 {sizeClasses()} {customClass}"
+    class="relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-[#ced4da] bg-[#f8f9fa] font-semibold text-[#4c4c4c] select-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 {sizeClasses()} {customClass}"
 >
     {#if src && !imageError}
         <img

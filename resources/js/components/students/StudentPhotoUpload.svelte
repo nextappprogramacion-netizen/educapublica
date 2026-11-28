@@ -60,17 +60,17 @@
     }
 </script>
 
-<div class="flex flex-col gap-3">
-    <div class="flex items-center gap-5">
+<div class="flex flex-col gap-2.5">
+    <div class="flex items-center gap-4">
         <div class="relative group">
-            <StudentAvatar src={displayUrl} {name} size="xl" class="shadow-sm ring-2 ring-neutral-300 dark:ring-neutral-700" />
+            <StudentAvatar src={displayUrl} {name} size="xl" />
             <button
                 type="button"
                 onclick={() => fileInput?.click()}
-                class="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
+                class="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
                 aria-label="Cambiar fotografía"
             >
-                <Camera class="size-6" />
+                <Camera class="size-5" />
                 <span class="text-[10px] font-medium mt-1">Cambiar</span>
             </button>
         </div>
@@ -87,7 +87,7 @@
                 <button
                     type="button"
                     onclick={() => fileInput?.click()}
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 cursor-pointer"
                 >
                     <Upload class="size-3.5" />
                     Subir foto
@@ -97,7 +97,7 @@
                     <button
                         type="button"
                         onclick={removeCurrentPhoto}
-                        class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50"
+                        class="inline-flex items-center gap-1 border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-400 cursor-pointer"
                         title="Quitar foto"
                     >
                         <Trash2 class="size-3.5" />
@@ -106,8 +106,8 @@
                 {/if}
             </div>
 
-            <p class="text-[11px] text-neutral-500 dark:text-neutral-400">
-                Formatos permitidos: JPG, PNG o WEBP. Tamaño máx.: 2 MB.
+            <p class="text-[11px] text-[#6c757d] dark:text-neutral-400">
+                JPG, PNG o WEBP · Tamaño máx.: 2 MB
             </p>
         </div>
     </div>

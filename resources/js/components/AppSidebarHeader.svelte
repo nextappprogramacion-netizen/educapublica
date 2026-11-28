@@ -19,7 +19,9 @@
     } from '@/components/ui/dropdown-menu';
     import { SidebarTrigger } from '@/components/ui/sidebar';
     import { toUrl } from '@/lib/utils';
+    import attendance from '@/routes/attendance';
     import institutional from '@/routes/institutional';
+    import qr from '@/routes/qr';
     import students from '@/routes/students';
     import type { BreadcrumbItem } from '@/types';
 
@@ -44,6 +46,21 @@
     const isInstSchoolYearsActive = $derived(currentPath.startsWith('/institutional/school-years'));
     const isInstCalendarActive = $derived(currentPath.startsWith('/institutional/calendar'));
     const isInstSettingsActive = $derived(currentPath.startsWith('/institutional/settings'));
+
+    const isQrModule = $derived(currentPath.startsWith('/qr-identification'));
+    const isQrBulkActive = $derived(currentPath.startsWith('/qr-identification/bulk'));
+    const isQrBatchesActive = $derived(currentPath.startsWith('/qr-identification/batches'));
+    const isQrHistoryActive = $derived(currentPath.startsWith('/qr-identification/history'));
+    const isQrIndexActive = $derived(
+        isQrModule && !isQrBulkActive && !isQrBatchesActive && !isQrHistoryActive,
+    );
+
+    const isAttendanceModule = $derived(currentPath.startsWith('/attendance'));
+    const isAttendanceHistoryActive = $derived(currentPath.startsWith('/attendance/history'));
+    const isAttendanceGatesActive = $derived(currentPath.startsWith('/attendance/gates'));
+    const isAttendanceScanActive = $derived(
+        isAttendanceModule && !isAttendanceHistoryActive && !isAttendanceGatesActive,
+    );
 
     const structureMenuItems = [
         {
@@ -185,6 +202,162 @@
             </nav>
         </div>
     </header>
+{:else if isStudentsModule}
+    <!-- Odoo 13 Main Navbar para Alumnos (sin fondo de color) -->
+    <header
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+    >
+        <div class="flex min-w-0 items-center gap-1.5">
+            <SidebarTrigger class="-ml-0.5 shrink-0" />
+
+            <Link
+                href={toUrl(students.index())}
+                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+            >
+                Gestión de Alumnos
+            </Link>
+
+            <div
+                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+            ></div>
+
+            <nav
+                class="flex flex-wrap items-center gap-0.5"
+                aria-label="Navegación del módulo de alumnos"
+            >
+                <Link
+                    href={toUrl(students.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isStudentsActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Alumnos</span>
+                </Link>
+
+                <Link
+                    href={toUrl(students.import.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isImportActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Importación</span>
+                </Link>
+            </nav>
+        </div>
+    </header>
+{:else if isQrModule}
+    <!-- Odoo 13 Main Navbar para Identificación QR (sin fondo de color) -->
+    <header
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 print:hidden dark:border-neutral-800 dark:text-neutral-200"
+    >
+        <div class="flex min-w-0 items-center gap-1.5">
+            <SidebarTrigger class="-ml-0.5 shrink-0" />
+
+            <Link
+                href={toUrl(qr.index())}
+                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+            >
+                Identificación QR
+            </Link>
+
+            <div
+                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+            ></div>
+
+            <nav
+                class="flex flex-wrap items-center gap-0.5"
+                aria-label="Navegación del módulo de identificación QR"
+            >
+                <Link
+                    href={toUrl(qr.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrIndexActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Identificaciones</span>
+                </Link>
+
+                <Link
+                    href={toUrl(qr.bulk.create())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrBulkActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Emisión Masiva</span>
+                </Link>
+
+                <Link
+                    href={toUrl(qr.batches.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrBatchesActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Lotes</span>
+                </Link>
+
+                <Link
+                    href={toUrl(qr.history())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrHistoryActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Historial</span>
+                </Link>
+            </nav>
+        </div>
+    </header>
+{:else if isAttendanceModule}
+    <!-- Odoo 13 Main Navbar para Control de Asistencia (sin fondo de color) -->
+    <header
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+    >
+        <div class="flex min-w-0 items-center gap-1.5">
+            <SidebarTrigger class="-ml-0.5 shrink-0" />
+
+            <Link
+                href={toUrl(attendance.scan())}
+                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+            >
+                Control de Asistencia
+            </Link>
+
+            <div
+                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+            ></div>
+
+            <nav
+                class="flex flex-wrap items-center gap-0.5"
+                aria-label="Navegación del módulo de asistencia"
+            >
+                <Link
+                    href={toUrl(attendance.scan())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceScanActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Terminal de Escaneo</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendance.history())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceHistoryActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Historial y Auditoría</span>
+                </Link>
+
+                <Link
+                    href={toUrl(attendance.gates.index())}
+                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceGatesActive
+                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                >
+                    <span>Puertas</span>
+                </Link>
+            </nav>
+        </div>
+    </header>
 {:else}
     <header
         class="flex h-16 shrink-0 items-center justify-between gap-3.5 border-b border-sidebar-border/70 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
@@ -198,45 +371,6 @@
                     </div>
                 {/if}
             </div>
-
-            {#if isStudentsModule}
-                <div
-                    class="hidden h-4 w-px shrink-0 bg-neutral-200 sm:block dark:bg-neutral-800"
-                ></div>
-
-                <nav
-                    class="scrollbar-none flex items-center gap-1 overflow-x-auto sm:gap-1.5"
-                    aria-label="Navegación del módulo de alumnos"
-                >
-                    <Link
-                        href={toUrl(students.index())}
-                        class="group inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors {isStudentsActive
-                            ? 'bg-neutral-100 font-semibold text-neutral-900 dark:bg-neutral-800 dark:text-white'
-                            : 'text-neutral-600 hover:bg-neutral-100/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-white'}"
-                    >
-                        <GraduationCap
-                            class="size-3.5 shrink-0 transition-colors {isStudentsActive
-                                ? 'text-neutral-900 dark:text-white'
-                                : 'text-neutral-400 group-hover:text-neutral-600 dark:text-neutral-500 dark:group-hover:text-neutral-300'}"
-                        />
-                        <span>Alumnos</span>
-                    </Link>
-
-                    <Link
-                        href={toUrl(students.import.index())}
-                        class="group inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors {isImportActive
-                            ? 'bg-neutral-100 font-semibold text-neutral-900 dark:bg-neutral-800 dark:text-white'
-                            : 'text-neutral-600 hover:bg-neutral-100/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-white'}"
-                    >
-                        <FileSpreadsheet
-                            class="size-3.5 shrink-0 transition-colors {isImportActive
-                                ? 'text-neutral-900 dark:text-white'
-                                : 'text-neutral-400 group-hover:text-neutral-600 dark:text-neutral-500 dark:group-hover:text-neutral-300'}"
-                        />
-                        <span>Importación</span>
-                    </Link>
-                </nav>
-            {/if}
         </div>
     </header>
 {/if}

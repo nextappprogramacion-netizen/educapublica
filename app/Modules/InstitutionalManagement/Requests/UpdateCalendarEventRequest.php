@@ -4,6 +4,7 @@ namespace App\Modules\InstitutionalManagement\Requests;
 
 use App\Modules\InstitutionalManagement\Enums\SchoolCalendarEventType;
 use App\Modules\InstitutionalManagement\Enums\SchoolHolidayScope;
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -46,6 +47,12 @@ class UpdateCalendarEventRequest extends FormRequest
             if ($event && $startDate && $endDate) {
                 $calendar = $event->calendar()->with('schoolYear')->first();
                 if ($calendar?->schoolYear) {
+                    if ($calendar->schoolYear->status === SchoolYearStatus::ARCHIVED) {
+                        $v->errors()->add('error', 'No se pueden modificar eventos en el calendario de un año escolar archivado.');
+
+                        return;
+                    }
+
                     $yearStart = $calendar->schoolYear->starts_at->toDateString();
                     $yearEnd = $calendar->schoolYear->ends_at->toDateString();
 

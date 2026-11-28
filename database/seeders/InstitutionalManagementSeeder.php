@@ -15,6 +15,7 @@ use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
 use Illuminate\Database\Seeder;
 
 class InstitutionalManagementSeeder extends Seeder
@@ -200,7 +201,30 @@ class InstitutionalManagementSeeder extends Seeder
             }
         }
 
-        // 5. School Years (2025 CLOSED, 2026 ACTIVE current, 2027 DRAFT)
+        // 5. School Years (2024 ARCHIVED, 2025 CLOSED, 2026 ACTIVE current, 2027 DRAFT)
+        $year2024 = SchoolYear::firstOrCreate(
+            ['name' => '2024'],
+            [
+                'code' => '2024',
+                'starts_at' => '2024-03-04',
+                'ends_at' => '2024-12-20',
+                'enrollment_start_date' => '2024-01-15',
+                'enrollment_end_date' => '2024-02-29',
+                'is_active' => false,
+                'is_current' => false,
+                'status' => SchoolYearStatus::ARCHIVED->value,
+            ]
+        );
+
+        $calendar2024 = SchoolCalendar::firstOrCreate(
+            ['school_year_id' => $year2024->id, 'status' => 'ACTIVE'],
+            [
+                'name' => 'Calendario Académico 2024',
+                'description' => 'Calendario histórico archivado del año 2024',
+                'status' => 'ACTIVE',
+            ]
+        );
+
         $year2025 = SchoolYear::firstOrCreate(
             ['name' => '2025'],
             [
@@ -215,7 +239,7 @@ class InstitutionalManagementSeeder extends Seeder
             ]
         );
 
-        SchoolCalendar::firstOrCreate(
+        $calendar2025 = SchoolCalendar::firstOrCreate(
             ['school_year_id' => $year2025->id, 'status' => 'ACTIVE'],
             [
                 'name' => 'Calendario Académico 2025',
@@ -258,7 +282,7 @@ class InstitutionalManagementSeeder extends Seeder
             ]
         );
 
-        SchoolCalendar::firstOrCreate(
+        $calendar2027 = SchoolCalendar::firstOrCreate(
             ['school_year_id' => $year2027->id, 'status' => 'ACTIVE'],
             [
                 'name' => 'Calendario Académico 2027',
@@ -277,133 +301,168 @@ class InstitutionalManagementSeeder extends Seeder
             ]
         );
 
-        // 7. Official Peru Holidays & School Milestones for 2026
-        $events = [
-            // Milestones
+        // Additional optional shift (Jornada Completa)
+        SchoolShift::firstOrCreate(
+            ['code' => 'INTEGRAL'],
             [
-                'title' => 'Inicio del Año Escolar 2026',
-                'description' => 'Apertura oficial del año académico e inicio de clases',
-                'event_type' => SchoolCalendarEventType::SCHOOL_START->value,
-                'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
-                'start_date' => '2026-03-01',
-                'end_date' => '2026-03-01',
-                'affects_attendance' => false,
+                'name' => 'Jornada Completa',
+                'start_time' => '07:45:00',
+                'end_time' => '15:30:00',
+                'custom_tolerance_minutes' => 15,
+                'custom_early_exit_tolerance_minutes' => 10,
+                'description' => 'Turno extendido para talleres y reforzamiento escolar',
+                'is_active' => true,
+            ]
+        );
+
+        // Pre-populate Peru's official national holidays across all school year calendars
+        $calendarService = app(SchoolCalendarService::class);
+        foreach ([$calendar2024, $calendar2025, $calendar, $calendar2027] as $cal) {
+            $calendarService->seedPeruNationalHolidaysForCalendar($cal);
+        }
+
+        // 7. School Milestones, Vacations & Institutional Events for 2025, 2026 & 2027
+        $calendarEventsByCalendar = [
+            $calendar2025->id => [
+                [
+                    'title' => 'Inicio del Año Escolar 2025',
+                    'description' => 'Apertura oficial del año lectivo 2025',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_START->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2025-03-03',
+                    'end_date' => '2025-03-03',
+                    'affects_attendance' => false,
+                ],
+                [
+                    'title' => 'Vacaciones de Medio Año 2025',
+                    'description' => 'Receso escolar de medio año 2025',
+                    'event_type' => SchoolCalendarEventType::VACATION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2025-07-21',
+                    'end_date' => '2025-08-01',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Clausura del Año Escolar 2025',
+                    'description' => 'Cierre oficial del año lectivo 2025',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_END->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2025-12-19',
+                    'end_date' => '2025-12-19',
+                    'affects_attendance' => false,
+                ],
             ],
-            [
-                'title' => 'Clausura del Año Escolar 2026',
-                'description' => 'Cierre del periodo lectivo y entrega de libretas',
-                'event_type' => SchoolCalendarEventType::SCHOOL_END->value,
-                'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
-                'start_date' => '2026-12-20',
-                'end_date' => '2026-12-20',
-                'affects_attendance' => false,
+            $calendar->id => [
+                [
+                    'title' => 'Inicio del Año Escolar 2026',
+                    'description' => 'Apertura oficial del año académico e inicio de clases',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_START->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-03-01',
+                    'end_date' => '2026-03-01',
+                    'affects_attendance' => false,
+                ],
+                [
+                    'title' => 'Receso Escolar de Mayo 2026',
+                    'description' => 'Semana de gestión y descanso estudiantil del primer bimestre',
+                    'event_type' => SchoolCalendarEventType::VACATION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-05-18',
+                    'end_date' => '2026-05-22',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Vacaciones de Medio Año',
+                    'description' => 'Periodo de descanso intermedio para los estudiantes',
+                    'event_type' => SchoolCalendarEventType::VACATION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-07-30',
+                    'end_date' => '2026-08-09',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Aniversario Institucional',
+                    'description' => 'Celebración institucional sin dictado regular de clases',
+                    'event_type' => SchoolCalendarEventType::NON_WORKING_DAY->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-09-18',
+                    'end_date' => '2026-09-18',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Receso Escolar de Octubre 2026',
+                    'description' => 'Semana de gestión pedagógica del tercer bimestre',
+                    'event_type' => SchoolCalendarEventType::VACATION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-10-12',
+                    'end_date' => '2026-10-16',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Jornada de Capacitación Docente',
+                    'description' => 'Suspensión de clases por actualización pedagógica',
+                    'event_type' => SchoolCalendarEventType::SUSPENSION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-11-13',
+                    'end_date' => '2026-11-13',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Clausura del Año Escolar 2026',
+                    'description' => 'Cierre del periodo lectivo y entrega de libretas',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_END->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2026-12-20',
+                    'end_date' => '2026-12-20',
+                    'affects_attendance' => false,
+                ],
             ],
-            // National Holidays
-            [
-                'title' => 'Semana Santa (Jueves y Viernes Santo)',
-                'description' => 'Feriado nacional por Semana Santa',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-04-02',
-                'end_date' => '2026-04-03',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Día del Trabajo',
-                'description' => 'Feriado nacional del 1 de Mayo',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-05-01',
-                'end_date' => '2026-05-01',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'San Pedro y San Pablo',
-                'description' => 'Feriado nacional',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-06-29',
-                'end_date' => '2026-06-29',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Fiestas Patrias',
-                'description' => 'Conmemoración de la Independencia del Perú',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-07-28',
-                'end_date' => '2026-07-29',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Vacaciones de Medio Año',
-                'description' => 'Periodo de descanso intermedio para los estudiantes',
-                'event_type' => SchoolCalendarEventType::VACATION->value,
-                'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
-                'start_date' => '2026-07-30',
-                'end_date' => '2026-08-09',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Santa Rosa de Lima',
-                'description' => 'Feriado nacional',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-08-30',
-                'end_date' => '2026-08-30',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Combate de Angamos',
-                'description' => 'Feriado nacional cívico',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-10-08',
-                'end_date' => '2026-10-08',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Día de Todos los Santos',
-                'description' => 'Feriado nacional',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-11-01',
-                'end_date' => '2026-11-01',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Inmaculada Concepción',
-                'description' => 'Feriado nacional religioso',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-12-08',
-                'end_date' => '2026-12-08',
-                'affects_attendance' => true,
-            ],
-            [
-                'title' => 'Batalla de Ayacucho',
-                'description' => 'Feriado nacional histórico',
-                'event_type' => SchoolCalendarEventType::HOLIDAY->value,
-                'scope' => SchoolHolidayScope::NATIONAL->value,
-                'start_date' => '2026-12-09',
-                'end_date' => '2026-12-09',
-                'affects_attendance' => true,
+            $calendar2027->id => [
+                [
+                    'title' => 'Inicio del Año Escolar 2027',
+                    'description' => 'Inicio planificado del año lectivo 2027',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_START->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2027-03-01',
+                    'end_date' => '2027-03-01',
+                    'affects_attendance' => false,
+                ],
+                [
+                    'title' => 'Vacaciones de Medio Año 2027',
+                    'description' => 'Receso escolar planificado de medio año 2027',
+                    'event_type' => SchoolCalendarEventType::VACATION->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2027-07-19',
+                    'end_date' => '2027-07-30',
+                    'affects_attendance' => true,
+                ],
+                [
+                    'title' => 'Clausura del Año Escolar 2027',
+                    'description' => 'Cierre planificado del año lectivo 2027',
+                    'event_type' => SchoolCalendarEventType::SCHOOL_END->value,
+                    'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+                    'start_date' => '2027-12-17',
+                    'end_date' => '2027-12-17',
+                    'affects_attendance' => false,
+                ],
             ],
         ];
 
-        foreach ($events as $ev) {
-            SchoolCalendarEvent::firstOrCreate(
-                [
-                    'school_calendar_id' => $calendar->id,
-                    'title' => $ev['title'],
-                    'start_date' => $ev['start_date'],
-                ],
-                array_merge($ev, [
-                    'school_calendar_id' => $calendar->id,
-                    'is_all_day' => true,
-                    'status' => 'ACTIVE',
-                ])
-            );
+        foreach ($calendarEventsByCalendar as $calendarId => $events) {
+            foreach ($events as $ev) {
+                SchoolCalendarEvent::firstOrCreate(
+                    [
+                        'school_calendar_id' => $calendarId,
+                        'title' => $ev['title'],
+                        'start_date' => $ev['start_date'],
+                    ],
+                    array_merge($ev, [
+                        'school_calendar_id' => $calendarId,
+                        'is_all_day' => true,
+                        'status' => 'ACTIVE',
+                    ])
+                );
+            }
         }
     }
 }

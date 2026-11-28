@@ -58,15 +58,15 @@
     }
 </script>
 
-<div class="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
+<div class="border border-[#dee2e6] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
         <!-- Search bar -->
         <div class="lg:col-span-2">
-            <label for="filter-search" class="block text-xs font-semibold text-neutral-600 mb-1.5 dark:text-neutral-300">
+            <label for="filter-search" class="block text-xs font-semibold text-[#4c4c4c] mb-1 dark:text-neutral-300">
                 Búsqueda general
             </label>
             <div class="relative">
-                <Search class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-neutral-400" />
+                <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-[#6c757d]" />
                 <input
                     id="filter-search"
                     type="text"
@@ -74,14 +74,14 @@
                     oninput={(e) => (search = e.currentTarget.value.toUpperCase())}
                     onkeydown={handleKeyDown}
                     placeholder="BUSCAR POR NOMBRE, CÓDIGO O DNI..."
-                    class="h-9 w-full rounded-lg border border-neutral-300 bg-white pl-9 pr-3 text-xs placeholder-neutral-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 uppercase"
+                    class="h-8 w-full border border-[#ced4da] bg-white pl-8 pr-2.5 text-xs placeholder-[#8f8f8f] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 uppercase"
                 />
             </div>
         </div>
 
         <!-- Educational Level -->
         <div>
-            <label for="filter-level" class="block text-xs font-semibold text-neutral-600 mb-1.5 dark:text-neutral-300">
+            <label for="filter-level" class="block text-xs font-semibold text-[#4c4c4c] mb-1 dark:text-neutral-300">
                 Nivel Educativo
             </label>
             <select
@@ -91,7 +91,7 @@
                     selectedClassroomId = '';
                     applyFilters();
                 }}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
+                class="h-8 w-full border border-[#ced4da] bg-white px-2 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 uppercase"
             >
                 <option value="">TODOS LOS NIVELES</option>
                 {#each formData.educational_levels as level (level.id)}
@@ -102,14 +102,14 @@
 
         <!-- Classroom -->
         <div>
-            <label for="filter-classroom" class="block text-xs font-semibold text-neutral-600 mb-1.5 dark:text-neutral-300">
+            <label for="filter-classroom" class="block text-xs font-semibold text-[#4c4c4c] mb-1 dark:text-neutral-300">
                 Aula / Grado
             </label>
             <select
                 id="filter-classroom"
                 bind:value={selectedClassroomId}
                 onchange={applyFilters}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
+                class="h-8 w-full border border-[#ced4da] bg-white px-2 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 uppercase"
             >
                 <option value="">TODAS LAS AULAS</option>
                 {#each availableClassrooms() as classroom (classroom.id)}
@@ -122,14 +122,14 @@
 
         <!-- School Year -->
         <div>
-            <label for="filter-year" class="block text-xs font-semibold text-neutral-600 mb-1.5 dark:text-neutral-300">
+            <label for="filter-year" class="block text-xs font-semibold text-[#4c4c4c] mb-1 dark:text-neutral-300">
                 Año Escolar
             </label>
             <select
                 id="filter-year"
                 bind:value={selectedYearId}
                 onchange={applyFilters}
-                class="h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
+                class="h-8 w-full border border-[#ced4da] bg-white px-2 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 uppercase"
             >
                 <option value="">TODOS LOS AÑOS</option>
                 {#each formData.school_years as year (year.id)}
@@ -142,15 +142,15 @@
 
         <!-- Status & Actions -->
         <div>
-            <label for="filter-status" class="block text-xs font-semibold text-neutral-600 mb-1.5 dark:text-neutral-300">
+            <label for="filter-status" class="block text-xs font-semibold text-[#4c4c4c] mb-1 dark:text-neutral-300">
                 Estado
             </label>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
                 <select
                     id="filter-status"
                     bind:value={selectedStatus}
                     onchange={applyFilters}
-                    class="h-9 flex-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 uppercase"
+                    class="h-8 flex-1 border border-[#ced4da] bg-white px-2 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 uppercase"
                 >
                     <option value="">TODOS</option>
                     <option value="ACTIVE">ACTIVOS</option>
@@ -162,7 +162,7 @@
                     type="button"
                     onclick={reset}
                     title="Limpiar filtros"
-                    class="flex h-9 size-9 items-center justify-center rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                    class="flex h-8 w-8 items-center justify-center border border-[#ced4da] bg-[#f8f9fa] text-[#6c757d] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                 >
                     <RotateCcw class="size-3.5" />
                 </button>

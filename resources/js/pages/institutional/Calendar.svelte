@@ -22,6 +22,7 @@
     import List from '@lucide/svelte/icons/list';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Plus from '@lucide/svelte/icons/plus';
+    import Sun from '@lucide/svelte/icons/sun';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
@@ -53,6 +54,7 @@
         month,
         year,
         allEvents = [],
+        vacationEvents: serverVacationEvents = [],
         monthEvents = [],
         eventTypes = [],
         scopes = [],
@@ -64,6 +66,7 @@
         month: number;
         year: number;
         allEvents: SchoolCalendarEvent[];
+        vacationEvents?: SchoolCalendarEvent[];
         monthEvents: SchoolCalendarEvent[];
         eventTypes: EventTypeOption[];
         scopes: ScopeOption[];
@@ -95,6 +98,7 @@
     ];
 
     const weekDayHeaders = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
     const pageError = $derived(
         (page.props.errors as Record<string, string> | undefined)?.error ?? null,
@@ -103,15 +107,226 @@
     const selectedSchoolYear = $derived(
         schoolYears.find((sy) => sy.id === selectedYearId) ?? null,
     );
+    const isArchivedYear = $derived(selectedSchoolYear?.status === 'ARCHIVED');
+    const canModifyCalendar = $derived(Boolean(calendar && !isArchivedYear));
 
     const activeEventTypeFilter = $derived(String(filters.event_type ?? ''));
     const activeScopeFilter = $derived(String(filters.scope ?? ''));
 
     let viewMode = $state<'grid' | 'list'>('grid');
+    let selectedDate = $state<string | null>(null);
     let showEventModal = $state<boolean>(false);
+    let showVacationModal = $state<boolean>(false);
     let editingEvent = $state<SchoolCalendarEvent | null>(null);
+    let editingVacation = $state<SchoolCalendarEvent | null>(null);
     let deletingEvent = $state<SchoolCalendarEvent | null>(null);
     let isDeleting = $state<boolean>(false);
+
+    const vacationForm = useForm(() => ({
+        school_calendar_id: calendar?.id ?? 0,
+        title: '',
+        description: '',
+        event_type: 'VACATION' as CalendarEventType,
+        scope: 'INSTITUTIONAL' as HolidayScope,
+        start_date: '',
+        end_date: '',
+        is_all_day: true,
+        start_time: '',
+        end_time: '',
+        affects_attendance: true,
+    }));
+
+    const yearMinDate = $derived(
+        selectedSchoolYear?.starts_at?.substring(0, 10) ?? `${year}-01-01`,
+    );
+    const yearMaxDate = $derived(
+        selectedSchoolYear?.ends_at?.substring(0, 10) ?? `${year}-12-31`,
+    );
+
+    const vacationEvents = $derived(
+        (serverVacationEvents.length > 0
+            ? serverVacationEvents
+            : allEvents.filter((ev) => ev.event_type === 'VACATION')
+        ).toSorted((a, b) => a.start_date.localeCompare(b.start_date)),
+    );
+
+    function countDateRangeDays(
+        startStr: string,
+        endStr: string,
+    ): { totalDays: number; businessDays: number } {
+        if (!startStr || !endStr || endStr < startStr) {
+            return { totalDays: 0, businessDays: 0 };
+        }
+        const [sy, sm, sd] = startStr.substring(0, 10).split('-').map(Number);
+        const [ey, em, ed] = endStr.substring(0, 10).split('-').map(Number);
+        const cur = new Date(sy, sm - 1, sd);
+        const end = new Date(ey, em - 1, ed);
+        let totalDays = 0;
+        let businessDays = 0;
+        while (cur <= end) {
+            totalDays++;
+            const dow = cur.getDay();
+            if (dow !== 0 && dow !== 6) {
+                businessDays++;
+            }
+            cur.setDate(cur.getDate() + 1);
+        }
+        return { totalDays, businessDays };
+    }
+
+    const vacationSummary = $derived.by(() => {
+        const allDates = new Set<string>();
+        const businessDates = new Set<string>();
+        for (const vac of vacationEvents) {
+            const startStr = vac.start_date.substring(0, 10);
+            const endStr = vac.end_date.substring(0, 10);
+            if (!startStr || !endStr || endStr < startStr) continue;
+            const [sy, sm, sd] = startStr.split('-').map(Number);
+            const [ey, em, ed] = endStr.split('-').map(Number);
+            const cur = new Date(sy, sm - 1, sd);
+            const end = new Date(ey, em - 1, ed);
+            while (cur <= end) {
+                const key = getLocalDateString(cur);
+                allDates.add(key);
+                const dow = cur.getDay();
+                if (dow !== 0 && dow !== 6) {
+                    businessDates.add(key);
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+        }
+        return {
+            totalDays: allDates.size,
+            businessDays: businessDates.size,
+        };
+    });
+
+    const vacationFormDays = $derived(
+        countDateRangeDays(vacationForm.start_date, vacationForm.end_date),
+    );
+
+    function clampDateToSchoolYear(dateStr: string): string {
+        if (dateStr < yearMinDate) return yearMinDate;
+        if (dateStr > yearMaxDate) return yearMaxDate;
+        return dateStr;
+    }
+
+    function resetVacationForm() {
+        editingVacation = null;
+        vacationForm.clearErrors();
+        const defaultStart = clampDateToSchoolYear(`${year}-07-20`);
+        const defaultEnd = clampDateToSchoolYear(`${year}-07-31`);
+        vacationForm.school_calendar_id = calendar?.id ?? 0;
+        vacationForm.title = '';
+        vacationForm.description = '';
+        vacationForm.event_type = 'VACATION';
+        vacationForm.scope = 'INSTITUTIONAL';
+        vacationForm.start_date = defaultStart;
+        vacationForm.end_date =
+            defaultEnd >= defaultStart ? defaultEnd : defaultStart;
+        vacationForm.is_all_day = true;
+        vacationForm.start_time = '';
+        vacationForm.end_time = '';
+        vacationForm.affects_attendance = true;
+    }
+
+    function openVacationModal(vac?: SchoolCalendarEvent) {
+        if (!canModifyCalendar || !calendar) return;
+        if (vac) {
+            editingVacation = vac;
+            vacationForm.clearErrors();
+            vacationForm.school_calendar_id = vac.school_calendar_id;
+            vacationForm.title = vac.title;
+            vacationForm.description = vac.description ?? '';
+            vacationForm.event_type = 'VACATION';
+            vacationForm.scope = vac.scope ?? 'INSTITUTIONAL';
+            vacationForm.start_date = vac.start_date.substring(0, 10);
+            vacationForm.end_date = vac.end_date.substring(0, 10);
+            vacationForm.is_all_day = true;
+            vacationForm.start_time = '';
+            vacationForm.end_time = '';
+            vacationForm.affects_attendance = vac.affects_attendance;
+        } else {
+            resetVacationForm();
+        }
+        showVacationModal = true;
+    }
+
+    function applyVacationPreset(
+        preset: 'midyear' | 'may' | 'october',
+    ) {
+        const y = selectedSchoolYear
+            ? Number(selectedSchoolYear.starts_at.substring(0, 4))
+            : year;
+        editingVacation = null;
+        vacationForm.clearErrors();
+        vacationForm.school_calendar_id = calendar?.id ?? 0;
+        vacationForm.event_type = 'VACATION';
+        vacationForm.scope = 'INSTITUTIONAL';
+        vacationForm.is_all_day = true;
+        vacationForm.affects_attendance = true;
+
+        if (preset === 'midyear') {
+            vacationForm.title = `Vacaciones de Medio Año ${y}`;
+            vacationForm.description =
+                'Receso escolar institucional de medio año (Fiestas Patrias)';
+            vacationForm.start_date = clampDateToSchoolYear(`${y}-07-20`);
+            vacationForm.end_date = clampDateToSchoolYear(`${y}-07-31`);
+        } else if (preset === 'may') {
+            vacationForm.title = `Receso Escolar de Mayo ${y}`;
+            vacationForm.description =
+                'Semana de gestión y descanso estudiantil del primer bimestre';
+            vacationForm.start_date = clampDateToSchoolYear(`${y}-05-18`);
+            vacationForm.end_date = clampDateToSchoolYear(`${y}-05-22`);
+        } else {
+            vacationForm.title = `Receso Escolar de Octubre ${y}`;
+            vacationForm.description =
+                'Semana de gestión y descanso estudiantil del tercer bimestre';
+            vacationForm.start_date = clampDateToSchoolYear(`${y}-10-12`);
+            vacationForm.end_date = clampDateToSchoolYear(`${y}-10-16`);
+        }
+
+        if (vacationForm.end_date < vacationForm.start_date) {
+            vacationForm.end_date = vacationForm.start_date;
+        }
+    }
+
+    function handleVacationStartChange(e: Event) {
+        const val = (e.currentTarget as HTMLInputElement).value;
+        vacationForm.start_date = val;
+        if (!vacationForm.end_date || vacationForm.end_date < val) {
+            vacationForm.end_date = val;
+        }
+    }
+
+    function handleSaveVacation(e: Event) {
+        e.preventDefault();
+        if (editingVacation) {
+            vacationForm.put(
+                toUrl(
+                    institutionalRoutes.calendar.events.update({
+                        event: editingVacation.id,
+                    }),
+                ),
+                {
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        resetVacationForm();
+                    },
+                },
+            );
+        } else {
+            vacationForm.post(
+                toUrl(institutionalRoutes.calendar.events.store()),
+                {
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        resetVacationForm();
+                    },
+                },
+            );
+        }
+    }
 
     const eventForm = useForm(() => ({
         school_calendar_id: calendar?.id ?? 0,
@@ -158,37 +373,198 @@
         }
     }
 
-    const daysInMonth = $derived(new Date(year, month, 0).getDate());
-    const firstDayIndex = $derived(
-        (new Date(year, month - 1, 1).getDay() + 6) % 7,
-    );
-    const trailingBlanks = $derived(
-        (7 - ((firstDayIndex + daysInMonth) % 7)) % 7,
+    function getEventDayCellClass(type: string): string {
+        switch (type) {
+            case 'HOLIDAY':
+                return 'bg-rose-100 text-rose-900 font-bold border-b-2 border-b-rose-600 dark:bg-rose-950/70 dark:text-rose-200';
+            case 'VACATION':
+                return 'bg-[#d9f3f2] text-[#006664] font-bold border-b-2 border-b-[#00A09D] dark:bg-teal-950/70 dark:text-teal-200';
+            case 'SUSPENSION':
+                return 'bg-[#efe6ec] text-[#5D3D54] font-bold border-b-2 border-b-[#714B67] dark:bg-purple-950/70 dark:text-purple-200';
+            case 'SCHOOL_START':
+            case 'SCHOOL_END':
+                return 'bg-emerald-100 text-emerald-900 font-bold border-b-2 border-b-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-200';
+            case 'NON_WORKING_DAY':
+                return 'bg-amber-100 text-amber-900 font-bold border-b-2 border-b-amber-500 dark:bg-amber-950/70 dark:text-amber-200';
+            default:
+                return 'bg-blue-100 text-blue-900 font-bold border-b-2 border-b-blue-600 dark:bg-blue-950/70 dark:text-blue-200';
+        }
+    }
+
+    interface PeruHoliday {
+        date: string;
+        title: string;
+    }
+
+    function getEasterSunday(targetYear: number): Date {
+        const a = targetYear % 19;
+        const b = Math.floor(targetYear / 100);
+        const c = targetYear % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const easterMonth = Math.floor((h + l - 7 * m + 114) / 31);
+        const easterDay = ((h + l - 7 * m + 114) % 31) + 1;
+        return new Date(targetYear, easterMonth - 1, easterDay);
+    }
+
+    function getPeruNationalHolidays(targetYear: number): PeruHoliday[] {
+        const easter = getEasterSunday(targetYear);
+        const maundyThursday = new Date(easter);
+        maundyThursday.setDate(easter.getDate() - 3);
+        const goodFriday = new Date(easter);
+        goodFriday.setDate(easter.getDate() - 2);
+
+        const list: PeruHoliday[] = [
+            { date: `${targetYear}-01-01`, title: 'Año Nuevo' },
+            {
+                date: getLocalDateString(maundyThursday),
+                title: 'Jueves Santo',
+            },
+            {
+                date: getLocalDateString(goodFriday),
+                title: 'Viernes Santo',
+            },
+            { date: `${targetYear}-05-01`, title: 'Día del Trabajo' },
+            {
+                date: `${targetYear}-06-07`,
+                title: 'Batalla de Arica y Día de la Bandera',
+            },
+            { date: `${targetYear}-06-29`, title: 'San Pedro y San Pablo' },
+            {
+                date: `${targetYear}-07-23`,
+                title: 'Día de la Fuerza Aérea del Perú',
+            },
+            {
+                date: `${targetYear}-07-28`,
+                title: 'Fiestas Patrias (Independencia del Perú)',
+            },
+            { date: `${targetYear}-07-29`, title: 'Fiestas Patrias' },
+            { date: `${targetYear}-08-06`, title: 'Batalla de Junín' },
+            { date: `${targetYear}-08-30`, title: 'Santa Rosa de Lima' },
+            { date: `${targetYear}-10-08`, title: 'Combate de Angamos' },
+            { date: `${targetYear}-11-01`, title: 'Día de Todos los Santos' },
+            { date: `${targetYear}-12-08`, title: 'Inmaculada Concepción' },
+            { date: `${targetYear}-12-09`, title: 'Batalla de Ayacucho' },
+            { date: `${targetYear}-12-25`, title: 'Navidad' },
+        ];
+
+        return list.sort((x, y) => x.date.localeCompare(y.date));
+    }
+
+    function toDateKey(value?: string | null): string {
+        return value ? value.substring(0, 10) : '';
+    }
+
+    function isDateInSchoolYear(dateStr: string): boolean {
+        return dateStr >= yearMinDate && dateStr <= yearMaxDate;
+    }
+
+    const shouldShowPeruHolidays = $derived(
+        (!activeEventTypeFilter || activeEventTypeFilter === 'HOLIDAY') &&
+            (!activeScopeFilter || activeScopeFilter === 'NATIONAL'),
     );
 
-    function formatDayDateStr(dayNumber: number): string {
-        return `${year}-${String(month).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
+    const peruHolidays = $derived(
+        shouldShowPeruHolidays ? getPeruNationalHolidays(year) : [],
+    );
+    const peruHolidaysByDate = $derived(
+        new Map(peruHolidays.map((h) => [h.date, h])),
+    );
+
+    interface YearMonthData {
+        monthNumber: number;
+        name: string;
+        daysInMonth: number;
+        firstDayIndex: number;
+        trailingBlanks: number;
+        events: SchoolCalendarEvent[];
+        extraPeruHolidays: PeruHoliday[];
+        totalItemsCount: number;
+    }
+
+    function formatYearMonthDay(
+        targetYear: number,
+        targetMonth: number,
+        dayNumber: number,
+    ): string {
+        return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
     }
 
     function getEventsForDate(dateStr: string): SchoolCalendarEvent[] {
-        return monthEvents.filter(
-            (ev) => ev.start_date <= dateStr && ev.end_date >= dateStr,
-        );
+        return allEvents.filter((ev) => {
+            const start = toDateKey(ev.start_date);
+            const end = toDateKey(ev.end_date);
+            return start <= dateStr && end >= dateStr;
+        });
     }
+
+    const yearMonths = $derived.by((): YearMonthData[] => {
+        return monthNames.map((name, idx) => {
+            const monthNumber = idx + 1;
+            const daysInMonth = new Date(year, monthNumber, 0).getDate();
+            const firstDayIndex =
+                (new Date(year, monthNumber - 1, 1).getDay() + 6) % 7;
+            const trailingBlanks =
+                (7 - ((firstDayIndex + daysInMonth) % 7)) % 7;
+            const monthStart = formatYearMonthDay(year, monthNumber, 1);
+            const monthEnd = formatYearMonthDay(year, monthNumber, daysInMonth);
+            const events = allEvents.filter((ev) => {
+                const start = toDateKey(ev.start_date);
+                const end = toDateKey(ev.end_date);
+                return start <= monthEnd && end >= monthStart;
+            });
+            const extraPeruHolidays = peruHolidays.filter(
+                (h) =>
+                    h.date >= monthStart &&
+                    h.date <= monthEnd &&
+                    !events.some((ev) => {
+                        const start = toDateKey(ev.start_date);
+                        const end = toDateKey(ev.end_date);
+                        return start <= h.date && end >= h.date;
+                    }),
+            );
+            return {
+                monthNumber,
+                name,
+                daysInMonth,
+                firstDayIndex,
+                trailingBlanks,
+                events,
+                extraPeruHolidays,
+                totalItemsCount: events.length + extraPeruHolidays.length,
+            };
+        });
+    });
+
+    const selectedDateEvents = $derived(
+        selectedDate ? getEventsForDate(selectedDate) : [],
+    );
+    const selectedDatePeruHoliday = $derived(
+        selectedDate ? (peruHolidaysByDate.get(selectedDate) ?? null) : null,
+    );
 
     function visitCalendar(params: {
         school_year_id?: number;
         month?: number;
-        year?: number;
+        year?: number | null;
         event_type?: string;
         scope?: string;
     }) {
+        const nextYear =
+            params.year === null ? undefined : (params.year ?? year);
         router.get(
             toUrl(institutionalRoutes.calendar.index()),
             {
                 school_year_id: params.school_year_id ?? selectedYearId,
                 month: params.month ?? month,
-                year: params.year ?? year,
+                year: nextYear,
                 event_type:
                     (params.event_type !== undefined
                         ? params.event_type
@@ -202,51 +578,69 @@
         );
     }
 
-    function navigateMonth(delta: number) {
-        let newMonth = month + delta;
-        let newYear = year;
-        if (newMonth < 1) {
-            newMonth = 12;
-            newYear--;
-        } else if (newMonth > 12) {
-            newMonth = 1;
-            newYear++;
-        }
-        visitCalendar({ month: newMonth, year: newYear });
+    function navigateYear(delta: number) {
+        selectedDate = null;
+        visitCalendar({ year: year + delta });
     }
 
     function goToToday() {
         const now = new Date();
-        visitCalendar({
-            month: now.getMonth() + 1,
-            year: now.getFullYear(),
-        });
+        const targetMonth = now.getMonth() + 1;
+        const maxDayInYear = new Date(year, targetMonth, 0).getDate();
+        const targetDay = Math.min(now.getDate(), maxDayInYear);
+        selectedDate = formatYearMonthDay(year, targetMonth, targetDay);
+
+        if (typeof document !== 'undefined') {
+            document
+                .getElementById(`calendar-month-${targetMonth}`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     }
 
-    function openCreateEvent(defaultDate?: string) {
-        if (!calendar) return;
+    function handleDayClick(
+        dateStr: string,
+        dayEvents: SchoolCalendarEvent[],
+        peruHoliday: PeruHoliday | null,
+    ) {
+        selectedDate = dateStr;
+        if (
+            dayEvents.length === 0 &&
+            !peruHoliday &&
+            canModifyCalendar &&
+            isDateInSchoolYear(dateStr)
+        ) {
+            openCreateEvent(dateStr);
+        }
+    }
+
+    function openCreateEvent(
+        defaultDate?: string,
+        prefill?: {
+            title?: string;
+            description?: string;
+            event_type?: CalendarEventType;
+            scope?: HolidayScope;
+        },
+    ) {
+        if (!canModifyCalendar || !calendar) return;
         editingEvent = null;
         eventForm.clearErrors();
 
         let initialDate = defaultDate || todayLocal;
-        if (!defaultDate && selectedSchoolYear) {
-            if (
-                initialDate < selectedSchoolYear.starts_at ||
-                initialDate > selectedSchoolYear.ends_at
-            ) {
-                initialDate = selectedSchoolYear.starts_at.substring(0, 10);
-            }
+        if (initialDate < yearMinDate || initialDate > yearMaxDate) {
+            initialDate = clampDateToSchoolYear(initialDate);
         }
 
         const defaultType =
             eventTypes.find((et) => et.value === 'HOLIDAY') ?? eventTypes[0];
 
         eventForm.school_calendar_id = calendar.id;
-        eventForm.title = '';
-        eventForm.description = '';
-        eventForm.event_type = (defaultType?.value ??
+        eventForm.title = prefill?.title ?? '';
+        eventForm.description = prefill?.description ?? '';
+        eventForm.event_type = (prefill?.event_type ??
+            defaultType?.value ??
             'HOLIDAY') as CalendarEventType;
-        eventForm.scope = 'NATIONAL';
+        eventForm.scope = prefill?.scope ?? 'NATIONAL';
         eventForm.start_date = initialDate;
         eventForm.end_date = initialDate;
         eventForm.is_all_day = true;
@@ -259,6 +653,7 @@
     }
 
     function openEditEvent(ev: SchoolCalendarEvent) {
+        if (!canModifyCalendar) return;
         editingEvent = ev;
         eventForm.clearErrors();
         eventForm.school_calendar_id = ev.school_calendar_id;
@@ -331,20 +726,24 @@
 
     function confirmDeleteEvent() {
         if (!deletingEvent) return;
+        const targetId = deletingEvent.id;
         isDeleting = true;
         router.delete(
             toUrl(
                 institutionalRoutes.calendar.events.destroy({
-                    event: deletingEvent.id,
+                    event: targetId,
                 }),
             ),
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    deletingEvent = null;
+                    if (editingVacation?.id === targetId) {
+                        resetVacationForm();
+                    }
                 },
                 onFinish: () => {
                     isDeleting = false;
+                    deletingEvent = null;
                 },
             },
         );
@@ -352,13 +751,15 @@
 
     const upcomingEvents = $derived(
         allEvents
-            .filter((ev) => ev.end_date >= todayLocal)
-            .sort((a, b) => a.start_date.localeCompare(b.start_date))
+            .filter((ev) => toDateKey(ev.end_date) >= todayLocal)
+            .sort((a, b) =>
+                toDateKey(a.start_date).localeCompare(toDateKey(b.start_date)),
+            )
             .slice(0, 6),
     );
 </script>
 
-<AppHead title="Calendario Escolar - {monthNames[month - 1]} {year}" />
+<AppHead title="Calendario Escolar - {year}" />
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950">
     <!-- Odoo 13 Control Panel -->
@@ -374,7 +775,7 @@
                 </h1>
                 <span class="text-[#adb5bd]">/</span>
                 <span class="font-semibold text-[#714B67] dark:text-purple-300">
-                    {monthNames[month - 1]} {year}
+                    {year}
                 </span>
             </div>
 
@@ -387,6 +788,7 @@
                             school_year_id: Number(
                                 (e.currentTarget as HTMLSelectElement).value,
                             ),
+                            year: null,
                         })}
                     class="border border-[#ced4da] bg-white px-2.5 py-1 text-xs font-medium text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
@@ -406,11 +808,21 @@
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
-                    disabled={!calendar}
+                    disabled={!canModifyCalendar}
                     onclick={() => openCreateEvent()}
                     class="bg-[#00A09D] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-50"
                 >
                     Crear
+                </button>
+
+                <button
+                    type="button"
+                    disabled={!canModifyCalendar}
+                    onclick={() => openVacationModal()}
+                    class="inline-flex items-center gap-1.5 border border-[#00A09D] bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#00A09D] hover:bg-[#e6f6f5] disabled:opacity-50 dark:bg-neutral-800 dark:text-teal-400 dark:hover:bg-teal-950/50"
+                >
+                    <Sun class="h-3.5 w-3.5" />
+                    <span>Vacaciones</span>
                 </button>
 
                 <div
@@ -418,8 +830,8 @@
                 >
                     <button
                         type="button"
-                        onclick={() => navigateMonth(-1)}
-                        aria-label="Mes anterior"
+                        onclick={() => navigateYear(-1)}
+                        aria-label="Año anterior"
                         class="flex h-7 w-7 items-center justify-center bg-white text-[#4c4c4c] hover:bg-[#f8f9fa] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <ChevronLeft class="h-3.5 w-3.5" />
@@ -433,8 +845,8 @@
                     </button>
                     <button
                         type="button"
-                        onclick={() => navigateMonth(1)}
-                        aria-label="Mes siguiente"
+                        onclick={() => navigateYear(1)}
+                        aria-label="Año siguiente"
                         class="flex h-7 w-7 items-center justify-center bg-white text-[#4c4c4c] hover:bg-[#f8f9fa] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <ChevronRight class="h-3.5 w-3.5" />
@@ -504,6 +916,18 @@
         </div>
     </div>
 
+    {#if isArchivedYear}
+        <div
+            class="shrink-0 flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 md:px-6 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
+        >
+            <AlertCircle class="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+                El año escolar <strong>{selectedSchoolYear?.name}</strong> está
+                archivado (modo histórico de solo lectura).
+            </span>
+        </div>
+    {/if}
+
     {#if pageError}
         <div
             role="alert"
@@ -523,79 +947,212 @@
             class="min-h-0 bg-white lg:col-span-9 lg:overflow-y-auto lg:border-r lg:border-[#dee2e6] dark:bg-neutral-900 dark:lg:border-neutral-800"
         >
             {#if viewMode === 'grid'}
-                <!-- Weekday Header -->
+                <!-- Annual 12-Month Grid -->
                 <div
-                    class="grid grid-cols-7 border-b border-[#dee2e6] bg-[#f8f9fa] text-center text-[11px] font-bold uppercase text-[#6c757d] dark:border-neutral-800 dark:bg-neutral-800/80"
+                    class="grid grid-cols-1 gap-3 bg-[#f8f9fa] p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 md:p-4 dark:bg-neutral-950"
                 >
-                    {#each weekDayHeaders as wd (wd)}
-                        <div class="py-2">{wd}</div>
-                    {/each}
-                </div>
-
-                <!-- Month Grid -->
-                <div
-                    class="grid grid-cols-7 divide-x divide-y divide-[#eceef0] dark:divide-neutral-800"
-                >
-                    {#each Array.from({ length: firstDayIndex }) as _, i (i)}
-                        <div
-                            class="min-h-[96px] bg-[#fafafa] dark:bg-neutral-950/40"
-                        ></div>
-                    {/each}
-
-                    {#each Array.from({ length: daysInMonth }, (_, i) => i + 1) as day (day)}
-                        {@const dateStr = formatDayDateStr(day)}
-                        {@const dayEvents = getEventsForDate(dateStr)}
-                        {@const isToday = dateStr === todayLocal}
-                        <div
-                            class="group relative min-h-[96px] p-1.5 transition-colors hover:bg-[#f8f9fa] dark:hover:bg-neutral-800/30"
+                    {#each yearMonths as m (m.monthNumber)}
+                        <section
+                            id="calendar-month-{m.monthNumber}"
+                            class="flex flex-col border border-[#dee2e6] bg-white dark:border-neutral-800 dark:bg-neutral-900"
                         >
-                            <div class="flex items-center justify-between">
-                                <span
-                                    class="inline-flex h-6 w-6 items-center justify-center text-xs font-semibold {isToday
-                                        ? 'bg-[#714B67] text-white'
-                                        : 'text-[#4c4c4c] dark:text-neutral-300'}"
-                                >
-                                    {day}
-                                </span>
-                                {#if calendar}
+                            <!-- Month Header -->
+                            <div
+                                class="flex items-center justify-between border-b border-[#dee2e6] bg-[#f8f9fa] px-2.5 py-1.5 dark:border-neutral-800 dark:bg-neutral-800/80"
+                            >
+                                <div class="flex items-center gap-1.5">
+                                    <h2
+                                        class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-100"
+                                    >
+                                        {m.name}
+                                    </h2>
+                                    {#if m.totalItemsCount > 0}
+                                        <span
+                                            class="bg-[#e6f6f5] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#007a78] dark:bg-teal-950 dark:text-teal-300"
+                                        >
+                                            {m.totalItemsCount}
+                                        </span>
+                                    {/if}
+                                </div>
+                                {#if canModifyCalendar}
                                     <button
                                         type="button"
-                                        onclick={() => openCreateEvent(dateStr)}
-                                        aria-label="Agregar evento el {dateStr}"
-                                        class="hidden h-5 w-5 items-center justify-center text-[#00A09D] hover:bg-[#e6f6f5] group-hover:inline-flex"
+                                        onclick={() =>
+                                            openCreateEvent(
+                                                clampDateToSchoolYear(
+                                                    formatYearMonthDay(
+                                                        year,
+                                                        m.monthNumber,
+                                                        1,
+                                                    ),
+                                                ),
+                                            )}
+                                        title="Agregar evento en {m.name}"
+                                        class="flex h-5 w-5 items-center justify-center text-[#6c757d] hover:bg-[#e6f6f5] hover:text-[#00A09D]"
                                     >
-                                        <Plus class="h-3 w-3" />
+                                        <Plus class="h-3.5 w-3.5" />
                                     </button>
                                 {/if}
                             </div>
 
-                            <div class="mt-1 space-y-1">
-                                {#each dayEvents.slice(0, 3) as ev (ev.id)}
+                            <!-- Weekday Mini-Headers -->
+                            <div
+                                class="grid grid-cols-7 border-b border-[#eceef0] bg-white text-center text-[10px] font-bold text-[#8f8f8f] dark:border-neutral-800 dark:bg-neutral-900"
+                            >
+                                {#each weekDayShort as wd, idx (idx)}
+                                    <div class="py-1">{wd}</div>
+                                {/each}
+                            </div>
+
+                            <!-- Month Days Grid -->
+                            <div
+                                class="grid grid-cols-7 divide-x divide-y divide-[#f1f3f5] dark:divide-neutral-800/80"
+                            >
+                                {#each Array.from({ length: m.firstDayIndex }) as _, i (i)}
+                                    <div
+                                        class="h-8 bg-[#fafafa] dark:bg-neutral-950/40"
+                                    ></div>
+                                {/each}
+
+                                {#each Array.from({ length: m.daysInMonth }, (_, i) => i + 1) as day (day)}
+                                    {@const dateStr = formatYearMonthDay(
+                                        year,
+                                        m.monthNumber,
+                                        day,
+                                    )}
+                                    {@const dayEvents =
+                                        getEventsForDate(dateStr)}
+                                    {@const peruHoliday =
+                                        peruHolidaysByDate.get(dateStr) ?? null}
+                                    {@const isToday = dateStr === todayLocal}
+                                    {@const isSelected =
+                                        selectedDate === dateStr}
+                                    {@const inSchoolYear =
+                                        isDateInSchoolYear(dateStr)}
+                                    {@const primaryEvent = dayEvents[0] ?? null}
+                                    {@const dayTooltip = [
+                                        ...dayEvents.map((ev) => ev.title),
+                                        ...(peruHoliday &&
+                                        !dayEvents.some((ev) =>
+                                            ev.title
+                                                .toLowerCase()
+                                                .includes(
+                                                    peruHoliday.title
+                                                        .toLowerCase()
+                                                        .split(' ')[0],
+                                                ),
+                                        )
+                                            ? [
+                                                  `Feriado Nacional (Perú): ${peruHoliday.title}`,
+                                              ]
+                                            : []),
+                                    ].join(' · ')}
                                     <button
                                         type="button"
-                                        onclick={() => openEditEvent(ev)}
-                                        class="block w-full truncate px-1.5 py-0.5 text-left text-[11px] font-medium {getEventRibbonClass(
-                                            ev.event_type,
-                                        )}"
+                                        onclick={() =>
+                                            handleDayClick(
+                                                dateStr,
+                                                dayEvents,
+                                                peruHoliday,
+                                            )}
+                                        title={dayTooltip ||
+                                            (!inSchoolYear
+                                                ? `${dateStr} (Fuera del periodo lectivo)`
+                                                : canModifyCalendar
+                                                  ? `Agregar evento el ${dateStr}`
+                                                  : dateStr)}
+                                        class="relative flex h-8 items-center justify-center text-[11px] tabular-nums transition-colors {isToday
+                                            ? 'bg-[#714B67] font-bold text-white'
+                                            : primaryEvent
+                                              ? getEventDayCellClass(
+                                                    primaryEvent.event_type,
+                                                )
+                                              : peruHoliday
+                                                ? getEventDayCellClass('HOLIDAY')
+                                                : inSchoolYear
+                                                  ? 'text-[#4c4c4c] hover:bg-[#f1f3f5] dark:text-neutral-300 dark:hover:bg-neutral-800'
+                                                  : 'text-[#adb5bd] opacity-55 hover:bg-[#f8f9fa] dark:text-neutral-600'} {isSelected
+                                            ? 'ring-2 ring-inset ring-[#00A09D]'
+                                            : ''}"
                                     >
-                                        {ev.title}
+                                        <span>{day}</span>
+                                        {#if dayEvents.length > 1 || (peruHoliday && dayEvents.length > 0)}
+                                            <span
+                                                class="absolute top-0.5 right-0.5 h-1.5 w-1.5 bg-rose-600"
+                                            ></span>
+                                        {/if}
                                     </button>
                                 {/each}
-                                {#if dayEvents.length > 3}
-                                    <span
-                                        class="block px-1 text-[10px] font-semibold text-[#714B67]"
-                                    >
-                                        +{dayEvents.length - 3} más
-                                    </span>
-                                {/if}
-                            </div>
-                        </div>
-                    {/each}
 
-                    {#each Array.from({ length: trailingBlanks }) as _, i (i)}
-                        <div
-                            class="min-h-[96px] bg-[#fafafa] dark:bg-neutral-950/40"
-                        ></div>
+                                {#each Array.from({ length: m.trailingBlanks }) as _, i (i)}
+                                    <div
+                                        class="h-8 bg-[#fafafa] dark:bg-neutral-950/40"
+                                    ></div>
+                                {/each}
+                            </div>
+
+                            <!-- Compact Month Events & National Holidays Preview -->
+                            {#if m.totalItemsCount > 0}
+                                {@const previewEvents = m.events.slice(0, 2)}
+                                {@const remainingSlots = Math.max(
+                                    0,
+                                    2 - previewEvents.length,
+                                )}
+                                {@const previewHolidays =
+                                    m.extraPeruHolidays.slice(
+                                        0,
+                                        remainingSlots,
+                                    )}
+                                <div
+                                    class="mt-auto space-y-1 border-t border-[#eceef0] bg-[#fcfcfc] p-2 dark:border-neutral-800 dark:bg-neutral-900/60"
+                                >
+                                    {#each previewEvents as ev (ev.id)}
+                                        <button
+                                            type="button"
+                                            onclick={() => openEditEvent(ev)}
+                                            class="flex w-full items-center justify-between gap-1.5 px-1.5 py-0.5 text-left text-[10px] font-medium {getEventRibbonClass(
+                                                ev.event_type,
+                                            )}"
+                                        >
+                                            <span class="truncate">
+                                                {ev.title}
+                                            </span>
+                                            <span
+                                                class="shrink-0 font-mono text-[9px] opacity-80"
+                                            >
+                                                {ev.start_date.substring(8, 10)}
+                                            </span>
+                                        </button>
+                                    {/each}
+                                    {#each previewHolidays as ph (ph.date)}
+                                        <button
+                                            type="button"
+                                            onclick={() =>
+                                                (selectedDate = ph.date)}
+                                            class="flex w-full items-center justify-between gap-1.5 px-1.5 py-0.5 text-left text-[10px] font-medium {getEventRibbonClass(
+                                                'HOLIDAY',
+                                            )}"
+                                        >
+                                            <span class="truncate">
+                                                {ph.title}
+                                            </span>
+                                            <span
+                                                class="shrink-0 font-mono text-[9px] opacity-80"
+                                            >
+                                                {ph.date.substring(8, 10)}
+                                            </span>
+                                        </button>
+                                    {/each}
+                                    {#if m.totalItemsCount > 2}
+                                        <p
+                                            class="px-1 text-[10px] font-semibold text-[#714B67]"
+                                        >
+                                            +{m.totalItemsCount - 2} más en {m.name}
+                                        </p>
+                                    {/if}
+                                </div>
+                            {/if}
+                        </section>
                     {/each}
                 </div>
             {:else}
@@ -659,26 +1216,32 @@
                                         {/if}
                                     </td>
                                     <td class="px-4 py-2.5 text-right">
-                                        <div
-                                            class="inline-flex items-center gap-1"
-                                        >
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    openEditEvent(ev)}
-                                                class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D]"
+                                        {#if canModifyCalendar}
+                                            <div
+                                                class="inline-flex items-center gap-1"
                                             >
-                                                <Pencil class="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    (deletingEvent = ev)}
-                                                class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600"
-                                            >
-                                                <Trash2 class="h-3.5 w-3.5" />
-                                            </button>
-                                        </div>
+                                                <button
+                                                    type="button"
+                                                    onclick={() =>
+                                                        openEditEvent(ev)}
+                                                    class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D]"
+                                                >
+                                                    <Pencil class="h-3.5 w-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onclick={() =>
+                                                        (deletingEvent = ev)}
+                                                    class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600"
+                                                >
+                                                    <Trash2 class="h-3.5 w-3.5" />
+                                                </button>
+                                            </div>
+                                        {:else}
+                                            <span class="text-[11px] text-[#8f8f8f]">
+                                                Solo lectura
+                                            </span>
+                                        {/if}
                                     </td>
                                 </tr>
                             {:else}
@@ -719,17 +1282,225 @@
                     </div>
                     <div class="flex justify-between">
                         <dt class="text-[#6c757d]">Eventos del Año</dt>
-                        <dd class="font-semibold text-[#212529] dark:text-white">
+                        <dd class="font-semibold text-[#00A09D]">
                             {allEvents.length}
                         </dd>
                     </div>
                     <div class="flex justify-between">
-                        <dt class="text-[#6c757d]">Eventos del Mes</dt>
-                        <dd class="font-semibold text-[#00A09D]">
-                            {monthEvents.length}
+                        <dt class="text-[#6c757d]">Feriados Nacionales (PE)</dt>
+                        <dd class="font-semibold text-rose-700 dark:text-rose-400">
+                            {peruHolidays.length}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-[#6c757d]">Días de Vacaciones</dt>
+                        <dd class="font-semibold text-[#007a78] dark:text-teal-400">
+                            {vacationSummary.businessDays} lectivos
                         </dd>
                     </div>
                 </dl>
+
+                <div
+                    class="mt-3 flex flex-wrap gap-2 border-t border-[#eceef0] pt-2.5 text-[10px] text-[#6c757d] dark:border-neutral-800"
+                >
+                    <span class="inline-flex items-center gap-1">
+                        <span class="h-2.5 w-2.5 bg-rose-600"></span> Feriado PE
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <span class="h-2.5 w-2.5 bg-[#00A09D]"></span> Vacaciones
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <span class="h-2.5 w-2.5 bg-[#714B67]"></span> Hoy
+                    </span>
+                </div>
+            </div>
+
+            {#if selectedDate}
+                <div
+                    class="border border-[#dee2e6] bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900"
+                >
+                    <div
+                        class="flex items-center justify-between border-b border-[#eceef0] pb-2 dark:border-neutral-800"
+                    >
+                        <h2
+                            class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-200"
+                        >
+                            {formatLocalDate(selectedDate)}
+                        </h2>
+                        <button
+                            type="button"
+                            onclick={() => (selectedDate = null)}
+                            class="text-[#6c757d] hover:text-[#212529]"
+                            aria-label="Cerrar detalle del día"
+                        >
+                            <X class="h-3.5 w-3.5" />
+                        </button>
+                    </div>
+
+                    {#if selectedDatePeruHoliday && selectedDateEvents.length === 0}
+                        <div
+                            class="mt-2.5 px-2.5 py-2 text-xs {getEventRibbonClass(
+                                'HOLIDAY',
+                            )}"
+                        >
+                            <p class="font-semibold">
+                                {selectedDatePeruHoliday.title}
+                            </p>
+                            <p class="mt-0.5 text-[10px] opacity-80">
+                                Feriado Nacional · Perú
+                            </p>
+                            {#if canModifyCalendar && isDateInSchoolYear(selectedDate)}
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        openCreateEvent(selectedDate!, {
+                                            title: selectedDatePeruHoliday.title,
+                                            description:
+                                                'Feriado nacional oficial del Perú',
+                                            event_type: 'HOLIDAY',
+                                            scope: 'NATIONAL',
+                                        })}
+                                    class="mt-2 bg-rose-700 px-2 py-1 text-[10px] font-semibold uppercase text-white hover:bg-rose-800"
+                                >
+                                    Registrar en calendario
+                                </button>
+                            {/if}
+                        </div>
+                    {/if}
+
+                    {#if selectedDateEvents.length === 0 && !selectedDatePeruHoliday}
+                        <p class="py-3 text-xs text-[#6c757d]">
+                            Sin eventos registrados en esta fecha.
+                        </p>
+                    {:else if selectedDateEvents.length > 0}
+                        <ul class="mt-2.5 space-y-2">
+                            {#each selectedDateEvents as ev (ev.id)}
+                                <li
+                                    class="flex items-start justify-between gap-2 px-2 py-1.5 text-xs {getEventRibbonClass(
+                                        ev.event_type,
+                                    )}"
+                                >
+                                    <button
+                                        type="button"
+                                        disabled={!canModifyCalendar}
+                                        onclick={() =>
+                                            canModifyCalendar &&
+                                            openEditEvent(ev)}
+                                        class="min-w-0 flex-1 text-left disabled:cursor-default"
+                                    >
+                                        <p class="truncate font-semibold">
+                                            {ev.title}
+                                        </p>
+                                        <p class="text-[10px] opacity-80">
+                                            {getEventTypeLabel(ev.event_type)}
+                                        </p>
+                                    </button>
+                                    {#if canModifyCalendar}
+                                        <button
+                                            type="button"
+                                            onclick={() => (deletingEvent = ev)}
+                                            aria-label="Eliminar evento"
+                                            class="p-0.5 opacity-70 hover:opacity-100"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                        </button>
+                                    {/if}
+                                </li>
+                            {/each}
+                        </ul>
+                    {/if}
+
+                    {#if canModifyCalendar && isDateInSchoolYear(selectedDate)}
+                        <button
+                            type="button"
+                            onclick={() => openCreateEvent(selectedDate!)}
+                            class="mt-3 w-full border border-[#ced4da] bg-[#f8f9fa] px-2.5 py-1.5 text-xs font-semibold text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        >
+                            + Agregar evento este día
+                        </button>
+                    {/if}
+                </div>
+            {/if}
+
+            <div
+                class="border border-[#dee2e6] bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-900"
+            >
+                <div
+                    class="flex items-center justify-between border-b border-[#eceef0] pb-2 dark:border-neutral-800"
+                >
+                    <h2
+                        class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-200"
+                    >
+                        Vacaciones Institucionales
+                    </h2>
+                    {#if canModifyCalendar}
+                        <button
+                            type="button"
+                            onclick={() => openVacationModal()}
+                            class="text-[11px] font-semibold text-[#00A09D] hover:underline"
+                        >
+                            Configurar
+                        </button>
+                    {/if}
+                </div>
+                {#if vacationEvents.length === 0}
+                    <p class="py-3 text-center text-xs text-[#6c757d]">
+                        No hay periodos de vacaciones configurados.
+                    </p>
+                {:else}
+                    <ul class="mt-2.5 space-y-2">
+                        {#each vacationEvents as vac (vac.id)}
+                            {@const counts = countDateRangeDays(
+                                vac.start_date,
+                                vac.end_date,
+                            )}
+                            <li
+                                class="flex items-start justify-between gap-2 bg-[#e6f6f5] px-2.5 py-2 text-xs text-[#007a78] border-l-2 border-l-[#00A09D] dark:bg-teal-950/60 dark:text-teal-200"
+                            >
+                                <button
+                                    type="button"
+                                    disabled={!canModifyCalendar}
+                                    onclick={() =>
+                                        canModifyCalendar &&
+                                        openVacationModal(vac)}
+                                    class="min-w-0 flex-1 text-left disabled:cursor-default"
+                                >
+                                    <p class="truncate font-semibold">
+                                        {vac.title}
+                                    </p>
+                                    <p class="text-[10px] opacity-85">
+                                        {formatLocalDate(vac.start_date)} – {formatLocalDate(
+                                            vac.end_date,
+                                        )}
+                                    </p>
+                                    <p class="mt-0.5 text-[10px] font-medium">
+                                        {counts.businessDays} días lectivos ({counts.totalDays}
+                                        cal.)
+                                    </p>
+                                </button>
+                                {#if canModifyCalendar}
+                                    <button
+                                        type="button"
+                                        onclick={() => (deletingEvent = vac)}
+                                        aria-label="Eliminar vacaciones"
+                                        class="p-0.5 opacity-70 hover:text-rose-600 hover:opacity-100"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5" />
+                                    </button>
+                                {/if}
+                            </li>
+                        {/each}
+                    </ul>
+                {/if}
+                {#if canModifyCalendar}
+                    <button
+                        type="button"
+                        onclick={() => openVacationModal()}
+                        class="mt-3 w-full border border-[#00A09D] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#00A09D] hover:bg-[#e6f6f5] dark:bg-neutral-800 dark:text-teal-400"
+                    >
+                        + Agregar periodo de vacaciones
+                    </button>
+                {/if}
             </div>
 
             <div
@@ -771,6 +1542,315 @@
     </div>
 </div>
 
+<!-- Odoo 13 Dialog: Configurar Vacaciones Institucionales -->
+{#if showVacationModal}
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <button
+            type="button"
+            tabindex="-1"
+            aria-label="Cerrar"
+            onclick={() => (showVacationModal = false)}
+            class="fixed inset-0 bg-black/45"
+        ></button>
+        <div
+            role="dialog"
+            aria-modal="true"
+            class="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+        >
+            <div
+                class="flex shrink-0 items-center justify-between border-b border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-800/80"
+            >
+                <div>
+                    <h3 class="text-sm font-bold text-[#212529] dark:text-white">
+                        Configurar Vacaciones Institucionales
+                    </h3>
+                    <p class="text-[11px] text-[#6c757d]">
+                        Año Escolar {selectedSchoolYear?.name ?? year} · Rango válido:
+                        {formatLocalDate(yearMinDate)} al {formatLocalDate(
+                            yearMaxDate,
+                        )}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onclick={() => (showVacationModal = false)}
+                >
+                    <X class="h-4 w-4 text-[#6c757d]" />
+                </button>
+            </div>
+
+            <div class="min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- Configured Vacation Periods -->
+                <div>
+                    <div class="mb-2 flex items-center justify-between">
+                        <h4
+                            class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Periodos Configurados ({vacationEvents.length})
+                        </h4>
+                        <span class="text-[11px] font-semibold text-[#007a78]">
+                            Total: {vacationSummary.businessDays} días lectivos ({vacationSummary.totalDays}
+                            calendario)
+                        </span>
+                    </div>
+
+                    {#if vacationEvents.length === 0}
+                        <div
+                            class="border border-dashed border-[#ced4da] bg-[#f8f9fa] px-4 py-4 text-center text-xs text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800/50"
+                        >
+                            Aún no has configurado días de vacaciones para este
+                            año escolar. Usa una plantilla rápida o completa el
+                            formulario inferior.
+                        </div>
+                    {:else}
+                        <div
+                            class="divide-y divide-[#eceef0] border border-[#dee2e6] dark:divide-neutral-800 dark:border-neutral-800"
+                        >
+                            {#each vacationEvents as vac (vac.id)}
+                                {@const counts = countDateRangeDays(
+                                    vac.start_date,
+                                    vac.end_date,
+                                )}
+                                <div
+                                    class="flex items-center justify-between gap-3 px-3 py-2 text-xs {editingVacation?.id ===
+                                    vac.id
+                                        ? 'bg-[#e6f6f5]/70 dark:bg-teal-950/40'
+                                        : 'bg-white dark:bg-neutral-900'}"
+                                >
+                                    <div class="min-w-0">
+                                        <p
+                                            class="truncate font-semibold text-[#212529] dark:text-white"
+                                        >
+                                            {vac.title}
+                                        </p>
+                                        <p class="text-[11px] text-[#6c757d]">
+                                            {formatLocalDate(vac.start_date)} – {formatLocalDate(
+                                                vac.end_date,
+                                            )} ·
+                                            <strong class="text-[#007a78]">
+                                                {counts.businessDays} días lectivos
+                                            </strong>
+                                            ({counts.totalDays} días cal.)
+                                        </p>
+                                    </div>
+                                    <div class="flex shrink-0 items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onclick={() => openVacationModal(vac)}
+                                            title="Editar periodo"
+                                            class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D]"
+                                        >
+                                            <Pencil class="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onclick={() => (deletingEvent = vac)}
+                                            title="Eliminar periodo"
+                                            class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            {/each}
+                        </div>
+                    {/if}
+                </div>
+
+                <!-- Create / Edit Vacation Form -->
+                <form
+                    onsubmit={handleSaveVacation}
+                    class="space-y-3.5 border-t border-[#dee2e6] pt-4 dark:border-neutral-800"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4
+                            class="text-xs font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            {editingVacation
+                                ? 'Editar Periodo de Vacaciones'
+                                : 'Nuevo Periodo de Vacaciones'}
+                        </h4>
+
+                        {#if !editingVacation}
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[10px] text-[#6c757d]">
+                                    Plantillas:
+                                </span>
+                                <button
+                                    type="button"
+                                    onclick={() => applyVacationPreset('may')}
+                                    class="border border-[#ced4da] bg-[#f8f9fa] px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                >
+                                    Receso Mayo
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => applyVacationPreset('midyear')}
+                                    class="border border-[#ced4da] bg-[#f8f9fa] px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                >
+                                    Medio Año (Jul)
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => applyVacationPreset('october')}
+                                    class="border border-[#ced4da] bg-[#f8f9fa] px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                >
+                                    Receso Octubre
+                                </button>
+                            </div>
+                        {/if}
+                    </div>
+
+                    <div>
+                        <label
+                            for="vac-title"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Nombre del Periodo *
+                        </label>
+                        <input
+                            id="vac-title"
+                            type="text"
+                            required
+                            placeholder="Ej. Vacaciones de Medio Año"
+                            bind:value={vacationForm.title}
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        />
+                        {#if vacationForm.errors.title}
+                            <p class="mt-1 text-xs text-rose-600">
+                                {vacationForm.errors.title}
+                            </p>
+                        {/if}
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="vac-start"
+                                class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                            >
+                                Fecha Inicio *
+                            </label>
+                            <input
+                                id="vac-start"
+                                type="date"
+                                required
+                                min={yearMinDate}
+                                max={yearMaxDate}
+                                value={vacationForm.start_date}
+                                oninput={handleVacationStartChange}
+                                class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            />
+                            {#if vacationForm.errors.start_date}
+                                <p class="mt-1 text-xs text-rose-600">
+                                    {vacationForm.errors.start_date}
+                                </p>
+                            {/if}
+                        </div>
+                        <div>
+                            <label
+                                for="vac-end"
+                                class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                            >
+                                Fecha Fin *
+                            </label>
+                            <input
+                                id="vac-end"
+                                type="date"
+                                required
+                                min={vacationForm.start_date || yearMinDate}
+                                max={yearMaxDate}
+                                bind:value={vacationForm.end_date}
+                                class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                            />
+                            {#if vacationForm.errors.end_date}
+                                <p class="mt-1 text-xs text-rose-600">
+                                    {vacationForm.errors.end_date}
+                                </p>
+                            {/if}
+                        </div>
+                    </div>
+
+                    {#if vacationFormDays.totalDays > 0}
+                        <div
+                            class="border-l-2 border-l-[#00A09D] bg-[#e6f6f5] px-3 py-2 text-xs text-[#007a78] dark:bg-teal-950/60 dark:text-teal-200"
+                        >
+                            Duración seleccionada:
+                            <strong>
+                                {vacationFormDays.totalDays} días calendario
+                            </strong>
+                            ({vacationFormDays.businessDays} días lectivos de lunes
+                            a viernes).
+                        </div>
+                    {/if}
+
+                    <div>
+                        <label
+                            for="vac-desc"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Descripción (opcional)
+                        </label>
+                        <textarea
+                            id="vac-desc"
+                            rows="2"
+                            bind:value={vacationForm.description}
+                            placeholder="Notas o resolución institucional del receso escolar..."
+                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+                        ></textarea>
+                    </div>
+
+                    <label
+                        class="flex items-center gap-2 text-xs text-[#4c4c4c] dark:text-neutral-300"
+                    >
+                        <input
+                            type="checkbox"
+                            bind:checked={vacationForm.affects_attendance}
+                            class="h-3.5 w-3.5 accent-[#00A09D]"
+                        />
+                        <span>
+                            Suspender control de asistencia durante estas
+                            vacaciones
+                        </span>
+                    </label>
+
+                    <div
+                        class="flex flex-wrap items-center gap-2 border-t border-[#dee2e6] pt-3.5 dark:border-neutral-800"
+                    >
+                        <button
+                            type="submit"
+                            disabled={vacationForm.processing}
+                            class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784] disabled:opacity-60"
+                        >
+                            {vacationForm.processing
+                                ? 'Guardando...'
+                                : editingVacation
+                                  ? 'Actualizar Vacaciones'
+                                  : 'Guardar Vacaciones'}
+                        </button>
+                        {#if editingVacation}
+                            <button
+                                type="button"
+                                onclick={resetVacationForm}
+                                class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa]"
+                            >
+                                Nuevo Periodo
+                            </button>
+                        {/if}
+                        <button
+                            type="button"
+                            onclick={() => (showVacationModal = false)}
+                            class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa]"
+                        >
+                            Cerrar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{/if}
+
 <!-- Odoo 13 Dialog: Evento -->
 {#if showEventModal}
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -811,6 +1891,11 @@
                         bind:value={eventForm.title}
                         class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                     />
+                    {#if eventForm.errors.title}
+                        <p class="mt-1 text-xs text-rose-600">
+                            {eventForm.errors.title}
+                        </p>
+                    {/if}
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -861,6 +1946,8 @@
                             id="ev-start"
                             type="date"
                             required
+                            min={yearMinDate}
+                            max={yearMaxDate}
                             value={eventForm.start_date}
                             onchange={handleStartDateChange}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
@@ -882,6 +1969,8 @@
                             id="ev-end"
                             type="date"
                             required
+                            min={eventForm.start_date || yearMinDate}
+                            max={yearMaxDate}
                             bind:value={eventForm.end_date}
                             class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
                         />
@@ -925,6 +2014,11 @@
                                 bind:value={eventForm.start_time}
                                 class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none"
                             />
+                            {#if eventForm.errors.start_time}
+                                <p class="mt-1 text-xs text-rose-600">
+                                    {eventForm.errors.start_time}
+                                </p>
+                            {/if}
                         </div>
                         <div>
                             <label
