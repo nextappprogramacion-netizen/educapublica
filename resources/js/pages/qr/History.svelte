@@ -22,23 +22,30 @@
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
     import QrHistoryTable from '@/components/qr/QrHistoryTable.svelte';
-    import type { PaginatedData, StudentQrCode } from '@/types';
+    import type {
+        PaginatedData,
+        SchoolShiftSummary,
+        StudentQrCode,
+    } from '@/types';
 
     let {
         records,
         filters = {},
+        shifts = [],
     }: {
         records: PaginatedData<StudentQrCode>;
         filters: Record<string, any>;
+        shifts?: SchoolShiftSummary[];
     } = $props();
 
     let search = $state(filters.search || '');
     let status = $state(filters.status || '');
+    let school_shift_id = $state(filters.school_shift_id || '');
     let from_date = $state(filters.from_date || '');
     let to_date = $state(filters.to_date || '');
 
     const hasActiveFilters = $derived(
-        Boolean(search || status || from_date || to_date),
+        Boolean(search || status || school_shift_id || from_date || to_date),
     );
 
     function applyFilters() {
@@ -47,6 +54,7 @@
             {
                 search: search || undefined,
                 status: status || undefined,
+                school_shift_id: school_shift_id || undefined,
                 from_date: from_date || undefined,
                 to_date: to_date || undefined,
             },
@@ -60,6 +68,7 @@
     function clearFilters() {
         search = '';
         status = '';
+        school_shift_id = '';
         from_date = '';
         to_date = '';
         router.get(qrRoutes.history(), {}, { preserveScroll: true });
@@ -109,6 +118,18 @@
                 class="h-8 w-full border border-[#ced4da] bg-white pl-8 pr-3 text-[13px] text-[#212529] placeholder:text-[#6c757d] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
             />
         </div>
+
+        <select
+            aria-label="Filtrar por turno"
+            bind:value={school_shift_id}
+            onchange={applyFilters}
+            class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+        >
+            <option value="">Turno: Todos</option>
+            {#each shifts as shift (shift.id)}
+                <option value={shift.id}>{shift.name}</option>
+            {/each}
+        </select>
 
         <select
             bind:value={status}

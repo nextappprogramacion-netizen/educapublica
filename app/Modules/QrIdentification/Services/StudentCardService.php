@@ -2,6 +2,7 @@
 
 namespace App\Modules\QrIdentification\Services;
 
+use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\Students\Models\Student;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfInstance;
@@ -23,8 +24,11 @@ class StudentCardService
         if (! $student->relationLoaded('currentEnrollment')) {
             $student->load([
                 'currentEnrollment.classroom.educationalLevel',
+                'currentEnrollment.classroom.shift',
                 'currentEnrollment.schoolYear',
             ]);
+        } else {
+            $student->currentEnrollment?->classroom?->loadMissing('shift');
         }
 
         if (! $student->relationLoaded('activeQrCode')) {
@@ -65,6 +69,7 @@ class StudentCardService
             'classroom_name' => $classroom->full_name ?? ($classroom ? "{$classroom->grade} - {$classroom->section}" : 'Aula no asignada'),
             'grade' => $classroom?->grade,
             'section' => $classroom?->section,
+            'shift_name' => $classroom?->shift?->name,
             'qr_base64' => $qrBase64,
             'photo_base64' => $photoBase64,
             'qr_code_id' => $student->activeQrCode?->id,
@@ -104,6 +109,14 @@ class StudentCardService
             $binary = Storage::disk('local')->get($pngPath);
 
             return 'data:image/png;base64,'.base64_encode($binary);
+        }
+
+        // Lazy vector cache for bulk-seeded credentials that do not yet have a rendered SVG file on disk
+        if (StudentQrCode::where('token_hash', $tokenHash)->exists()) {
+            $svg = $this->qrGenerator->generateSvgString($tokenHash);
+            Storage::disk('local')->put($svgPath, $svg);
+
+            return 'data:image/svg+xml;base64,'.base64_encode($svg);
         }
 
         return null;

@@ -3,12 +3,14 @@
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentStatusLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
@@ -316,4 +318,51 @@ test('enforces classroom capacity when assigning classroom to student', function
         'school_year_id' => $this->year->id,
     ]);
     $response2->assertSessionHasErrors(['classroom_id']);
+});
+
+test('loads classroom shift and filters students by school_shift_id', function () {
+    $this->actingAs($this->admin);
+
+    $morningShift = SchoolShift::firstOrCreate(
+        ['code' => 'MAN-STU'],
+        ['name' => 'Mañana', 'start_time' => '07:30', 'end_time' => '13:30', 'is_active' => true]
+    );
+    $afternoonShift = SchoolShift::firstOrCreate(
+        ['code' => 'TAR-STU'],
+        ['name' => 'Tarde', 'start_time' => '13:45', 'end_time' => '18:30', 'is_active' => true]
+    );
+
+    $this->classroom->update(['school_shift_id' => $morningShift->id]);
+
+    $afternoonClassroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => '1.º GRADO',
+        'section' => 'C',
+        'is_active' => true,
+    ]);
+
+    $this->post(route('students.store'), [
+        'first_name' => 'Valeria',
+        'last_name' => 'Mañana',
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+    ])->assertSessionHasNoErrors();
+
+    $this->post(route('students.store'), [
+        'first_name' => 'Joaquín',
+        'last_name' => 'Tarde',
+        'classroom_id' => $afternoonClassroom->id,
+        'school_year_id' => $this->year->id,
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('students.index', ['school_shift_id' => $morningShift->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('students/Index')
+            ->has('formData.shifts')
+            ->has('students.data', 1)
+            ->where('students.data.0.last_name', 'MAÑANA')
+            ->where('students.data.0.current_enrollment.classroom.shift.name', 'MAÑANA')
+        );
 });

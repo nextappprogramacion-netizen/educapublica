@@ -38,6 +38,7 @@ class StudentController extends Controller
             'code',
             'document_number',
             'educational_level_id',
+            'school_shift_id',
             'classroom_id',
             'school_year_id',
             'grade',
@@ -97,8 +98,10 @@ class StudentController extends Controller
 
         $student->load([
             'currentEnrollment.classroom.educationalLevel',
+            'currentEnrollment.classroom.shift',
             'currentEnrollment.schoolYear',
             'enrollments.classroom.educationalLevel',
+            'enrollments.classroom.shift',
             'enrollments.schoolYear',
             'statusLogs.changedBy',
         ]);
@@ -120,6 +123,7 @@ class StudentController extends Controller
 
         $student->load([
             'currentEnrollment.classroom.educationalLevel',
+            'currentEnrollment.classroom.shift',
             'currentEnrollment.schoolYear',
         ]);
 
@@ -166,6 +170,7 @@ class StudentController extends Controller
         $filters = $request->only([
             'search',
             'educational_level_id',
+            'school_shift_id',
             'classroom_id',
             'school_year_id',
             'status',

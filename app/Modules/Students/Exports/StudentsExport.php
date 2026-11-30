@@ -24,6 +24,7 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
         $query = Student::query()
             ->with([
                 'currentEnrollment.classroom.educationalLevel',
+                'currentEnrollment.classroom.shift',
                 'currentEnrollment.schoolYear',
             ]);
 
@@ -41,7 +42,7 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             $query->where('status', $this->filters['status']);
         }
 
-        if (! empty($this->filters['educational_level_id']) || ! empty($this->filters['classroom_id']) || ! empty($this->filters['school_year_id'])) {
+        if (! empty($this->filters['educational_level_id']) || ! empty($this->filters['classroom_id']) || ! empty($this->filters['school_year_id']) || ! empty($this->filters['school_shift_id'])) {
             $query->whereHas('enrollments', function ($eq) {
                 if (! empty($this->filters['school_year_id'])) {
                     $eq->where('school_year_id', $this->filters['school_year_id']);
@@ -49,9 +50,14 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 if (! empty($this->filters['classroom_id'])) {
                     $eq->where('classroom_id', $this->filters['classroom_id']);
                 }
-                if (! empty($this->filters['educational_level_id'])) {
+                if (! empty($this->filters['educational_level_id']) || ! empty($this->filters['school_shift_id'])) {
                     $eq->whereHas('classroom', function ($cq) {
-                        $cq->where('educational_level_id', $this->filters['educational_level_id']);
+                        if (! empty($this->filters['educational_level_id'])) {
+                            $cq->where('educational_level_id', $this->filters['educational_level_id']);
+                        }
+                        if (! empty($this->filters['school_shift_id'])) {
+                            $cq->where('school_shift_id', (int) $this->filters['school_shift_id']);
+                        }
                     });
                 }
             });
@@ -73,6 +79,7 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             'Nivel Educativo',
             'Grado',
             'Sección',
+            'Turno',
             'Año Escolar',
             'Teléfono',
             'Email',
@@ -106,6 +113,7 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             $level?->name ?? '',
             $classroom?->grade ?? '',
             $classroom?->section ?? '',
+            $classroom?->shift?->name ?? '',
             $schoolYear?->name ?? '',
             $student->phone ?? '',
             $student->email ?? '',

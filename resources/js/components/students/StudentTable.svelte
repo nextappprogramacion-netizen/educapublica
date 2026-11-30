@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
+    import Clock from '@lucide/svelte/icons/clock';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Pencil from '@lucide/svelte/icons/pencil';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -9,7 +10,7 @@
     import StudentAvatar from './StudentAvatar.svelte';
     import StudentStatusBadge from './StudentStatusBadge.svelte';
 
-    type SortColumn = 'student' | 'age' | 'classroom' | 'status';
+    type SortColumn = 'student' | 'age' | 'classroom' | 'shift' | 'status';
     type SortDirection = 'ascending' | 'descending';
 
     let {
@@ -90,6 +91,11 @@
                     : 'zzz';
                 return factor * textCollator.compare(cA, cB);
             }
+            if (sortColumn === 'shift') {
+                const sA = a.current_enrollment?.classroom?.shift?.name ?? 'zzz';
+                const sB = b.current_enrollment?.classroom?.shift?.name ?? 'zzz';
+                return factor * textCollator.compare(sA, sB);
+            }
             if (sortColumn === 'status') {
                 return (
                     factor *
@@ -165,6 +171,22 @@
                             class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
                         >
                             <span>Nivel y Aula</span>
+                            <span aria-hidden="true" class="sort-indicator"></span>
+                        </button>
+                    </th>
+                    <th
+                        scope="col"
+                        aria-sort={sortColumn === 'shift'
+                            ? sortDirection
+                            : undefined}
+                        class="sortable-th"
+                    >
+                        <button
+                            type="button"
+                            onclick={() => toggleSort('shift', 'Turno')}
+                            class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                        >
+                            <span>Turno</span>
                             <span aria-hidden="true" class="sort-indicator"></span>
                         </button>
                     </th>
@@ -303,6 +325,20 @@
                             {/if}
                         </td>
 
+                        <!-- Shift (Turno) -->
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            {#if currentClass?.shift}
+                                <span
+                                    class="inline-flex items-center gap-1 border border-[#b3e5e4] bg-[#e6f6f5] px-2 py-0.5 text-[11px] font-semibold text-[#007a78] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                >
+                                    <Clock class="h-3 w-3 shrink-0" />
+                                    <span>{currentClass.shift.name}</span>
+                                </span>
+                            {:else}
+                                <span class="text-xs italic text-[#8f8f8f]">—</span>
+                            {/if}
+                        </td>
+
                         <!-- Status -->
                         <td class="px-4 py-2.5 whitespace-nowrap">
                             <StudentStatusBadge
@@ -348,7 +384,7 @@
                 {:else}
                     <tr>
                         <td
-                            colspan="6"
+                            colspan="7"
                             class="px-4 py-12 text-center text-xs text-[#6c757d] dark:text-neutral-400"
                         >
                             <div

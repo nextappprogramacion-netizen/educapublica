@@ -36,18 +36,30 @@ class SchoolCalendarService
 
         $dateString = $limaDate->toDateString();
 
-        // Check if within active current school year
-        $currentYear = SchoolYear::where('is_current', true)->first();
-        if (! $currentYear) {
+        // Resolve the SchoolYear containing the target date, falling back to current/active year
+        $targetYear = SchoolYear::query()
+            ->whereDate('starts_at', '<=', $dateString)
+            ->whereDate('ends_at', '>=', $dateString)
+            ->orderByDesc('is_current')
+            ->orderByDesc('is_active')
+            ->first()
+            ?? SchoolYear::where('is_current', true)->first()
+            ?? SchoolYear::where('is_active', true)->first();
+
+        if (! $targetYear) {
             return false;
         }
 
-        if ($dateString < $currentYear->starts_at->toDateString() || $dateString > $currentYear->ends_at->toDateString()) {
+        if ($dateString < $targetYear->starts_at->toDateString() || $dateString > $targetYear->ends_at->toDateString()) {
             return false;
         }
 
         // Check if there are any events affecting attendance on this date (holiday, vacation, suspension)
-        return ! $this->isAttendanceAffected($date);
+        return ! SchoolCalendarEvent::active()
+            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
+            ->onDate($dateString)
+            ->where('affects_attendance', true)
+            ->exists();
     }
 
     /**

@@ -6,8 +6,11 @@ use App\Modules\Attendance\Enums\AttendanceEventType;
 use App\Modules\Attendance\Enums\AttendanceScheduleStatus;
 use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
+use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 
@@ -42,10 +45,42 @@ class AttendanceScheduleService
             ];
         }
 
-        // 2. Resolve student's current shift
-        $student->loadMissing('currentEnrollment.classroom.shift');
-        /** @var SchoolShift|null $shift */
-        $shift = $student->currentEnrollment?->classroom?->shift;
+        // 2. Resolve student's date-effective shift (respecting mid-year classroom/shift transfers)
+        $dateLimaStr = $limaTime->toDateString();
+        $targetYear = SchoolYear::query()
+            ->whereDate('starts_at', '<=', $dateLimaStr)
+            ->whereDate('ends_at', '>=', $dateLimaStr)
+            ->orderByDesc('is_active')
+            ->first();
+
+        $dateEnrollment = StudentEnrollment::with('classroom.shift')
+            ->where('student_id', $student->id)
+            ->when($targetYear, fn ($q) => $q->where('school_year_id', $targetYear->id))
+            ->where(function ($q) use ($dateLimaStr) {
+                $q->whereNull('enrolled_at')->orWhereDate('enrolled_at', '<=', $dateLimaStr);
+            })
+            ->where(function ($q) use ($dateLimaStr, $targetYear) {
+                $q->whereNull('withdrawn_at');
+                $yearEnd = $targetYear?->ends_at?->toDateString();
+                if ($yearEnd !== null && $dateLimaStr === $yearEnd) {
+                    $q->orWhereDate('withdrawn_at', '>=', $dateLimaStr);
+                } else {
+                    $q->orWhereDate('withdrawn_at', '>', $dateLimaStr);
+                }
+            })
+            ->orderByRaw("CASE WHEN status = '".EnrollmentStatus::Active->value."' THEN 0 ELSE 1 END")
+            ->orderByDesc('enrolled_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($dateEnrollment) {
+            /** @var SchoolShift|null $shift */
+            $shift = $dateEnrollment->classroom?->shift;
+        } else {
+            $student->loadMissing('currentEnrollment.classroom.shift');
+            /** @var SchoolShift|null $shift */
+            $shift = $student->currentEnrollment?->classroom?->shift;
+        }
 
         if (! $shift) {
             return [

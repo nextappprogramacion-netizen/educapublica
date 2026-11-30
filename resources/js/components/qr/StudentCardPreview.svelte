@@ -61,6 +61,11 @@
                 <span>{card.academic_level}</span>
                 <span class="mx-1">•</span>
                 <span class="text-blue-700 dark:text-blue-400">{card.classroom_name}</span>
+                {#if card.shift_name}
+                    <div class="mt-0.5 text-[9px] font-bold text-teal-700 dark:text-teal-400">
+                        TURNO {card.shift_name}
+                    </div>
+                {/if}
             </div>
         </div>
 

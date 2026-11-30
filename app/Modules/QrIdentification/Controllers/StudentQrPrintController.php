@@ -78,6 +78,7 @@ class StudentQrPrintController extends Controller
         $query = Student::query()
             ->with([
                 'currentEnrollment.classroom.educationalLevel',
+                'currentEnrollment.classroom.shift',
                 'currentEnrollment.schoolYear',
                 'activeQrCode',
             ])
@@ -89,7 +90,7 @@ class StudentQrPrintController extends Controller
                 ? $request->student_ids
                 : explode(',', (string) $request->student_ids);
             $query->whereIn('id', array_map('intval', $ids));
-        } elseif ($request->filled('classroom_id') || $request->filled('educational_level_id') || $request->filled('school_year_id')) {
+        } elseif ($request->filled('classroom_id') || $request->filled('educational_level_id') || $request->filled('school_shift_id') || $request->filled('school_year_id')) {
             $query->whereHas('enrollments', function ($q) use ($request) {
                 $q->where('status', 'ACTIVE');
 
@@ -99,9 +100,16 @@ class StudentQrPrintController extends Controller
 
                 if ($request->filled('classroom_id')) {
                     $q->where('classroom_id', $request->classroom_id);
-                } elseif ($request->filled('educational_level_id')) {
+                }
+
+                if ($request->filled('educational_level_id') || $request->filled('school_shift_id')) {
                     $q->whereHas('classroom', function ($cq) use ($request) {
-                        $cq->where('educational_level_id', $request->educational_level_id);
+                        if ($request->filled('educational_level_id')) {
+                            $cq->where('educational_level_id', $request->educational_level_id);
+                        }
+                        if ($request->filled('school_shift_id')) {
+                            $cq->where('school_shift_id', (int) $request->school_shift_id);
+                        }
                     });
                 }
             });

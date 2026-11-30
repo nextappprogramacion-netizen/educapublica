@@ -36,6 +36,7 @@ export interface StudentCardData {
     classroom_name: string;
     grade?: string;
     section?: string;
+    shift_name?: string | null;
     qr_base64?: string | null;
     photo_base64?: string | null;
     qr_code_id?: number | null;

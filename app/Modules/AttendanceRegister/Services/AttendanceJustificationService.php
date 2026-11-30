@@ -11,6 +11,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class AttendanceJustificationService
@@ -92,7 +93,35 @@ class AttendanceJustificationService
     public function create(array $data, ?UploadedFile $document, User $actor): AttendanceJustification
     {
         return DB::transaction(function () use ($data, $document, $actor) {
+            if ($data['end_date'] < $data['start_date']) {
+                throw ValidationException::withMessages([
+                    'end_date' => 'La fecha final de la justificación no puede ser anterior a la fecha inicial.',
+                ]);
+            }
+
+            $hasOverlap = AttendanceJustification::query()
+                ->where('student_id', $data['student_id'])
+                ->whereIn('status', [
+                    AttendanceJustificationStatus::PENDING->value,
+                    AttendanceJustificationStatus::APPROVED->value,
+                ])
+                ->whereDate('start_date', '<=', $data['end_date'])
+                ->whereDate('end_date', '>=', $data['start_date'])
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasOverlap) {
+                throw ValidationException::withMessages([
+                    'start_date' => 'El alumno ya cuenta con una justificación pendiente o aprobada que cubre total o parcialmente este rango de fechas.',
+                ]);
+            }
+
             $schoolYearId = $data['school_year_id']
+                ?? SchoolYear::query()
+                    ->whereDate('starts_at', '<=', $data['start_date'])
+                    ->whereDate('ends_at', '>=', $data['start_date'])
+                    ->orderByDesc('is_active')
+                    ->value('id')
                 ?? SchoolYear::where('is_active', true)->value('id')
                 ?? SchoolYear::where('is_current', true)->value('id');
 

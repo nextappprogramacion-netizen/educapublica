@@ -7,11 +7,14 @@ use App\Modules\Attendance\DTOs\AttendanceScanResult;
 use App\Modules\Attendance\Enums\AttendanceEventType;
 use App\Modules\Attendance\Enums\AttendanceRejectReason;
 use App\Modules\Attendance\Models\AttendanceGate;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Enums\QrCodeStatus;
 use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\QrIdentification\Services\QrTokenService;
+use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 
 class AttendanceValidationService
 {
@@ -106,11 +109,37 @@ class AttendanceValidationService
             ];
         }
 
+        // 4. Validate active enrollment in current active SchoolYear (when configured)
+        $student = $qrValidation->student;
+        $activeSchoolYear = SchoolYear::where('is_active', true)->first()
+            ?? SchoolYear::where('is_current', true)->first();
+
+        if ($student && $activeSchoolYear) {
+            $hasActiveEnrollment = StudentEnrollment::where('student_id', $student->id)
+                ->where('school_year_id', $activeSchoolYear->id)
+                ->where('status', EnrollmentStatus::Active)
+                ->exists();
+
+            if (! $hasActiveEnrollment) {
+                return [
+                    'valid' => false,
+                    'result' => AttendanceScanResult::reject(
+                        AttendanceRejectReason::STUDENT_NOT_ENROLLED,
+                        AttendanceRejectReason::STUDENT_NOT_ENROLLED->message(),
+                        student: $student
+                    ),
+                    'gate' => $gate,
+                    'student' => $student,
+                    'qrCode' => $qrValidation->qrCode,
+                ];
+            }
+        }
+
         return [
             'valid' => true,
             'result' => null,
             'gate' => $gate,
-            'student' => $qrValidation->student,
+            'student' => $student,
             'qrCode' => $qrValidation->qrCode,
         ];
     }

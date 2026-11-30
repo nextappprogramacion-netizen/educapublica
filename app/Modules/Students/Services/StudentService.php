@@ -3,6 +3,7 @@
 namespace App\Modules\Students\Services;
 
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Models\Student;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -57,6 +58,7 @@ class StudentService
         $query = Student::query()
             ->with([
                 'currentEnrollment.classroom.educationalLevel',
+                'currentEnrollment.classroom.shift',
                 'currentEnrollment.schoolYear',
             ]);
 
@@ -85,19 +87,26 @@ class StudentService
             $query->where('status', $filters['status']);
         }
 
-        // Filtering by educational level, grade, section, school year
-        if (! empty($filters['educational_level_id']) || ! empty($filters['classroom_id']) || ! empty($filters['school_year_id']) || ! empty($filters['grade']) || ! empty($filters['section'])) {
-            $query->whereHas('enrollments', function ($eq) use ($filters) {
+        // Filtering by educational level, shift, grade, section, classroom, school year
+        $shiftFilter = $filters['school_shift_id'] ?? $filters['shift_id'] ?? null;
+
+        if (! empty($filters['educational_level_id']) || ! empty($filters['classroom_id']) || ! empty($filters['school_year_id']) || ! empty($filters['grade']) || ! empty($filters['section']) || ! empty($shiftFilter)) {
+            $query->whereHas('enrollments', function ($eq) use ($filters, $shiftFilter) {
                 if (! empty($filters['school_year_id'])) {
                     $eq->where('school_year_id', $filters['school_year_id']);
+                } else {
+                    $eq->where('status', 'ACTIVE');
                 }
                 if (! empty($filters['classroom_id'])) {
                     $eq->where('classroom_id', $filters['classroom_id']);
                 }
-                if (! empty($filters['educational_level_id']) || ! empty($filters['grade']) || ! empty($filters['section'])) {
-                    $eq->whereHas('classroom', function ($cq) use ($filters) {
+                if (! empty($filters['educational_level_id']) || ! empty($filters['grade']) || ! empty($filters['section']) || ! empty($shiftFilter)) {
+                    $eq->whereHas('classroom', function ($cq) use ($filters, $shiftFilter) {
                         if (! empty($filters['educational_level_id'])) {
                             $cq->where('educational_level_id', $filters['educational_level_id']);
+                        }
+                        if (! empty($shiftFilter)) {
+                            $cq->where('school_shift_id', (int) $shiftFilter);
                         }
                         if (! empty($filters['grade'])) {
                             $cq->where('grade', $filters['grade']);
@@ -147,15 +156,22 @@ class StudentService
     {
         $activeYear = SchoolYear::active()->first();
         $schoolYears = SchoolYear::orderByDesc('name')->get();
+        $shifts = SchoolShift::where('is_active', true)
+            ->orderBy('start_time')
+            ->get(['id', 'name', 'code', 'start_time', 'end_time']);
         $levels = EducationalLevel::where('is_active', true)
             ->with(['classrooms' => function ($q) {
-                $q->where('is_active', true)->orderBy('grade')->orderBy('section');
+                $q->with('shift:id,name,code,start_time,end_time')
+                    ->where('is_active', true)
+                    ->orderBy('grade')
+                    ->orderBy('section');
             }])
             ->get();
 
         return [
             'active_year' => $activeYear,
             'school_years' => $schoolYears,
+            'shifts' => $shifts,
             'educational_levels' => $levels,
         ];
     }

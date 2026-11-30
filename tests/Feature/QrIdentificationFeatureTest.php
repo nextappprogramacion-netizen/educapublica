@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\QrIdentification\Actions\GenerateStudentQr;
 use App\Modules\QrIdentification\Models\QrIssuanceBatch;
@@ -366,4 +367,58 @@ test('bulk issue deduplicates student_ids and completes cleanly', function () {
         ->and($batch->successful_count)->toBe(1)
         ->and($batch->failed_count)->toBe(0)
         ->and($batch->status->value)->toBe('COMPLETED');
+});
+
+test('exposes shifts in QR module and filters QR index and bulk candidates by school_shift_id', function () {
+    $this->actingAs($this->operator);
+
+    $morningShift = SchoolShift::firstOrCreate(
+        ['code' => 'MAN-QR'],
+        ['name' => 'Mañana', 'start_time' => '07:30', 'end_time' => '13:30', 'is_active' => true]
+    );
+    $afternoonShift = SchoolShift::firstOrCreate(
+        ['code' => 'TAR-QR'],
+        ['name' => 'Tarde', 'start_time' => '13:45', 'end_time' => '18:30', 'is_active' => true]
+    );
+
+    $this->classroom->update(['school_shift_id' => $morningShift->id]);
+
+    $afternoonClassroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => '4.º GRADO',
+        'section' => 'C',
+        'is_active' => true,
+    ]);
+
+    $afternoonStudent = Student::create([
+        'code' => 'ALU-2026-TAR-01',
+        'first_name' => 'Ricardo',
+        'last_name' => 'Palma',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $afternoonStudent->id,
+        'classroom_id' => $afternoonClassroom->id,
+        'school_year_id' => $this->year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => now(),
+    ]);
+
+    $this->get(route('qr.index', ['school_shift_id' => $morningShift->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('qr/Index')
+            ->has('formData.shifts')
+            ->where('students.total', 1)
+            ->where('students.data.0.id', $this->student->id)
+            ->where('students.data.0.current_enrollment.classroom.shift.name', 'MAÑANA')
+        );
+
+    $this->getJson(route('qr.bulk.candidates', ['school_shift_id' => $afternoonShift->id]))
+        ->assertOk()
+        ->assertJsonPath('total_selected', 1)
+        ->assertJsonPath('eligible_students.0.id', $afternoonStudent->id)
+        ->assertJsonPath('eligible_students.0.shift_name', 'TARDE');
 });

@@ -9,13 +9,19 @@
     import QrCode from '@lucide/svelte/icons/qr-code';
     import { toUrl } from '@/lib/utils';
     import qrRoutes from '@/routes/qr';
-    import type { Classroom, EducationalLevel, SchoolYear } from '@/types';
+    import type {
+        Classroom,
+        EducationalLevel,
+        SchoolShiftSummary,
+        SchoolYear,
+    } from '@/types';
 
     let {
         formData,
     }: {
         formData: {
             levels: EducationalLevel[];
+            shifts?: SchoolShiftSummary[];
             classrooms: Classroom[];
             schoolYears: SchoolYear[];
             activeYear?: SchoolYear | null;
@@ -28,6 +34,7 @@
     // Form inputs
     let selectedSchoolYearId = $state<number | ''>(formData.activeYear?.id || '');
     let selectedLevelId = $state<number | ''>('');
+    let selectedShiftId = $state<number | ''>('');
     let selectedClassroomId = $state<number | ''>('');
     let batchName = $state('');
 
@@ -42,6 +49,7 @@
             code: string;
             full_name: string;
             classroom_name: string;
+            shift_name?: string | null;
             photo_url?: string | null;
             has_photo: boolean;
         }>
@@ -51,13 +59,20 @@
     let isSubmitting = $state(false);
     let submitError = $state<string | null>(null);
 
-    const filteredClassrooms = $derived(
-        selectedLevelId
-            ? formData.classrooms.filter(
-                  (c) => c.educational_level_id === Number(selectedLevelId),
-              )
-            : formData.classrooms,
-    );
+    const filteredClassrooms = $derived.by(() => {
+        return formData.classrooms.filter((c) => {
+            if (selectedLevelId && c.educational_level_id !== Number(selectedLevelId)) {
+                return false;
+            }
+            if (
+                selectedShiftId &&
+                Number(c.school_shift_id ?? c.shift?.id ?? 0) !== Number(selectedShiftId)
+            ) {
+                return false;
+            }
+            return true;
+        });
+    });
 
     async function fetchCandidates() {
         loadingCandidates = true;
@@ -67,6 +82,8 @@
                 params.append('school_year_id', String(selectedSchoolYearId));
             if (selectedLevelId)
                 params.append('educational_level_id', String(selectedLevelId));
+            if (selectedShiftId)
+                params.append('school_shift_id', String(selectedShiftId));
             if (selectedClassroomId)
                 params.append('classroom_id', String(selectedClassroomId));
 
@@ -127,6 +144,7 @@
             {
                 school_year_id: selectedSchoolYearId || undefined,
                 educational_level_id: selectedLevelId || undefined,
+                school_shift_id: selectedShiftId || undefined,
                 classroom_id: selectedClassroomId || undefined,
                 student_ids: selectedStudentIds,
                 batch_name: batchName || undefined,
@@ -256,7 +274,7 @@
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 <div>
                     <label
                         for="wizard-level-select"
@@ -279,6 +297,26 @@
 
                 <div>
                     <label
+                        for="wizard-shift-select"
+                        class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6c757d]"
+                    >
+                        Turno Escolar
+                    </label>
+                    <select
+                        id="wizard-shift-select"
+                        bind:value={selectedShiftId}
+                        onchange={() => (selectedClassroomId = '')}
+                        class="h-9 w-full border border-[#ced4da] bg-white px-3 text-[13px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+                    >
+                        <option value="">Todos los turnos</option>
+                        {#each formData.shifts ?? [] as shift (shift.id)}
+                            <option value={shift.id}>{shift.name}</option>
+                        {/each}
+                    </select>
+                </div>
+
+                <div>
+                    <label
                         for="wizard-classroom-select"
                         class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6c757d]"
                     >
@@ -292,7 +330,7 @@
                         <option value="">Todas las aulas</option>
                         {#each filteredClassrooms as room (room.id)}
                             <option value={room.id}>
-                                {room.full_name || `${room.grade} - ${room.section}`}
+                                {room.full_name || `${room.grade} - ${room.section}`}{room.shift ? ` (${room.shift.name})` : ''}
                             </option>
                         {/each}
                     </select>
@@ -410,7 +448,7 @@
                                             {student.full_name}
                                         </p>
                                         <p class="text-[11px] text-[#6c757d]">
-                                            {student.code} • {student.classroom_name}
+                                            {student.code} • {student.classroom_name}{#if student.shift_name} • Turno {student.shift_name}{/if}
                                         </p>
                                     </div>
                                 </label>
@@ -478,6 +516,13 @@
                     <span class="font-semibold text-[#212529] dark:text-white">
                         {formData.levels.find((l) => l.id === selectedLevelId)?.name ||
                             'Todos los niveles'}
+                    </span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-[#6c757d]">Turno Escolar:</span>
+                    <span class="font-semibold text-[#212529] dark:text-white">
+                        {(formData.shifts ?? []).find((s) => s.id === selectedShiftId)
+                            ?.name || 'Todos los turnos'}
                     </span>
                 </div>
                 <div class="flex justify-between">

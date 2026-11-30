@@ -446,30 +446,12 @@
             aria-labelledby="daily-register-caption"
             class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-            <table class="w-full min-w-[980px] border-collapse text-left text-[13px]">
+            <table class="w-full min-w-[860px] border-collapse text-left text-[13px]">
                 <caption id="daily-register-caption" class="sr-only">
                     Registro diario de asistencia escolar del {date}
                 </caption>
                 <thead class="sticky top-0 z-10">
                     <tr class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[12px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-200">
-                        <th
-                            scope="col"
-                            aria-sort={sortBy === 'code'
-                                ? sortDir === 'asc'
-                                    ? 'ascending'
-                                    : 'descending'
-                                : undefined}
-                            class="sortable-th"
-                        >
-                            <button
-                                type="button"
-                                onclick={() => toggleSort('code', 'Código')}
-                                class="flex w-full items-center gap-1.5 px-3 py-2.5 text-left font-bold hover:text-[#00A09D]"
-                            >
-                                <span>Código</span>
-                                <span aria-hidden="true" class="sort-indicator"></span>
-                            </button>
-                        </th>
                         <th
                             scope="col"
                             aria-sort={sortBy === 'student'
@@ -535,9 +517,6 @@
                 <tbody class="divide-y divide-[#eceef0] dark:divide-neutral-800">
                     {#each records.data as row (row.student_id)}
                         <tr class="even:bg-[#fcfcfc] hover:bg-[#eef7f7]/60 dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/50">
-                            <td class="px-3 py-2 font-mono text-[12px] font-semibold text-[#00A09D]">
-                                {row.student_code}
-                            </td>
                             <th scope="row" class="px-3 py-2 font-normal text-[#212529] dark:text-white">
                                 <div class="flex items-center gap-2.5">
                                     <StudentAvatar
@@ -624,7 +603,7 @@
                         </tr>
                     {:else}
                         <tr>
-                            <td colspan="10" class="px-4 py-12 text-center text-[12px] text-[#6c757d]">
+                            <td colspan="9" class="px-4 py-12 text-center text-[12px] text-[#6c757d]">
                                 <div class="flex flex-col items-center justify-center gap-2">
                                     <UserX class="size-6 opacity-40" />
                                     <p>No se encontraron registros de asistencia con los filtros aplicados.</p>

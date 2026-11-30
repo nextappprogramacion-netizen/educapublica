@@ -132,7 +132,14 @@ export interface CalendarDayItem {
     date: string;
     day_number: number;
     day_of_week: number;
-    status: 'PRESENT' | 'TARDY' | 'ABSENT' | 'JUSTIFIED' | 'NO_DATA' | 'NON_SCHOOL_DAY';
+    status:
+        | 'PRESENT'
+        | 'TARDY'
+        | 'ABSENT'
+        | 'JUSTIFIED'
+        | 'PENDING_REVIEW'
+        | 'NO_DATA'
+        | 'NON_SCHOOL_DAY';
     label: string;
     entry_time: string | null;
     exit_time: string | null;

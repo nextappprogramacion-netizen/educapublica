@@ -384,6 +384,15 @@
                             </div>
                             <div class="flex items-baseline gap-3">
                                 <span class="w-32 shrink-0 font-semibold text-[#4c4c4c] dark:text-neutral-400">
+                                    Turno Escolar
+                                </span>
+                                <span class="font-semibold text-[#007a78] dark:text-teal-400">
+                                    {student.current_enrollment?.classroom?.shift?.name ||
+                                        '—'}
+                                </span>
+                            </div>
+                            <div class="flex items-baseline gap-3">
+                                <span class="w-32 shrink-0 font-semibold text-[#4c4c4c] dark:text-neutral-400">
                                     Fecha Emisión
                                 </span>
                                 <span class="text-[#212529] dark:text-white">

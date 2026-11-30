@@ -121,6 +121,7 @@
 
     // Initial enrollment (for create mode)
     let selectedLevelId = $state('');
+    let selectedShiftId = $state('');
     let selectedClassroomId = $state('');
     let selectedYearId = $state(
         formData.active_year ? String(formData.active_year.id) : '',
@@ -134,7 +135,13 @@
         const lvl = formData.educational_levels.find(
             (l) => String(l.id) === selectedLevelId,
         );
-        return lvl?.classrooms || [];
+        const list = lvl?.classrooms || [];
+        if (!selectedShiftId) {
+            return list;
+        }
+        return list.filter(
+            (c) => String(c.school_shift_id ?? c.shift?.id ?? '') === selectedShiftId,
+        );
     });
 
     function handleSubmit(e: SubmitEvent) {
@@ -575,7 +582,7 @@
         {#if !student}
             <div class={activeTab === 'enrollment' ? 'pt-5' : 'hidden'}>
                 <div
-                    class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4"
+                    class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5"
                 >
                     <div>
                         <label
@@ -622,6 +629,28 @@
 
                     <div>
                         <label
+                            for="school_shift_id"
+                            class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Turno Escolar
+                        </label>
+                        <select
+                            id="school_shift_id"
+                            bind:value={selectedShiftId}
+                            onchange={() => (selectedClassroomId = '')}
+                            class="mt-1 h-9 w-full border border-[#ced4da] bg-white px-2.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                        >
+                            <option value="">TODOS LOS TURNOS</option>
+                            {#each formData.shifts ?? [] as shift (shift.id)}
+                                <option value={String(shift.id)}>
+                                    {shift.name.toUpperCase()}
+                                </option>
+                            {/each}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label
                             for="classroom_id"
                             class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
                         >
@@ -637,7 +666,7 @@
                             {#each availableClassrooms() as classroom (classroom.id)}
                                 <option value={String(classroom.id)}>
                                     {classroom.grade.toUpperCase()} - SECCIÓN
-                                    {classroom.section.toUpperCase()}
+                                    {classroom.section.toUpperCase()}{classroom.shift ? ` · ${classroom.shift.name.toUpperCase()}` : ''}
                                 </option>
                             {/each}
                         </select>

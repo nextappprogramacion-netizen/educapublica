@@ -4,7 +4,12 @@
     import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';
     import qrRoutes from '@/routes/qr';
-    import type { EducationalLevel, Classroom, SchoolYear } from '@/types';
+    import type {
+        Classroom,
+        EducationalLevel,
+        SchoolShiftSummary,
+        SchoolYear,
+    } from '@/types';
 
     let {
         filters = {},
@@ -13,6 +18,7 @@
         filters: Record<string, any>;
         formData: {
             levels: EducationalLevel[];
+            shifts?: SchoolShiftSummary[];
             classrooms: Classroom[];
             schoolYears: SchoolYear[];
             activeYear?: SchoolYear | null;
@@ -22,17 +28,34 @@
     let search = $state(filters.search || '');
     let code = $state(filters.code || '');
     let educational_level_id = $state(filters.educational_level_id || '');
+    let school_shift_id = $state(filters.school_shift_id || '');
     let classroom_id = $state(filters.classroom_id || '');
     let qr_status = $state(filters.qr_status || '');
 
-    const filteredClassrooms = $derived(
-        educational_level_id
-            ? formData.classrooms.filter((c) => c.educational_level_id === Number(educational_level_id))
-            : formData.classrooms,
-    );
+    const filteredClassrooms = $derived.by(() => {
+        return formData.classrooms.filter((c) => {
+            if (educational_level_id && c.educational_level_id !== Number(educational_level_id)) {
+                return false;
+            }
+            if (
+                school_shift_id &&
+                String(c.school_shift_id ?? c.shift?.id ?? '') !== String(school_shift_id)
+            ) {
+                return false;
+            }
+            return true;
+        });
+    });
 
     const hasActiveFilters = $derived(
-        Boolean(search || code || educational_level_id || classroom_id || qr_status),
+        Boolean(
+            search ||
+                code ||
+                educational_level_id ||
+                school_shift_id ||
+                classroom_id ||
+                qr_status,
+        ),
     );
 
     function applyFilters() {
@@ -42,6 +65,7 @@
                 search: search || undefined,
                 code: code || undefined,
                 educational_level_id: educational_level_id || undefined,
+                school_shift_id: school_shift_id || undefined,
                 classroom_id: classroom_id || undefined,
                 qr_status: qr_status || undefined,
                 per_page: filters.per_page || undefined,
@@ -57,6 +81,7 @@
         search = '';
         code = '';
         educational_level_id = '';
+        school_shift_id = '';
         classroom_id = '';
         qr_status = '';
         router.get(
@@ -95,6 +120,22 @@
         {/each}
     </select>
 
+    <!-- Shift (Turno) -->
+    <select
+        aria-label="Filtrar por turno"
+        bind:value={school_shift_id}
+        onchange={() => {
+            classroom_id = '';
+            applyFilters();
+        }}
+        class="h-8 border border-[#ced4da] bg-white px-2.5 text-[12px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+    >
+        <option value="">Turno: Todos</option>
+        {#each formData.shifts ?? [] as shift (shift.id)}
+            <option value={shift.id}>{shift.name}</option>
+        {/each}
+    </select>
+
     <!-- Classroom -->
     <select
         bind:value={classroom_id}
@@ -103,7 +144,9 @@
     >
         <option value="">Aula: Todas</option>
         {#each filteredClassrooms as room (room.id)}
-            <option value={room.id}>{room.full_name || `${room.grade} - ${room.section}`}</option>
+            <option value={room.id}>
+                {room.full_name || `${room.grade} - ${room.section}`}{room.shift ? ` (${room.shift.name})` : ''}
+            </option>
         {/each}
     </select>
 

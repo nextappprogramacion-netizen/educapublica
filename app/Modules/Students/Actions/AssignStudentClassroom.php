@@ -24,6 +24,11 @@ class AssignStudentClassroom
     ): StudentEnrollment {
         return DB::transaction(function () use ($student, $classroomId, $schoolYearId, $enrolledAt, $enforceCapacity) {
             $classroom = Classroom::findOrFail($classroomId);
+            if (! $classroom->is_active) {
+                throw ValidationException::withMessages([
+                    'classroom_id' => "El aula {$classroom->full_name} se encuentra inactiva y no admite nuevas matrículas.",
+                ]);
+            }
             $enrollDate = $enrolledAt ? Carbon::parse($enrolledAt) : Carbon::today();
 
             // Check if there is an active enrollment for this school year

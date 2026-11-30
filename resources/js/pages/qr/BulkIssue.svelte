@@ -20,13 +20,19 @@
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import AppHead from '@/components/AppHead.svelte';
     import BulkIssuanceWizard from '@/components/qr/BulkIssuanceWizard.svelte';
-    import type { Classroom, EducationalLevel, SchoolYear } from '@/types';
+    import type {
+        Classroom,
+        EducationalLevel,
+        SchoolShiftSummary,
+        SchoolYear,
+    } from '@/types';
 
     let {
         formData,
     }: {
         formData: {
             levels: EducationalLevel[];
+            shifts?: SchoolShiftSummary[];
             classrooms: Classroom[];
             schoolYears: SchoolYear[];
             activeYear?: SchoolYear | null;

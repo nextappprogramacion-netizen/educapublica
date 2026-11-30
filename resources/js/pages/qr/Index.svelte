@@ -15,6 +15,7 @@
     import { Link, page, router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+    import Clock from '@lucide/svelte/icons/clock';
     import FileDown from '@lucide/svelte/icons/file-down';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import History from '@lucide/svelte/icons/history';
@@ -36,6 +37,7 @@
         EducationalLevel,
         PaginatedData,
         QrMetrics,
+        SchoolShiftSummary,
         SchoolYear,
         Student,
         StudentQrCode,
@@ -53,6 +55,7 @@
         filters: Record<string, any>;
         formData: {
             levels: EducationalLevel[];
+            shifts?: SchoolShiftSummary[];
             classrooms: Classroom[];
             schoolYears: SchoolYear[];
             activeYear?: SchoolYear | null;
@@ -107,6 +110,7 @@
                 search: filters.search || undefined,
                 code: filters.code || undefined,
                 educational_level_id: filters.educational_level_id || undefined,
+                school_shift_id: filters.school_shift_id || undefined,
                 classroom_id: filters.classroom_id || undefined,
                 school_year_id: filters.school_year_id || undefined,
                 qr_status: filters.qr_status || undefined,
@@ -138,7 +142,7 @@
         };
     });
 
-    type SortColumn = 'student' | 'classroom' | 'status' | 'issued';
+    type SortColumn = 'student' | 'classroom' | 'shift' | 'status' | 'issued';
     type SortDirection = 'ascending' | 'descending';
 
     const textCollator = new Intl.Collator('es', {
@@ -169,6 +173,11 @@
                 const cA = a.current_enrollment?.classroom?.full_name ?? 'zzz';
                 const cB = b.current_enrollment?.classroom?.full_name ?? 'zzz';
                 return factor * textCollator.compare(cA, cB);
+            }
+            if (sortColumn === 'shift') {
+                const shA = a.current_enrollment?.classroom?.shift?.name ?? 'zzz';
+                const shB = b.current_enrollment?.classroom?.shift?.name ?? 'zzz';
+                return factor * textCollator.compare(shA, shB);
             }
             if (sortColumn === 'status') {
                 const sA = a.active_qr_code?.status ?? 'WITHOUT_QR';
@@ -559,6 +568,25 @@
                             </th>
                             <th
                                 scope="col"
+                                aria-sort={sortColumn === 'shift'
+                                    ? sortDirection
+                                    : undefined}
+                                class="sortable-th"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() => toggleSort('shift', 'Turno')}
+                                    class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                >
+                                    <span>Turno</span>
+                                    <span
+                                        aria-hidden="true"
+                                        class="sort-indicator"
+                                    ></span>
+                                </button>
+                            </th>
+                            <th
+                                scope="col"
                                 aria-sort={sortColumn === 'status'
                                     ? sortDirection
                                     : undefined}
@@ -713,6 +741,25 @@
                                     {/if}
                                 </td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
+                                    {#if student.current_enrollment?.classroom?.shift?.name}
+                                        <span
+                                            class="inline-flex items-center gap-1 border border-[#b3e5e4] bg-[#e6f6f5] px-2 py-0.5 text-[11px] font-semibold text-[#007a78] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                        >
+                                            <Clock class="h-3 w-3 shrink-0" />
+                                            <span>
+                                                {student.current_enrollment
+                                                    .classroom.shift.name}
+                                            </span>
+                                        </span>
+                                    {:else}
+                                        <span
+                                            class="text-xs italic text-[#8f8f8f]"
+                                        >
+                                            —
+                                        </span>
+                                    {/if}
+                                </td>
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <QrStatusBadge
                                         status={student.active_qr_code?.status}
                                         hasQr={hasActive}
@@ -745,7 +792,7 @@
                         {:else}
                             <tr>
                                 <td
-                                    colspan="6"
+                                    colspan="7"
                                     class="px-4 py-12 text-center text-xs text-[#6c757d]"
                                 >
                                     No se encontraron alumnos con los criterios

@@ -16,15 +16,26 @@ export interface EducationalLevel {
     updated_at?: string;
 }
 
+export interface SchoolShiftSummary {
+    id: number;
+    name: string;
+    code?: string;
+    start_time?: string;
+    end_time?: string;
+}
+
 export interface Classroom {
     id: number;
     educational_level_id: number;
+    school_shift_id?: number | null;
     grade: string;
     section: string;
+    capacity?: number | null;
     description: string | null;
     is_active: boolean;
     full_name?: string;
     educational_level?: EducationalLevel;
+    shift?: SchoolShiftSummary | null;
     enrollments_count?: number;
     created_at?: string;
     updated_at?: string;
@@ -101,6 +112,7 @@ export interface Student {
 export interface StudentFormData {
     active_year: SchoolYear | null;
     school_years: SchoolYear[];
+    shifts?: SchoolShiftSummary[];
     educational_levels: EducationalLevel[];
 }
 

@@ -177,7 +177,7 @@
                                             class="text-xs text-[#6c757d] dark:text-neutral-400"
                                         >
                                             {record.student.current_enrollment
-                                                .classroom.full_name}
+                                                .classroom.full_name}{#if record.student.current_enrollment.classroom.shift?.name} · Turno {record.student.current_enrollment.classroom.shift.name}{/if}
                                         </div>
                                     {/if}
                                 </div>

@@ -43,8 +43,28 @@ class AttendanceCorrectionService
             $adjustment = $this->auditService->voidEvent($event, $reason, $actor);
 
             $limaDate = $event->occurred_at->copy()->setTimezone('America/Lima')->toDateString();
-            $schoolYearId = SchoolYear::where('is_active', true)->value('id')
-                ?? SchoolYear::where('is_current', true)->value('id');
+            $schoolYearId = $this->resolveSchoolYearIdForDate($limaDate);
+
+            // If voiding a regularizing EXIT leaves an earlier ENTRY without subsequent EXIT on a past date, restore is_unclosed
+            if ($event->event_type === AttendanceEventType::EXIT && $limaDate < Carbon::now('America/Lima')->toDateString()) {
+                $refUtc = $event->occurred_at->copy();
+                $remainingDayEvents = AttendanceEvent::where('student_id', $event->student_id)
+                    ->valid()
+                    ->where('occurred_at', '>=', $refUtc->copy()->subDay())
+                    ->where('occurred_at', '<=', $refUtc->copy()->addDay())
+                    ->orderBy('occurred_at')
+                    ->orderBy('id')
+                    ->get()
+                    ->filter(fn (AttendanceEvent $ev) => $ev->occurred_at->copy()->setTimezone('America/Lima')->toDateString() === $limaDate);
+
+                $lastRemaining = $remainingDayEvents->last();
+                if ($lastRemaining && $lastRemaining->event_type === AttendanceEventType::ENTRY) {
+                    $lastRemaining->update([
+                        'is_unclosed' => true,
+                        'unclosed_resolved_at' => null,
+                    ]);
+                }
+            }
 
             AttendanceIncident::create([
                 'student_id' => $event->student_id,
@@ -86,8 +106,8 @@ class AttendanceCorrectionService
             $lockedStudent = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
 
             $gate = AttendanceGate::find($gateId);
-            if (! $gate) {
-                throw new InvalidArgumentException('El punto de control seleccionado no existe.');
+            if (! $gate || ! $gate->is_active) {
+                throw new InvalidArgumentException('El punto de control seleccionado no existe o se encuentra inactivo.');
             }
 
             $qrCode = StudentQrCode::where('student_id', $lockedStudent->id)
@@ -127,10 +147,23 @@ class AttendanceCorrectionService
             );
 
             // Revalidate the entire daily sequence after inserting the manual correction
-            $this->assertDailySequenceValid($lockedStudent->id, $occurredUtc, $dateLima);
+            // (and clear is_unclosed on an earlier ENTRY if this EXIT regularizes a missing departure)
+            $resolvedUnclosedEntries = $this->assertAndReconcileDailySequence($lockedStudent->id, $occurredUtc, $dateLima);
 
-            $schoolYearId = SchoolYear::where('is_active', true)->value('id')
-                ?? SchoolYear::where('is_current', true)->value('id');
+            $schoolYearId = $this->resolveSchoolYearIdForDate($dateLima);
+
+            if ($resolvedUnclosedEntries > 0) {
+                AttendanceIncident::where('student_id', $lockedStudent->id)
+                    ->whereDate('incident_date', $dateLima)
+                    ->where('incident_type', AttendanceIncidentType::ENTRY_WITHOUT_EXIT)
+                    ->whereIn('status', [AttendanceIncidentStatus::OPEN, AttendanceIncidentStatus::UNDER_REVIEW])
+                    ->update([
+                        'status' => AttendanceIncidentStatus::RESOLVED,
+                        'resolution_notes' => "Salida regularizada mediante corrección administrativa #{$newEvent->id}: {$reason}",
+                        'resolved_by' => $actor->id,
+                        'resolved_at' => now(),
+                    ]);
+            }
 
             AttendanceIncident::create([
                 'student_id' => $lockedStudent->id,
@@ -150,7 +183,7 @@ class AttendanceCorrectionService
         });
     }
 
-    protected function assertDailySequenceValid(int $studentId, Carbon $referenceUtc, string $dateLima): void
+    protected function assertAndReconcileDailySequence(int $studentId, Carbon $referenceUtc, string $dateLima): int
     {
         $events = AttendanceEvent::where('student_id', $studentId)
             ->valid()
@@ -161,9 +194,13 @@ class AttendanceCorrectionService
             ->get()
             ->filter(
                 fn (AttendanceEvent $ev): bool => $ev->occurred_at->copy()->setTimezone('America/Lima')->toDateString() === $dateLima
-            );
+            )
+            ->values();
 
         $state = StudentAttendanceState::OUTSIDE;
+        /** @var AttendanceEvent|null $openEntry */
+        $openEntry = null;
+        $resolvedCount = 0;
 
         foreach ($events as $ev) {
             if ($ev->event_type === AttendanceEventType::ENTRY) {
@@ -172,15 +209,41 @@ class AttendanceCorrectionService
                         "La corrección genera dos ingresos consecutivos inválidos en la fecha {$dateLima}."
                     );
                 }
-                $state = $ev->is_unclosed ? StudentAttendanceState::OUTSIDE : StudentAttendanceState::INSIDE;
+                // Treat an ENTRY (even one previously flagged is_unclosed due to missing exit) as INSIDE
+                // so a subsequent manual EXIT on the same day can regularize it cleanly!
+                $state = StudentAttendanceState::INSIDE;
+                $openEntry = $ev;
             } else {
                 if ($state === StudentAttendanceState::OUTSIDE) {
                     throw new InvalidArgumentException(
                         "La corrección genera una salida sin ingreso previo válido en la fecha {$dateLima}."
                     );
                 }
+
+                if ($openEntry && $openEntry->is_unclosed) {
+                    $openEntry->update([
+                        'is_unclosed' => false,
+                        'unclosed_resolved_at' => now(),
+                    ]);
+                    $resolvedCount++;
+                }
+
                 $state = StudentAttendanceState::OUTSIDE;
+                $openEntry = null;
             }
         }
+
+        return $resolvedCount;
+    }
+
+    protected function resolveSchoolYearIdForDate(string $dateLima): ?int
+    {
+        return SchoolYear::query()
+            ->whereDate('starts_at', '<=', $dateLima)
+            ->whereDate('ends_at', '>=', $dateLima)
+            ->orderByDesc('is_active')
+            ->value('id')
+            ?? SchoolYear::where('is_active', true)->value('id')
+            ?? SchoolYear::where('is_current', true)->value('id');
     }
 }

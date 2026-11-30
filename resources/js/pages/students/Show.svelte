@@ -348,6 +348,16 @@
                                 >
                                     {currentLevel?.name} · {currentClass.grade} "{currentClass.section}"
                                 </p>
+                                {#if currentClass.shift}
+                                    <p class="mt-0.5 text-[11px] font-semibold text-[#714B67] dark:text-purple-300">
+                                        Turno {currentClass.shift.name}
+                                        {#if currentClass.shift.start_time && currentClass.shift.end_time}
+                                            <span class="font-mono font-normal text-[#6c757d]">
+                                                ({String(currentClass.shift.start_time).slice(0, 5)} – {String(currentClass.shift.end_time).slice(0, 5)})
+                                            </span>
+                                        {/if}
+                                    </p>
+                                {/if}
                                 <p class="mt-0.5 text-[11px] text-[#007a78]">
                                     Desde {currentEnrollment?.enrolled_at
                                         ? String(
@@ -677,6 +687,7 @@
                                                 <th class="px-3 py-2">
                                                     Nivel / Aula
                                                 </th>
+                                                <th class="px-3 py-2">Turno</th>
                                                 <th class="px-3 py-2">
                                                     Fecha Asignación
                                                 </th>
@@ -705,6 +716,11 @@
                                                             .classroom?.grade} "{enrollment
                                                             .classroom
                                                             ?.section}"
+                                                    </td>
+                                                    <td
+                                                        class="px-3 py-2 font-medium text-[#007a78] dark:text-teal-300"
+                                                    >
+                                                        {enrollment.classroom?.shift?.name ?? '—'}
                                                     </td>
                                                     <td
                                                         class="px-3 py-2 text-[#6c757d]"

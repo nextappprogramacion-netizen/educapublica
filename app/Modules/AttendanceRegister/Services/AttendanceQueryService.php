@@ -27,10 +27,33 @@ use Illuminate\Support\Facades\DB;
 
 class AttendanceQueryService
 {
-    public function resolveSchoolYear(?int $schoolYearId = null): ?SchoolYear
+    public function resolveSchoolYear(?int $schoolYearId = null, ?string $dateLima = null): ?SchoolYear
     {
         if ($schoolYearId) {
             return SchoolYear::find($schoolYearId);
+        }
+
+        if ($dateLima) {
+            $containingYear = SchoolYear::query()
+                ->whereDate('starts_at', '<=', $dateLima)
+                ->whereDate('ends_at', '>=', $dateLima)
+                ->orderByDesc('is_active')
+                ->orderByDesc('starts_at')
+                ->first();
+
+            if ($containingYear) {
+                return $containingYear;
+            }
+
+            $yearPrefix = substr($dateLima, 0, 4);
+            $sameCalendarYear = SchoolYear::query()
+                ->whereDate('starts_at', '>=', "{$yearPrefix}-01-01")
+                ->whereDate('starts_at', '<=', "{$yearPrefix}-12-31")
+                ->first();
+
+            if ($sameCalendarYear) {
+                return $sameCalendarYear;
+            }
         }
 
         return SchoolYear::where('is_active', true)->first()
@@ -117,10 +140,20 @@ class AttendanceQueryService
             ->whereHas('student');
 
         if ($targetDate) {
-            $query->where(function ($q) use ($targetDate) {
-                $q->whereNull('enrolled_at')->orWhereDate('enrolled_at', '<=', $targetDate);
+            $yearEndStr = $schoolYear->ends_at?->toDateString();
+
+            $query->where(function ($q) {
+                $q->where('status', '!=', EnrollmentStatus::Withdrawn->value)
+                    ->orWhereNotNull('withdrawn_at');
             })->where(function ($q) use ($targetDate) {
-                $q->whereNull('withdrawn_at')->orWhereDate('withdrawn_at', '>', $targetDate);
+                $q->whereNull('enrolled_at')->orWhereDate('enrolled_at', '<=', $targetDate);
+            })->where(function ($q) use ($targetDate, $yearEndStr) {
+                $q->whereNull('withdrawn_at');
+                if ($yearEndStr !== null && $targetDate === $yearEndStr) {
+                    $q->orWhereDate('withdrawn_at', '>=', $targetDate);
+                } else {
+                    $q->orWhereDate('withdrawn_at', '>', $targetDate);
+                }
             });
         } else {
             $query->where('status', EnrollmentStatus::Active);
@@ -389,7 +422,10 @@ class AttendanceQueryService
             ? Carbon::parse((string) $filters['date'], 'America/Lima')->toDateString()
             : Carbon::now('America/Lima')->toDateString();
 
-        $schoolYear = $this->resolveSchoolYear(isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null);
+        $schoolYear = $this->resolveSchoolYear(
+            isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null,
+            $dateLima
+        );
         $computed = $this->computeDailyRows($dateLima, $schoolYear, $filters);
         $rows = $computed['rows'];
 
@@ -429,7 +465,10 @@ class AttendanceQueryService
             ? Carbon::parse((string) $filters['date'], 'America/Lima')->toDateString()
             : Carbon::now('America/Lima')->toDateString();
 
-        $schoolYear = $this->resolveSchoolYear(isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null);
+        $schoolYear = $this->resolveSchoolYear(
+            isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null,
+            $dateLima
+        );
         $computed = $this->computeDailyRows($dateLima, $schoolYear, $filters);
         $rows = $computed['rows'];
         $summary = $this->summarizeDailyRows($rows);
@@ -548,9 +587,15 @@ class AttendanceQueryService
      */
     public function getStudentDayDetail(Student $student, string $dateLima, ?int $schoolYearId = null): array
     {
-        $schoolYear = $this->resolveSchoolYear($schoolYearId);
+        $schoolYear = $this->resolveSchoolYear($schoolYearId, $dateLima);
         $enrollments = $this->getEffectiveEnrollments($schoolYear, ['student_id' => $student->id], $dateLima);
-        $enrollment = $enrollments->first() ?? $student->currentEnrollment;
+        $fallbackYearEnrollment = $schoolYear
+            ? StudentEnrollment::where('student_id', $student->id)
+                ->where('school_year_id', $schoolYear->id)
+                ->orderByDesc('enrolled_at')
+                ->first()
+            : $student->currentEnrollment;
+        $enrollment = $enrollments->first() ?? $fallbackYearEnrollment;
         $enrollment?->loadMissing(['classroom.educationalLevel', 'classroom.shift', 'schoolYear']);
 
         $computed = $this->computeDailyRows($dateLima, $schoolYear, ['student_id' => $student->id]);
@@ -713,25 +758,40 @@ class AttendanceQueryService
             ->get()
             ->groupBy(fn (AttendanceEvent $ev) => $ev->occurred_at->copy()->setTimezone('America/Lima')->toDateString());
 
-        // Preload approved justifications in range
-        $approvedJustifications = AttendanceJustification::where('student_id', $student->id)
-            ->where('status', AttendanceJustificationStatus::APPROVED)
+        // Preload justifications (APPROVED and PENDING) in range
+        $justificationsInRange = AttendanceJustification::where('student_id', $student->id)
+            ->whereIn('status', [
+                AttendanceJustificationStatus::APPROVED->value,
+                AttendanceJustificationStatus::PENDING->value,
+            ])
             ->whereDate('start_date', '<=', $endDate->toDateString())
             ->whereDate('end_date', '>=', $startDate->toDateString())
             ->get();
 
-        // Preload student's enrollments in this school year to respect enrolled_at / withdrawn_at bounds
+        // Preload open / under-review incidents in range
+        $openIncidentDates = AttendanceIncident::where('student_id', $student->id)
+            ->whereIn('status', [
+                AttendanceIncidentStatus::OPEN->value,
+                AttendanceIncidentStatus::UNDER_REVIEW->value,
+            ])
+            ->whereDate('incident_date', '>=', $startDate->toDateString())
+            ->whereDate('incident_date', '<=', $endDate->toDateString())
+            ->get()
+            ->mapWithKeys(fn (AttendanceIncident $inc) => [$inc->incident_date->toDateString() => true]);
+
+        // Preload student's enrollments STRICTLY in this school year to respect enrolled_at / withdrawn_at bounds
         $enrollments = $schoolYear
             ? StudentEnrollment::with(['classroom.educationalLevel', 'classroom.shift', 'schoolYear'])
                 ->where('student_id', $student->id)
                 ->where('school_year_id', $schoolYear->id)
                 ->orderByDesc('enrolled_at')
+                ->orderByDesc('id')
                 ->get()
             : collect();
 
+        // Do NOT fall back to another school year's enrollment when inspecting a specific school year
         $primaryEnrollment = $enrollments->firstWhere('status', EnrollmentStatus::Active)
-            ?? $enrollments->first()
-            ?? $student->currentEnrollment;
+            ?? $enrollments->first();
         $primaryEnrollment?->loadMissing(['classroom.educationalLevel', 'classroom.shift', 'schoolYear']);
 
         $institution = Institution::current();
@@ -741,6 +801,8 @@ class AttendanceQueryService
         $tardyDays = 0;
         $absentDays = 0;
         $justifiedDays = 0;
+        $pendingDays = 0;
+        $yearEndStr = $schoolYear?->ends_at?->toDateString();
 
         foreach (CarbonPeriod::create($startDate, $endDate) as $day) {
             $dStr = $day->toDateString();
@@ -755,10 +817,23 @@ class AttendanceQueryService
 
             $isNonSchoolDay = $isWeekend || $outOfYear || $matchingHoliday !== null;
 
-            // Check if student was enrolled on $dStr
-            $effectiveEnrollment = $enrollments->first(function (StudentEnrollment $en) use ($dStr): bool {
+            // Check if student was effectively enrolled on $dStr within this school year
+            $effectiveEnrollment = $enrollments->first(function (StudentEnrollment $en) use ($dStr, $yearEndStr): bool {
+                if ($en->status === EnrollmentStatus::Withdrawn && ! $en->withdrawn_at) {
+                    return false;
+                }
+
                 $afterStart = ! $en->enrolled_at || $en->enrolled_at->toDateString() <= $dStr;
-                $beforeEnd = ! $en->withdrawn_at || $en->withdrawn_at->toDateString() > $dStr;
+                if (! $en->withdrawn_at) {
+                    return $afterStart;
+                }
+
+                $withdrawnStr = $en->withdrawn_at->toDateString();
+                // If withdrawn_at is the official closing day of the school year (annual closure), include that day;
+                // otherwise mid-year withdrawal/transfer takes effect on withdrawn_at.
+                $beforeEnd = ($yearEndStr !== null && $withdrawnStr >= $yearEndStr)
+                    ? $dStr <= $withdrawnStr
+                    : $dStr < $withdrawnStr;
 
                 return $afterStart && $beforeEnd;
             });
@@ -767,9 +842,19 @@ class AttendanceQueryService
             $firstEntry = $dayEvents->first(fn (AttendanceEvent $e) => $e->event_type === AttendanceEventType::ENTRY);
             $lastExit = $dayEvents->reverse()->first(fn (AttendanceEvent $e) => $e->event_type === AttendanceEventType::EXIT);
 
-            $isJustified = $approvedJustifications->contains(
-                fn (AttendanceJustification $j) => $dStr >= $j->start_date->toDateString() && $dStr <= $j->end_date->toDateString()
+            $isApprovedJustified = $justificationsInRange->contains(
+                fn (AttendanceJustification $j) => $j->status === AttendanceJustificationStatus::APPROVED
+                    && $dStr >= $j->start_date->toDateString()
+                    && $dStr <= $j->end_date->toDateString()
             );
+
+            $hasPendingJustification = $justificationsInRange->contains(
+                fn (AttendanceJustification $j) => $j->status === AttendanceJustificationStatus::PENDING
+                    && $dStr >= $j->start_date->toDateString()
+                    && $dStr <= $j->end_date->toDateString()
+            );
+
+            $hasOpenIncident = $openIncidentDates->has($dStr);
 
             if ($isNonSchoolDay) {
                 $calendarStatus = 'NON_SCHOOL_DAY';
@@ -779,27 +864,37 @@ class AttendanceQueryService
                 $label = $dStr > $todayLima->toDateString() ? 'Próximo' : 'Sin matrícula vigente';
             } elseif ($firstEntry) {
                 $schoolDaysElapsed++;
+                $unclosedSuffix = $firstEntry->is_unclosed ? ' · Sin salida' : '';
                 if ($firstEntry->schedule_status === AttendanceScheduleStatus::TARDY) {
                     $calendarStatus = 'TARDY';
-                    $label = "Tardanza (+{$firstEntry->minutes_late}m)";
+                    $label = "Tardanza (+{$firstEntry->minutes_late}m){$unclosedSuffix}";
                     $tardyDays++;
                     $presentDays++;
                 } else {
                     $calendarStatus = 'PRESENT';
-                    $label = 'Presente';
+                    $label = "Presente{$unclosedSuffix}";
                     $presentDays++;
                 }
-            } elseif ($isJustified) {
+            } elseif ($isApprovedJustified) {
                 $schoolDaysElapsed++;
                 $calendarStatus = 'JUSTIFIED';
                 $label = 'Justificado';
                 $justifiedDays++;
+            } elseif ($lastExit) {
+                // Orphan exit without entry requires administrative review instead of silent absence
+                $pendingDays++;
+                $calendarStatus = 'PENDING_REVIEW';
+                $label = 'Salida sin ingreso';
             } else {
-                // Check today's tolerance window before marking absent
                 $shift = $effectiveEnrollment->classroom?->shift;
                 if ($dStr === $todayLima->toDateString() && ! $this->hasToleranceExpired($todayLima, $shift, $institution)) {
-                    $calendarStatus = 'NO_DATA';
+                    $calendarStatus = 'PENDING_REVIEW';
                     $label = 'En horario de ingreso';
+                    $pendingDays++;
+                } elseif ($hasPendingJustification || $hasOpenIncident) {
+                    $calendarStatus = 'PENDING_REVIEW';
+                    $label = $hasPendingJustification ? 'Justificación en revisión' : 'Incidencia en revisión';
+                    $pendingDays++;
                 } else {
                     $schoolDaysElapsed++;
                     $calendarStatus = 'ABSENT';
@@ -820,12 +915,14 @@ class AttendanceQueryService
             ];
         }
 
-        // Attendance percentage: (presentDays [incl. tardy] + justifiedDays) / schoolDaysElapsed * 100
-        // Note: presentDays includes both punctual and tardy days with physical attendance;
-        // we also expose strict punctual+tardy vs justified clearly.
+        // Return null when 0 evaluated school days exist so UI never displays a misleading 100% on future/unenrolled years
         $attendancePercentage = $schoolDaysElapsed > 0
             ? round(($presentDays / $schoolDaysElapsed) * 100, 1)
-            : 100.0;
+            : null;
+
+        $effectivePercentage = $schoolDaysElapsed > 0
+            ? round((($presentDays + $justifiedDays) / $schoolDaysElapsed) * 100, 1)
+            : null;
 
         return [
             'student' => [
@@ -833,10 +930,13 @@ class AttendanceQueryService
                 'code' => $student->code,
                 'full_name' => $student->full_name,
                 'photo_url' => $student->photo_url,
-                'level_name' => $primaryEnrollment?->classroom?->educationalLevel?->name ?? '—',
-                'classroom_name' => $primaryEnrollment?->classroom?->full_name ?? '—',
+                'has_enrollment_in_year' => $primaryEnrollment !== null,
+                'level_name' => $primaryEnrollment?->classroom?->educationalLevel?->name ?? 'SIN MATRÍCULA',
+                'classroom_name' => $primaryEnrollment?->classroom?->full_name ?? 'SIN AULA EN ESTE AÑO',
                 'shift_name' => $primaryEnrollment?->classroom?->shift?->name ?? '—',
-                'school_year_name' => $primaryEnrollment?->schoolYear?->name ?? $schoolYear?->name ?? '—',
+                'school_year_name' => $schoolYear?->name ?? '—',
+                'school_year_starts_at' => $schoolYear?->starts_at?->toDateString(),
+                'school_year_ends_at' => $schoolYear?->ends_at?->toDateString(),
             ],
             'period' => [
                 'type' => $periodType,
@@ -851,11 +951,21 @@ class AttendanceQueryService
                 'tardy_days' => $tardyDays,
                 'absent_days' => $absentDays,
                 'justified_days' => $justifiedDays,
+                'pending_days' => $pendingDays,
                 'attendance_percentage' => $attendancePercentage,
+                'effective_percentage' => $effectivePercentage,
             ],
             'days' => $days,
             'catalogs' => [
-                'schoolYears' => SchoolYear::orderByDesc('starts_at')->get(['id', 'name', 'is_active']),
+                'schoolYears' => SchoolYear::orderByDesc('starts_at')->get([
+                    'id',
+                    'name',
+                    'starts_at',
+                    'ends_at',
+                    'status',
+                    'is_active',
+                    'is_current',
+                ]),
                 'selectedYear' => $schoolYear,
             ],
         ];
@@ -975,25 +1085,53 @@ class AttendanceQueryService
      */
     protected function resolveHistoryRange(string $periodType, array $filters, ?SchoolYear $schoolYear, Carbon $todayLima): array
     {
+        // Default reference date clamped to the selected school year so switching school_year_id never lands out of bounds
+        $defaultRefDate = $todayLima->copy();
+        if ($schoolYear) {
+            $yearStart = Carbon::parse($schoolYear->starts_at->toDateString(), 'America/Lima');
+            $yearEnd = Carbon::parse($schoolYear->ends_at->toDateString(), 'America/Lima');
+            if ($defaultRefDate->lt($yearStart)) {
+                $defaultRefDate = $yearStart->copy();
+            } elseif ($defaultRefDate->gt($yearEnd)) {
+                $defaultRefDate = $yearEnd->copy();
+            }
+        }
+
         return match ($periodType) {
             'daily' => [
-                $d = ! empty($filters['date']) ? Carbon::parse((string) $filters['date'], 'America/Lima') : $todayLima->copy(),
+                $d = ! empty($filters['date'])
+                    ? Carbon::parse((string) $filters['date'], 'America/Lima')
+                    : $defaultRefDate->copy(),
                 $d->copy(),
             ],
             'weekly' => [
-                ($ref = ! empty($filters['date']) ? Carbon::parse((string) $filters['date'], 'America/Lima') : $todayLima->copy())->copy()->startOfWeek(),
+                ($ref = ! empty($filters['date'])
+                    ? Carbon::parse((string) $filters['date'], 'America/Lima')
+                    : $defaultRefDate->copy())->copy()->startOfWeek(),
                 $ref->copy()->endOfWeek(),
             ],
-            'custom' => [
-                ! empty($filters['date_from']) ? Carbon::parse((string) $filters['date_from'], 'America/Lima') : $todayLima->copy()->startOfMonth(),
-                ! empty($filters['date_to']) ? Carbon::parse((string) $filters['date_to'], 'America/Lima') : $todayLima->copy(),
-            ],
+            'custom' => (function () use ($filters, $defaultRefDate): array {
+                $from = ! empty($filters['date_from'])
+                    ? Carbon::parse((string) $filters['date_from'], 'America/Lima')
+                    : $defaultRefDate->copy()->startOfMonth();
+                $to = ! empty($filters['date_to'])
+                    ? Carbon::parse((string) $filters['date_to'], 'America/Lima')
+                    : $defaultRefDate->copy();
+
+                return $from->lte($to) ? [$from, $to] : [$to, $from];
+            })(),
             'school_year' => [
-                $schoolYear ? Carbon::parse($schoolYear->starts_at->toDateString(), 'America/Lima') : $todayLima->copy()->startOfYear(),
-                $schoolYear ? Carbon::parse(min($schoolYear->ends_at->toDateString(), $todayLima->toDateString()), 'America/Lima') : $todayLima->copy(),
+                $schoolYear
+                    ? Carbon::parse($schoolYear->starts_at->toDateString(), 'America/Lima')->startOfYear()
+                    : $todayLima->copy()->startOfYear(),
+                $schoolYear
+                    ? Carbon::parse($schoolYear->ends_at->toDateString(), 'America/Lima')->endOfYear()
+                    : $todayLima->copy()->endOfYear(),
             ],
             default => [
-                ($m = ! empty($filters['month']) ? Carbon::parse($filters['month'].'-01', 'America/Lima') : $todayLima->copy()->startOfMonth())->copy()->startOfMonth(),
+                ($m = ! empty($filters['month'])
+                    ? Carbon::parse($filters['month'].'-01', 'America/Lima')
+                    : $defaultRefDate->copy()->startOfMonth())->copy()->startOfMonth(),
                 $m->copy()->endOfMonth(),
             ],
         };

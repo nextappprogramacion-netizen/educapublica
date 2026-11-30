@@ -85,6 +85,7 @@
             {
                 search: search.trim() || undefined,
                 educational_level_id: selectedLevelId || undefined,
+                school_shift_id: selectedShiftId || undefined,
                 classroom_id: selectedClassroomId || undefined,
                 school_year_id: selectedYearId || undefined,
                 status: selectedStatus || undefined,
@@ -124,6 +125,9 @@
             ? String(filters.educational_level_id)
             : '',
     );
+    let selectedShiftId = $state(
+        filters.school_shift_id ? String(filters.school_shift_id) : '',
+    );
     let selectedClassroomId = $state(
         filters.classroom_id ? String(filters.classroom_id) : '',
     );
@@ -137,21 +141,30 @@
     let selectedStatus = $state(filters.status || '');
 
     const availableClassrooms = $derived.by(() => {
-        if (!selectedLevelId) {
-            return formData.educational_levels.flatMap(
-                (lvl) => lvl.classrooms || [],
-            );
+        const base = !selectedLevelId
+            ? formData.educational_levels.flatMap(
+                  (lvl) => lvl.classrooms || [],
+              )
+            : formData.educational_levels.find(
+                  (l) => String(l.id) === selectedLevelId,
+              )?.classrooms || [];
+
+        if (!selectedShiftId) {
+            return base;
         }
-        const lvl = formData.educational_levels.find(
-            (l) => String(l.id) === selectedLevelId,
+        return base.filter(
+            (c) => String(c.school_shift_id ?? c.shift?.id ?? '') === selectedShiftId,
         );
-        return lvl?.classrooms || [];
     });
 
     const selectedLevelName = $derived(
         formData.educational_levels.find(
             (l) => String(l.id) === selectedLevelId,
         )?.name ?? null,
+    );
+    const selectedShiftName = $derived(
+        (formData.shifts ?? []).find((s) => String(s.id) === selectedShiftId)
+            ?.name ?? null,
     );
     const selectedClassroomObj = $derived(
         availableClassrooms.find((c) => String(c.id) === selectedClassroomId) ??
@@ -193,6 +206,7 @@
             {
                 search: search.trim() || undefined,
                 educational_level_id: selectedLevelId || undefined,
+                school_shift_id: selectedShiftId || undefined,
                 classroom_id: selectedClassroomId || undefined,
                 school_year_id: selectedYearId || undefined,
                 status: selectedStatus || undefined,
@@ -209,6 +223,7 @@
     function handleReset() {
         search = '';
         selectedLevelId = '';
+        selectedShiftId = '';
         selectedClassroomId = '';
         selectedYearId = formData.active_year
             ? String(formData.active_year.id)
@@ -280,6 +295,8 @@
                 'educational_level_id',
                 filters.educational_level_id,
             );
+        if (filters.school_shift_id)
+            queryParams.set('school_shift_id', filters.school_shift_id);
         if (filters.classroom_id)
             queryParams.set('classroom_id', filters.classroom_id);
         if (filters.school_year_id)
@@ -349,6 +366,31 @@
                             type="button"
                             onclick={() => {
                                 selectedLevelId = '';
+                                selectedClassroomId = '';
+                                applyFilters();
+                            }}
+                            class="bg-[#f8f9fa] px-1 py-0.5 text-[#6c757d] hover:text-rose-600"
+                        >
+                            ×
+                        </button>
+                    </span>
+                {/if}
+                {#if selectedShiftName}
+                    <span
+                        class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[11px]"
+                    >
+                        <span
+                            class="bg-[#00A09D] px-1.5 py-0.5 font-medium text-white"
+                        >
+                            Turno
+                        </span>
+                        <span class="bg-[#f8f9fa] px-1.5 py-0.5 text-[#4c4c4c]">
+                            {selectedShiftName}
+                        </span>
+                        <button
+                            type="button"
+                            onclick={() => {
+                                selectedShiftId = '';
                                 selectedClassroomId = '';
                                 applyFilters();
                             }}
@@ -471,6 +513,21 @@
                 </select>
 
                 <select
+                    aria-label="Filtrar por turno"
+                    bind:value={selectedShiftId}
+                    onchange={() => {
+                        selectedClassroomId = '';
+                        applyFilters();
+                    }}
+                    class="border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                >
+                    <option value="">Turno: Todos</option>
+                    {#each formData.shifts ?? [] as shift (shift.id)}
+                        <option value={String(shift.id)}>{shift.name}</option>
+                    {/each}
+                </select>
+
+                <select
                     aria-label="Filtrar por aula"
                     bind:value={selectedClassroomId}
                     onchange={applyFilters}
@@ -479,7 +536,7 @@
                     <option value="">Aula: Todas</option>
                     {#each availableClassrooms as classroom (classroom.id)}
                         <option value={String(classroom.id)}>
-                            {classroom.grade} - {classroom.section}
+                            {classroom.grade} - {classroom.section}{classroom.shift ? ` (${classroom.shift.name})` : ''}
                         </option>
                     {/each}
                 </select>
@@ -670,7 +727,7 @@
                         >
                             <span class="truncate text-[#4c4c4c] dark:text-neutral-300">
                                 {#if currentClass}
-                                    {currentLevel?.name} · {currentClass.grade} "{currentClass.section}"
+                                    {currentLevel?.name} · {currentClass.grade} "{currentClass.section}"{#if currentClass.shift} · {currentClass.shift.name}{/if}
                                 {:else}
                                     <span class="italic text-[#8f8f8f]">
                                         Sin aula asignada

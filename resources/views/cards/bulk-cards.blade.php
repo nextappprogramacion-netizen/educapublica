@@ -198,7 +198,7 @@
                                             <div class="student-name">{{ $card['student']['full_name'] }}</div>
                                             <div class="academic-info">
                                                 {{ $card['academic_level'] ?? 'NIVEL PENDIENTE' }}<br>
-                                                {{ $card['classroom_name'] ?? 'AULA PENDIENTE' }}
+                                                {{ $card['classroom_name'] ?? 'AULA PENDIENTE' }}@if(!empty($card['shift_name'])) · {{ $card['shift_name'] }}@endif
                                             </div>
 
                                             <div class="qr-section">

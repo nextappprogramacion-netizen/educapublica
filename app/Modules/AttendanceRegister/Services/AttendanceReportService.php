@@ -5,10 +5,15 @@ namespace App\Modules\AttendanceRegister\Services;
 use App\Modules\Attendance\Enums\AttendanceEventType;
 use App\Modules\Attendance\Enums\AttendanceScheduleStatus;
 use App\Modules\Attendance\Models\AttendanceEvent;
+use App\Modules\AttendanceRegister\Enums\AttendanceIncidentStatus;
 use App\Modules\AttendanceRegister\Enums\AttendanceJustificationStatus;
+use App\Modules\AttendanceRegister\Models\AttendanceIncident;
 use App\Modules\AttendanceRegister\Models\AttendanceJustification;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
+use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use Carbon\Carbon;
@@ -30,8 +35,13 @@ class AttendanceReportService
      */
     public function generateReport(string $reportType, array $filters = []): array
     {
+        $referenceDate = ! empty($filters['date'])
+            ? (string) $filters['date']
+            : (! empty($filters['month']) ? ((string) $filters['month']).'-01' : null);
+
         $schoolYear = $this->queryService->resolveSchoolYear(
-            isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null
+            isset($filters['school_year_id']) ? (int) $filters['school_year_id'] : null,
+            $referenceDate
         );
 
         return match ($reportType) {
@@ -88,12 +98,14 @@ class AttendanceReportService
         $monthStr = ! empty($filters['month']) ? (string) $filters['month'] : Carbon::now('America/Lima')->format('Y-m');
         $start = Carbon::parse("{$monthStr}-01", 'America/Lima')->startOfMonth();
         $end = $start->copy()->endOfMonth();
-        $todayStr = Carbon::now('America/Lima')->toDateString();
+        $nowLima = Carbon::now('America/Lima');
+        $todayStr = $nowLima->toDateString();
 
-        $enrollments = $this->queryService->getEffectiveEnrollments($schoolYear, $filters);
+        // Load all enrollments in this school year matching classroom/level/shift filters (including mid-year transfers & closed years)
+        $allYearEnrollments = $this->loadYearEnrollmentsForReport($schoolYear, $filters);
         $schoolDays = $this->getElapsedSchoolDates($start, $end, $schoolYear, $todayStr);
 
-        if ($enrollments->isEmpty()) {
+        if ($allYearEnrollments->isEmpty()) {
             return [
                 'type' => 'monthly',
                 'title' => "Reporte Mensual de Asistencia ({$monthStr})",
@@ -104,7 +116,8 @@ class AttendanceReportService
             ];
         }
 
-        $studentIds = $enrollments->pluck('student_id')->all();
+        $enrollmentsByStudent = $allYearEnrollments->groupBy('student_id');
+        $studentIds = $enrollmentsByStudent->keys()->all();
 
         $eventsByStudentDate = AttendanceEvent::valid()
             ->whereIn('student_id', $studentIds)
@@ -119,16 +132,47 @@ class AttendanceReportService
             ]);
 
         $justificationsByStudent = AttendanceJustification::whereIn('student_id', $studentIds)
-            ->where('status', AttendanceJustificationStatus::APPROVED)
+            ->whereIn('status', [
+                AttendanceJustificationStatus::APPROVED->value,
+                AttendanceJustificationStatus::PENDING->value,
+            ])
             ->whereDate('start_date', '<=', $end->toDateString())
             ->whereDate('end_date', '>=', $start->toDateString())
             ->get()
             ->groupBy('student_id');
 
-        $rows = $enrollments->map(function (StudentEnrollment $en) use ($schoolDays, $eventsByStudentDate, $justificationsByStudent): array {
-            $student = $en->student;
+        $openIncidentsByStudentDate = AttendanceIncident::whereIn('student_id', $studentIds)
+            ->whereIn('status', [
+                AttendanceIncidentStatus::OPEN->value,
+                AttendanceIncidentStatus::UNDER_REVIEW->value,
+            ])
+            ->whereDate('incident_date', '>=', $start->toDateString())
+            ->whereDate('incident_date', '<=', $end->toDateString())
+            ->get()
+            ->groupBy([
+                'student_id',
+                fn (AttendanceIncident $inc) => $inc->incident_date->toDateString(),
+            ]);
+
+        $institution = Institution::current();
+        $yearEndStr = $schoolYear?->ends_at?->toDateString();
+
+        $rows = $enrollmentsByStudent->map(function (Collection $studentEnrollments) use (
+            $schoolDays,
+            $eventsByStudentDate,
+            $justificationsByStudent,
+            $openIncidentsByStudentDate,
+            $todayStr,
+            $nowLima,
+            $institution,
+            $yearEndStr
+        ): array {
+            /** @var StudentEnrollment $primaryEn */
+            $primaryEn = $studentEnrollments->firstWhere('status', EnrollmentStatus::Active) ?? $studentEnrollments->first();
+            $student = $primaryEn->student;
             $studentDates = $eventsByStudentDate->get($student->id, collect());
             $studentJustifications = $justificationsByStudent->get($student->id, collect());
+            $studentIncidents = $openIncidentsByStudentDate->get($student->id, collect());
 
             $effectiveDays = 0;
             $attended = 0;
@@ -137,45 +181,76 @@ class AttendanceReportService
             $unjustified = 0;
 
             foreach ($schoolDays as $dStr) {
-                $afterStart = ! $en->enrolled_at || $en->enrolled_at->toDateString() <= $dStr;
-                $beforeEnd = ! $en->withdrawn_at || $en->withdrawn_at->toDateString() > $dStr;
-                if (! $afterStart || ! $beforeEnd) {
+                /** @var StudentEnrollment|null $dayEn */
+                $dayEn = $studentEnrollments->first(function (StudentEnrollment $en) use ($dStr, $yearEndStr): bool {
+                    if ($en->status === EnrollmentStatus::Withdrawn && ! $en->withdrawn_at) {
+                        return false;
+                    }
+                    $afterStart = ! $en->enrolled_at || $en->enrolled_at->toDateString() <= $dStr;
+                    if (! $en->withdrawn_at) {
+                        return $afterStart;
+                    }
+                    $wStr = $en->withdrawn_at->toDateString();
+                    $beforeEnd = ($yearEndStr !== null && $wStr >= $yearEndStr) ? $dStr <= $wStr : $dStr < $wStr;
+
+                    return $afterStart && $beforeEnd;
+                });
+
+                if (! $dayEn) {
                     continue;
                 }
 
-                $effectiveDays++;
                 /** @var Collection<int, AttendanceEvent> $entries */
                 $entries = $studentDates->get($dStr, collect());
                 $firstEntry = $entries->first();
 
                 if ($firstEntry) {
+                    $effectiveDays++;
                     $attended++;
                     if ($firstEntry->schedule_status === AttendanceScheduleStatus::TARDY) {
                         $tardy++;
                     }
                 } elseif ($studentJustifications->contains(
-                    fn (AttendanceJustification $j) => $dStr >= $j->start_date->toDateString() && $dStr <= $j->end_date->toDateString()
+                    fn (AttendanceJustification $j) => $j->status === AttendanceJustificationStatus::APPROVED
+                        && $dStr >= $j->start_date->toDateString()
+                        && $dStr <= $j->end_date->toDateString()
                 )) {
+                    $effectiveDays++;
                     $justified++;
                 } else {
+                    $hasPendingJustification = $studentJustifications->contains(
+                        fn (AttendanceJustification $j) => $j->status === AttendanceJustificationStatus::PENDING
+                            && $dStr >= $j->start_date->toDateString()
+                            && $dStr <= $j->end_date->toDateString()
+                    );
+                    $hasOpenIncident = $studentIncidents->has($dStr);
+                    $withinTodayTolerance = $dStr === $todayStr
+                        && ! $this->hasShiftToleranceExpired($nowLima, $dayEn->classroom?->shift, $institution);
+
+                    if ($hasPendingJustification || $hasOpenIncident || $withinTodayTolerance) {
+                        // Exclude pending-review days from unjustified absences until resolved
+                        continue;
+                    }
+
+                    $effectiveDays++;
                     $unjustified++;
                 }
             }
 
-            $pct = $effectiveDays > 0 ? round(($attended / $effectiveDays) * 100, 1) : 100.0;
+            $pct = $effectiveDays > 0 ? round(($attended / $effectiveDays) * 100, 1).'%' : '—';
 
             return [
                 'code' => $student->code,
                 'student' => $student->full_name,
-                'classroom' => $en->classroom?->full_name ?? '—',
+                'classroom' => $primaryEn->classroom?->full_name ?? '—',
                 'school_days' => $effectiveDays,
                 'attended' => $attended,
                 'tardy' => $tardy,
                 'justified' => $justified,
                 'unjustified' => $unjustified,
-                'percentage' => "{$pct}%",
+                'percentage' => $pct,
             ];
-        })->values();
+        })->sortBy('student', SORT_NATURAL | SORT_FLAG_CASE)->values();
 
         return [
             'type' => 'monthly',
@@ -357,5 +432,47 @@ class AttendanceReportService
         }
 
         return $dates;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, StudentEnrollment>
+     */
+    protected function loadYearEnrollmentsForReport(?SchoolYear $schoolYear, array $filters): Collection
+    {
+        if (! $schoolYear) {
+            return collect();
+        }
+
+        $query = StudentEnrollment::with(['student', 'classroom.educationalLevel', 'classroom.shift', 'schoolYear'])
+            ->where('school_year_id', $schoolYear->id)
+            ->whereHas('student');
+
+        if (! empty($filters['classroom_id']) || ! empty($filters['educational_level_id']) || ! empty($filters['shift_id'])) {
+            $query->whereHas('classroom', function ($cq) use ($filters) {
+                if (! empty($filters['classroom_id'])) {
+                    $cq->where('id', (int) $filters['classroom_id']);
+                }
+                if (! empty($filters['educational_level_id'])) {
+                    $cq->where('educational_level_id', (int) $filters['educational_level_id']);
+                }
+                if (! empty($filters['shift_id'])) {
+                    $cq->where('school_shift_id', (int) $filters['shift_id']);
+                }
+            });
+        }
+
+        return $query->orderByDesc('enrolled_at')->orderByDesc('id')->get();
+    }
+
+    protected function hasShiftToleranceExpired(Carbon $nowLima, ?SchoolShift $shift, ?Institution $institution): bool
+    {
+        $startTime = $shift?->start_time ?? '08:00:00';
+        $normalized = strlen($startTime) === 5 ? $startTime.':00' : $startTime;
+        $tolerance = $shift?->custom_tolerance_minutes ?? $institution?->entry_tolerance_minutes ?? 10;
+
+        $limit = Carbon::parse($nowLima->toDateString().' '.$normalized, 'America/Lima')->addMinutes($tolerance);
+
+        return $nowLima->greaterThan($limit);
     }
 }
