@@ -13,6 +13,7 @@ use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Teacher;
 use App\Modules\InstitutionalManagement\Requests\StoreGradeRequest;
 use App\Modules\InstitutionalManagement\Services\AcademicStructureService;
 use App\Modules\Students\Actions\AssignStudentClassroom;
@@ -129,7 +130,23 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('view', Institution::class);
 
-        return Inertia::render('institutional/structure/Levels', $this->sharedStructurePayload());
+        $targetYear = $this->resolveTargetSchoolYear();
+        $institution = Institution::current();
+
+        return Inertia::render('institutional/structure/Levels', [
+            ...$this->sharedStructurePayload(),
+            'currentSchoolYear' => $targetYear ? [
+                'id' => $targetYear->id,
+                'name' => mb_strtoupper((string) $targetYear->name, 'UTF-8'),
+                'status' => $targetYear->status instanceof BackedEnum
+                    ? (string) $targetYear->status->value
+                    : (string) $targetYear->status,
+            ] : null,
+            'institution' => $institution ? [
+                'name' => $institution->name,
+                'modular_code' => $institution->modular_code,
+            ] : null,
+        ]);
     }
 
     /**
@@ -149,7 +166,38 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('view', Institution::class);
 
-        return Inertia::render('institutional/structure/Tutors', $this->sharedStructurePayload());
+        $targetYear = $this->resolveTargetSchoolYear();
+
+        $teachers = Teacher::query()
+            ->where('status', '!=', 'INACTIVE')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get([
+                'id',
+                'code',
+                'document_number',
+                'title',
+                'first_name',
+                'last_name',
+                'specialty',
+                'tutor_classroom_id',
+                'educational_level_id',
+                'school_shift_id',
+                'photo_path',
+                'profile_data',
+            ]);
+
+        return Inertia::render('institutional/structure/Tutors', [
+            ...$this->sharedStructurePayload(),
+            'currentSchoolYear' => $targetYear ? [
+                'id' => $targetYear->id,
+                'name' => mb_strtoupper((string) $targetYear->name, 'UTF-8'),
+                'status' => $targetYear->status instanceof BackedEnum
+                    ? (string) $targetYear->status->value
+                    : (string) $targetYear->status,
+            ] : null,
+            'teachers' => $teachers,
+        ]);
     }
 
     /**
@@ -517,21 +565,35 @@ class AcademicStructureController extends Controller
     {
         $targetYear = $this->resolveTargetSchoolYear();
 
-        /** @var array<int, list<array{id: int, enrollment_id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, age: int|null, status: string, enrolled_at: string|null}>> $classroomStudents */
+        /** @var array<int, list<array{id: int, enrollment_id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, gender: string|null, age: int|null, status: string, enrolled_at: string|null, enrollment_condition: string, guardian_name: string|null, guardian_relationship: string|null, guardian_phone: string|null, payment_status: string}>> $classroomStudents */
         $classroomStudents = [];
 
         if ($includeStudents && $targetYear !== null) {
             $enrollments = StudentEnrollment::query()
-                ->with(['student:id,code,document_type,document_number,first_name,last_name,photo_path,birth_date,status'])
+                ->with(['student:id,code,document_type,document_number,first_name,last_name,photo_path,birth_date,gender,guardian_name,guardian_relationship,guardian_phone,status'])
                 ->where('school_year_id', $targetYear->id)
                 ->where('status', 'ACTIVE')
                 ->when($classroomId !== null, fn ($q) => $q->where('classroom_id', $classroomId))
                 ->get();
 
+            $studentIdsWithPriorEnrollment = $enrollments->isNotEmpty()
+                ? StudentEnrollment::query()
+                    ->whereIn('student_id', $enrollments->pluck('student_id')->unique()->all())
+                    ->where('school_year_id', '!=', $targetYear->id)
+                    ->pluck('student_id')
+                    ->flip()
+                    ->all()
+                : [];
+
             foreach ($enrollments as $enrollment) {
                 if ($enrollment->student === null) {
                     continue;
                 }
+
+                $statusValue = $enrollment->status instanceof BackedEnum
+                    ? (string) $enrollment->status->value
+                    : (string) $enrollment->status;
+                $hasPriorEnrollment = isset($studentIdsWithPriorEnrollment[$enrollment->student->id]);
 
                 $classroomStudents[$enrollment->classroom_id][] = [
                     'id' => $enrollment->student->id,
@@ -543,11 +605,23 @@ class AcademicStructureController extends Controller
                     'first_name' => mb_strtoupper((string) $enrollment->student->first_name, 'UTF-8'),
                     'last_name' => mb_strtoupper((string) $enrollment->student->last_name, 'UTF-8'),
                     'photo_url' => $enrollment->student->photo_url,
+                    'gender' => $enrollment->student->gender
+                        ? mb_strtoupper((string) $enrollment->student->gender, 'UTF-8')
+                        : null,
                     'age' => $enrollment->student->birth_date?->age,
-                    'status' => $enrollment->status instanceof BackedEnum
-                        ? (string) $enrollment->status->value
-                        : (string) $enrollment->status,
+                    'status' => $statusValue,
                     'enrolled_at' => $enrollment->enrolled_at?->format('Y-m-d'),
+                    'enrollment_condition' => $hasPriorEnrollment ? 'CONTINUIDAD' : 'REGULAR',
+                    'guardian_name' => $enrollment->student->guardian_name
+                        ? mb_strtoupper((string) $enrollment->student->guardian_name, 'UTF-8')
+                        : null,
+                    'guardian_relationship' => $enrollment->student->guardian_relationship
+                        ? mb_strtoupper((string) $enrollment->student->guardian_relationship, 'UTF-8')
+                        : null,
+                    'guardian_phone' => $enrollment->student->guardian_phone
+                        ? mb_strtoupper((string) $enrollment->student->guardian_phone, 'UTF-8')
+                        : null,
+                    'payment_status' => $statusValue === EnrollmentStatus::Active->value ? 'AL DÍA' : 'PENDIENTE',
                 ];
             }
 
@@ -581,13 +655,14 @@ class AcademicStructureController extends Controller
     /**
      * Active students eligible to be added to a classroom for the current school year.
      *
-     * @return list<array{id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, age: int|null, current_classroom_id: int|null, current_classroom_label: string|null}>
+     * @return list<array{id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, gender: string|null, age: int|null, enrollment_condition: string, guardian_name: string|null, guardian_relationship: string|null, guardian_phone: string|null, payment_status: string, current_classroom_id: int|null, current_classroom_label: string|null}>
      */
     protected function availableStudentsForClassroom(?int $classroomId = null): array
     {
         $targetYear = $this->resolveTargetSchoolYear();
 
         $activeEnrollmentsByStudent = collect();
+        $priorEnrollmentStudentIds = [];
 
         if ($targetYear !== null) {
             $activeEnrollmentsByStudent = StudentEnrollment::query()
@@ -596,15 +671,35 @@ class AcademicStructureController extends Controller
                 ->where('status', EnrollmentStatus::Active->value)
                 ->get()
                 ->keyBy('student_id');
+
+            $priorEnrollmentStudentIds = StudentEnrollment::query()
+                ->where('school_year_id', '!=', $targetYear->id)
+                ->distinct()
+                ->pluck('student_id')
+                ->flip()
+                ->all();
         }
 
         return Student::query()
-            ->select(['id', 'code', 'document_number', 'first_name', 'last_name', 'photo_path', 'birth_date', 'status'])
+            ->select([
+                'id',
+                'code',
+                'document_number',
+                'first_name',
+                'last_name',
+                'photo_path',
+                'birth_date',
+                'gender',
+                'guardian_name',
+                'guardian_relationship',
+                'guardian_phone',
+                'status',
+            ])
             ->where('status', StudentStatus::Active->value)
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get()
-            ->map(function (Student $student) use ($activeEnrollmentsByStudent, $classroomId): array {
+            ->map(function (Student $student) use ($activeEnrollmentsByStudent, $priorEnrollmentStudentIds, $classroomId): array {
                 /** @var StudentEnrollment|null $enrollment */
                 $enrollment = $activeEnrollmentsByStudent->get($student->id);
                 $enrolledClassroom = $enrollment?->classroom;
@@ -619,6 +714,8 @@ class AcademicStructureController extends Controller
                     $currentClassroomLabel = implode(' · ', $parts);
                 }
 
+                $hasPriorEnrollment = isset($priorEnrollmentStudentIds[$student->id]);
+
                 return [
                     'id' => $student->id,
                     'code' => mb_strtoupper((string) $student->code, 'UTF-8'),
@@ -628,7 +725,21 @@ class AcademicStructureController extends Controller
                     'first_name' => mb_strtoupper((string) $student->first_name, 'UTF-8'),
                     'last_name' => mb_strtoupper((string) $student->last_name, 'UTF-8'),
                     'photo_url' => $student->photo_url,
+                    'gender' => $student->gender
+                        ? mb_strtoupper((string) $student->gender, 'UTF-8')
+                        : null,
                     'age' => $student->birth_date?->age,
+                    'enrollment_condition' => $hasPriorEnrollment ? 'CONTINUIDAD' : 'REGULAR',
+                    'guardian_name' => $student->guardian_name
+                        ? mb_strtoupper((string) $student->guardian_name, 'UTF-8')
+                        : null,
+                    'guardian_relationship' => $student->guardian_relationship
+                        ? mb_strtoupper((string) $student->guardian_relationship, 'UTF-8')
+                        : null,
+                    'guardian_phone' => $student->guardian_phone
+                        ? mb_strtoupper((string) $student->guardian_phone, 'UTF-8')
+                        : null,
+                    'payment_status' => $enrollment !== null ? 'AL DÍA' : 'PENDIENTE',
                     'current_classroom_id' => $enrolledClassroom?->id,
                     'current_classroom_label' => $currentClassroomLabel,
                 ];

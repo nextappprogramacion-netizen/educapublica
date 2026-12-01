@@ -87,9 +87,15 @@ export interface ClassroomEnrolledStudent {
     first_name: string;
     last_name: string;
     photo_url?: string | null;
+    gender?: string | null;
     age?: number | null;
     status: string;
     enrolled_at?: string | null;
+    enrollment_condition?: string | null;
+    guardian_name?: string | null;
+    guardian_relationship?: string | null;
+    guardian_phone?: string | null;
+    payment_status?: string | null;
 }
 
 export interface AvailableClassroomStudent {
@@ -99,7 +105,13 @@ export interface AvailableClassroomStudent {
     first_name: string;
     last_name: string;
     photo_url?: string | null;
+    gender?: string | null;
     age?: number | null;
+    enrollment_condition?: string | null;
+    guardian_name?: string | null;
+    guardian_relationship?: string | null;
+    guardian_phone?: string | null;
+    payment_status?: string | null;
     current_classroom_id?: number | null;
     current_classroom_label?: string | null;
 }

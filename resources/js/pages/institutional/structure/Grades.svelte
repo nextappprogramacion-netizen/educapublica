@@ -21,23 +21,15 @@
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import ChevronLeft from '@lucide/svelte/icons/chevron-left';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
-    import Clock from '@lucide/svelte/icons/clock';
     import DoorOpen from '@lucide/svelte/icons/door-open';
     import ExternalLink from '@lucide/svelte/icons/external-link';
     import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
-    import Filter from '@lucide/svelte/icons/filter';
-    import FolderTree from '@lucide/svelte/icons/folder-tree';
-    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
-    import Layers from '@lucide/svelte/icons/layers';
-    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import List from '@lucide/svelte/icons/list';
-    import Minimize2 from '@lucide/svelte/icons/minimize-2';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Plus from '@lucide/svelte/icons/plus';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Search from '@lucide/svelte/icons/search';
     import Settings from '@lucide/svelte/icons/settings';
-    import Shapes from '@lucide/svelte/icons/shapes';
     import ShieldCheck from '@lucide/svelte/icons/shield-check';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import Users from '@lucide/svelte/icons/users';
@@ -62,10 +54,8 @@
 
     let searchQuery = $state<string>('');
     let selectedLevelId = $state<number | null>(null);
-    let viewMode = $state<'grouped' | 'kanban' | 'flat'>('grouped');
     let showActionMenu = $state<boolean>(false);
 
-    const collapsedLevels = new SvelteSet<number>();
     const selectedGradeIds = new SvelteSet<number>();
 
     let dismissedError = $state<string | null>(null);
@@ -246,17 +236,6 @@
         occupancyPct: number;
     };
 
-    type LevelGroup = {
-        level: EducationalLevel;
-        levelIndex: number;
-        category: 'initial' | 'primary' | 'secondary';
-        rows: GradeRow[];
-        sectionsCount: number;
-        totalEnrolled: number;
-        totalCapacity: number;
-        occupancyPct: number;
-    };
-
     const allClassrooms = $derived.by(() => {
         const list: Classroom[] = [];
         for (const lvl of hierarchy) list.push(...getLevelClassrooms(lvl));
@@ -370,92 +349,16 @@
         return rows;
     });
 
-    const groupedLevels = $derived.by((): LevelGroup[] => {
-        const map = new Map<number, LevelGroup>();
-
-        for (const row of filteredRows) {
-            let group = map.get(row.level.id);
-            if (!group) {
-                group = {
-                    level: row.level,
-                    levelIndex: row.levelIndex,
-                    category: row.category,
-                    rows: [],
-                    sectionsCount: 0,
-                    totalEnrolled: 0,
-                    totalCapacity: 0,
-                    occupancyPct: 0,
-                };
-                map.set(row.level.id, group);
-            }
-            group.rows.push(row);
-            group.sectionsCount += row.sections.length;
-            group.totalEnrolled += row.enrolled;
-            group.totalCapacity += row.capacity;
-        }
-
-        const list = [...map.values()];
-        for (const g of list) {
-            g.occupancyPct =
-                g.totalCapacity > 0
-                    ? Number(
-                          ((g.totalEnrolled / g.totalCapacity) * 100).toFixed(
-                              1,
-                          ),
-                      )
-                    : 0;
-        }
-        return list;
-    });
-
-    const expandedGroupsCount = $derived(
-        groupedLevels.filter((g) => !collapsedLevels.has(g.level.id)).length,
-    );
-    const allGroupsCollapsed = $derived(
-        groupedLevels.length > 0 && expandedGroupsCount === 0,
-    );
-
     const allVisibleSelected = $derived(
         filteredRows.length > 0 &&
             filteredRows.every((r) => selectedGradeIds.has(r.grade.id)),
     );
-
-    function toggleLevelCollapse(levelId: number) {
-        if (collapsedLevels.has(levelId)) collapsedLevels.delete(levelId);
-        else collapsedLevels.add(levelId);
-    }
-
-    function toggleAllLevelsCollapse() {
-        if (allGroupsCollapsed) {
-            collapsedLevels.clear();
-        } else {
-            for (const g of groupedLevels) {
-                collapsedLevels.add(g.level.id);
-            }
-        }
-        showActionMenu = false;
-    }
 
     function toggleSelectAllVisible() {
         if (allVisibleSelected) {
             for (const r of filteredRows) selectedGradeIds.delete(r.grade.id);
         } else {
             for (const r of filteredRows) selectedGradeIds.add(r.grade.id);
-        }
-    }
-
-    function isLevelGroupSelected(group: LevelGroup): boolean {
-        return (
-            group.rows.length > 0 &&
-            group.rows.every((r) => selectedGradeIds.has(r.grade.id))
-        );
-    }
-
-    function toggleSelectLevelGroup(group: LevelGroup) {
-        if (isLevelGroupSelected(group)) {
-            for (const r of group.rows) selectedGradeIds.delete(r.grade.id);
-        } else {
-            for (const r of group.rows) selectedGradeIds.add(r.grade.id);
         }
     }
 
@@ -611,25 +514,14 @@
                                 type="button"
                                 role="menuitem"
                                 onclick={() => {
-                                    collapsedLevels.clear();
+                                    toggleSelectAllVisible();
                                     showActionMenu = false;
                                 }}
                                 class="block w-full px-3 py-1.5 text-left text-[#212529] hover:bg-[#eef7f7] dark:text-neutral-200 dark:hover:bg-neutral-700"
                             >
-                                Expandir todos los niveles
-                            </button>
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onclick={() => {
-                                    for (const g of groupedLevels) {
-                                        collapsedLevels.add(g.level.id);
-                                    }
-                                    showActionMenu = false;
-                                }}
-                                class="block w-full px-3 py-1.5 text-left text-[#212529] hover:bg-[#eef7f7] dark:text-neutral-200 dark:hover:bg-neutral-700"
-                            >
-                                Colapsar todos los niveles
+                                {allVisibleSelected
+                                    ? 'Deseleccionar visibles'
+                                    : 'Seleccionar todos visibles'}
                             </button>
                             {#if selectedGradeIds.size > 0}
                                 <div
@@ -756,34 +648,9 @@
                 >
                     <button
                         type="button"
-                        onclick={() => (viewMode = 'grouped')}
-                        title="Vista Agrupada por Nivel Educativo"
-                        class="flex h-7 w-8 items-center justify-center {viewMode ===
-                        'grouped'
-                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
-                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
-                    >
-                        <FolderTree class="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => (viewMode = 'kanban')}
-                        title="Vista Tarjetas"
-                        class="flex h-7 w-8 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
-                        'kanban'
-                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
-                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
-                    >
-                        <LayoutGrid class="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => (viewMode = 'flat')}
                         title="Vista Lista Plana"
-                        class="flex h-7 w-8 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
-                        'flat'
-                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
-                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
+                        aria-pressed="true"
+                        class="flex h-7 w-8 items-center justify-center bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white"
                     >
                         <List class="h-3.5 w-3.5" />
                     </button>
@@ -887,50 +754,6 @@
         </div>
     </div>
 
-    <!-- Band 3: Group Context Bar -->
-    {#if viewMode === 'grouped'}
-        <div
-            class="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dee2e6] bg-white px-4 py-1.5 text-[11.5px] text-[#6c757d] md:px-5 dark:border-neutral-800 dark:bg-neutral-900"
-        >
-            <div class="flex items-center gap-1.5">
-                <Filter class="h-3.5 w-3.5 text-[#868e96]" />
-                <span>
-                    Vista agrupada por
-                    <strong class="text-[#212529] dark:text-white">
-                        Nivel Educativo
-                    </strong>
-                    ({expandedGroupsCount}
-                    {expandedGroupsCount === 1
-                        ? 'grupo expandido'
-                        : 'grupos expandidos'})
-                </span>
-            </div>
-
-            <div class="flex items-center gap-2.5 text-xs">
-                <button
-                    type="button"
-                    onclick={toggleAllLevelsCollapse}
-                    class="inline-flex items-center gap-1 font-medium text-[#495057] hover:text-[#00A09D] dark:text-neutral-300"
-                >
-                    <Minimize2 class="h-3 w-3" />
-                    <span>
-                        {allGroupsCollapsed
-                            ? 'Expandir Todos'
-                            : 'Colapsar Todos'}
-                    </span>
-                </button>
-                <span aria-hidden="true" class="text-[#dee2e6]">|</span>
-                <Link
-                    href={toUrl(institutionalRoutes.structure.classrooms())}
-                    class="inline-flex items-center gap-1 font-medium text-[#212529] hover:text-[#00A09D] dark:text-neutral-200"
-                >
-                    <RefreshCw class="h-3 w-3" />
-                    <span>Secciones & Aulas</span>
-                </Link>
-            </div>
-        </div>
-    {/if}
-
     {#if pageError}
         <div
             role="alert"
@@ -951,21 +774,20 @@
 
     <!-- Band 4: Main Content -->
     <div class="min-h-0 flex-1 overflow-y-auto">
-        {#if viewMode === 'grouped' || viewMode === 'flat'}
-            <div class="min-h-full bg-white dark:bg-neutral-900">
-                <div
-                    role="region"
-                    aria-labelledby="grades-table-caption"
-                    {...{ tabindex: 0 } as Record<string, number>}
-                    class="overflow-x-auto"
+        <div class="min-h-full bg-white dark:bg-neutral-900">
+            <div
+                role="region"
+                aria-labelledby="grades-table-caption"
+                {...{ tabindex: 0 } as Record<string, number>}
+                class="overflow-x-auto"
+            >
+                <table
+                    class="w-full min-w-[940px] border-collapse text-left text-[12.5px]"
                 >
-                    <table
-                        class="w-full min-w-[940px] border-collapse text-left text-[12.5px]"
-                    >
-                        <caption id="grades-table-caption" class="sr-only">
-                            Catálogo de grados curriculares agrupados por nivel
-                            educativo con secciones, matrícula, aforo y estado
-                        </caption>
+                    <caption id="grades-table-caption" class="sr-only">
+                        Catálogo de grados curriculares con secciones,
+                        matrícula, aforo y estado
+                    </caption>
                         <thead class="sticky top-0 z-10">
                             <tr
                                 class="border-b border-[#d9dee3] bg-[#f8f9fa] text-[11px] font-bold uppercase tracking-wide text-[#495057] dark:border-neutral-800 dark:bg-neutral-800/95 dark:text-neutral-200"
@@ -1015,437 +837,8 @@
                         <tbody
                             class="divide-y divide-[#eceef0] dark:divide-neutral-800"
                         >
-                            {#if viewMode === 'grouped'}
-                                {#each groupedLevels as lvlGroup (lvlGroup.level.id)}
-                                    {@const isLevelOpen = !collapsedLevels.has(
-                                        lvlGroup.level.id,
-                                    )}
-                                    <!-- Level Group Header Row -->
-                                    <tr
-                                        class="border-y border-[#dee2e6] bg-[#f1f3f5] text-[#212529] dark:border-neutral-700 dark:bg-neutral-800/90 dark:text-white"
-                                    >
-                                        <td class="px-3 py-2">
-                                            <input
-                                                type="checkbox"
-                                                aria-label="Seleccionar grados de {lvlGroup
-                                                    .level.name}"
-                                                checked={isLevelGroupSelected(
-                                                    lvlGroup,
-                                                )}
-                                                onchange={() =>
-                                                    toggleSelectLevelGroup(
-                                                        lvlGroup,
-                                                    )}
-                                                class="h-3.5 w-3.5 rounded-[2px] border-[#adb5bd] accent-[#714B67]"
-                                            />
-                                        </td>
-                                        <td colspan="5" class="px-3 py-2">
-                                            <button
-                                                type="button"
-                                                aria-expanded={isLevelOpen}
-                                                onclick={() =>
-                                                    toggleLevelCollapse(
-                                                        lvlGroup.level.id,
-                                                    )}
-                                                class="flex flex-wrap items-center gap-2 text-left"
-                                            >
-                                                {#if isLevelOpen}
-                                                    <ChevronDown
-                                                        class="h-3.5 w-3.5 shrink-0 text-[#495057] dark:text-neutral-300"
-                                                    />
-                                                {:else}
-                                                    <ChevronRight
-                                                        class="h-3.5 w-3.5 shrink-0 text-[#495057] dark:text-neutral-300"
-                                                    />
-                                                {/if}
-                                                <span
-                                                    class="text-[12.5px] font-bold text-[#212529] dark:text-white"
-                                                >
-                                                    {lvlGroup.level.name}
-                                                    {#if lvlGroup.level.description}
-                                                        <span
-                                                            class="font-semibold text-[#495057] dark:text-neutral-300"
-                                                        >
-                                                            ({lvlGroup.level
-                                                                .description})
-                                                        </span>
-                                                    {/if}
-                                                </span>
-                                                <span
-                                                    class="text-xs font-normal text-[#6c757d] dark:text-neutral-400"
-                                                >
-                                                    {lvlGroup.rows.length}
-                                                    {lvlGroup.rows.length === 1
-                                                        ? 'Grado'
-                                                        : 'Grados'}
-                                                </span>
-                                            </button>
-                                        </td>
-                                        <td
-                                            colspan="2"
-                                            class="px-3 py-2 text-right text-xs text-[#495057] dark:text-neutral-300"
-                                        >
-                                            <span>
-                                                Secciones:
-                                                <strong
-                                                    class="text-[#212529] dark:text-white"
-                                                >
-                                                    {lvlGroup.sectionsCount}
-                                                </strong>
-                                            </span>
-                                            <span class="mx-2 text-[#ced4da]">
-                                                ·
-                                            </span>
-                                            <span>
-                                                Estudiantes:
-                                                <strong
-                                                    class="font-mono tabular-nums text-[#212529] dark:text-white"
-                                                >
-                                                    {lvlGroup.totalEnrolled}
-                                                </strong>
-                                                <span
-                                                    class="font-mono tabular-nums text-[#6c757d]"
-                                                >
-                                                    / {lvlGroup.totalCapacity}
-                                                </span>
-                                            </span>
-                                        </td>
-                                        <td
-                                            class="px-3 py-2 text-center font-mono text-xs font-bold tabular-nums text-[#212529] dark:text-white"
-                                        >
-                                            {lvlGroup.occupancyPct}%
-                                        </td>
-                                        <td class="px-3 py-2 text-right">
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    openCreate(
-                                                        lvlGroup.level.id,
-                                                    )}
-                                                title="Crear grado en {lvlGroup
-                                                    .level.name}"
-                                                class="inline-flex rounded-[3px] p-1 text-[#6c757d] hover:bg-white hover:text-[#714B67] dark:hover:bg-neutral-700"
-                                            >
-                                                <Plus class="h-3.5 w-3.5" />
-                                            </button>
-                                        </td>
-                                    </tr>
-
-                                    {#if isLevelOpen}
-                                        {#each lvlGroup.rows as row (row.grade.id)}
-                                            <tr
-                                                class="group bg-white transition-colors hover:bg-[#f4f8f8] dark:bg-neutral-900 dark:hover:bg-neutral-800/60"
-                                            >
-                                                <td class="px-3 py-2.5">
-                                                    <input
-                                                        type="checkbox"
-                                                        aria-label="Seleccionar {row
-                                                            .grade.name}"
-                                                        checked={selectedGradeIds.has(
-                                                            row.grade.id,
-                                                        )}
-                                                        onchange={() =>
-                                                            toggleSelectGrade(
-                                                                row.grade.id,
-                                                            )}
-                                                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
-                                                    />
-                                                </td>
-                                                <th
-                                                    scope="row"
-                                                    class="px-3 py-2.5 font-normal text-[#212529] dark:text-white"
-                                                >
-                                                    <div
-                                                        class="flex items-start gap-2.5"
-                                                    >
-                                                        <span
-                                                            aria-hidden="true"
-                                                            class="mt-0.5 text-[#6c757d]"
-                                                        >
-                                                            {#if row.category === 'initial'}
-                                                                <Shapes
-                                                                    class="h-4 w-4"
-                                                                />
-                                                            {:else if row.category === 'primary'}
-                                                                <BookOpen
-                                                                    class="h-4 w-4"
-                                                                />
-                                                            {:else}
-                                                                <GraduationCap
-                                                                    class="h-4 w-4"
-                                                                />
-                                                            {/if}
-                                                        </span>
-                                                        <div>
-                                                            <p
-                                                                class="font-bold leading-snug text-[#212529] dark:text-white"
-                                                            >
-                                                                {row.grade.name}
-                                                            </p>
-                                                            <p
-                                                                class="font-mono text-[11px] text-[#6c757d]"
-                                                            >
-                                                                Código:
-                                                                {row.grade.code}
-                                                                · Orden #{row
-                                                                    .grade
-                                                                    .display_order ??
-                                                                    0}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </th>
-                                                <td
-                                                    class="px-3 py-2.5 text-xs text-[#6c757d] dark:text-neutral-400"
-                                                >
-                                                    <span
-                                                        class="block leading-tight font-medium text-[#495057] dark:text-neutral-300"
-                                                    >
-                                                        {row.cycle}
-                                                    </span>
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-center"
-                                                >
-                                                    {#if row.sections.length > 0}
-                                                        <Link
-                                                            href={toUrl(
-                                                                institutionalRoutes.structure.classrooms(
-                                                                    {
-                                                                        query: {
-                                                                            level_id:
-                                                                                row
-                                                                                    .level
-                                                                                    .id,
-                                                                        },
-                                                                    },
-                                                                ),
-                                                            )}
-                                                            class="inline-flex flex-col items-center hover:text-[#00A09D]"
-                                                        >
-                                                            <span
-                                                                class="inline-flex items-center gap-1 font-bold text-[#212529] dark:text-white"
-                                                            >
-                                                                <DoorOpen
-                                                                    class="h-3.5 w-3.5 text-[#868e96]"
-                                                                />
-                                                                {row.sections
-                                                                    .length}
-                                                                {row.sections
-                                                                    .length ===
-                                                                1
-                                                                    ? 'Sección'
-                                                                    : 'Secciones'}
-                                                            </span>
-                                                            <span
-                                                                class="text-[11px] text-[#6c757d]"
-                                                            >
-                                                                ({row.sectionLetters})
-                                                            </span>
-                                                        </Link>
-                                                    {:else}
-                                                        <span
-                                                            class="text-xs italic text-[#8f8f8f]"
-                                                        >
-                                                            0 Secciones
-                                                        </span>
-                                                    {/if}
-                                                </td>
-                                                <td class="px-3 py-2.5">
-                                                    {#if row.sections.length > 0}
-                                                        <div
-                                                            class="grid grid-cols-2 items-center gap-2"
-                                                        >
-                                                            <div
-                                                                class="leading-tight"
-                                                            >
-                                                                <p
-                                                                    class="font-mono text-[12.5px] font-bold tabular-nums text-[#212529] dark:text-white"
-                                                                >
-                                                                    {row.enrolled}
-                                                                </p>
-                                                                <p
-                                                                    class="text-[11px] text-[#6c757d]"
-                                                                >
-                                                                    matriculados
-                                                                </p>
-                                                            </div>
-                                                            <div
-                                                                class="leading-tight"
-                                                            >
-                                                                {#if row.capacity > 0 && row.enrolled >= row.capacity}
-                                                                    <p
-                                                                        class="text-[11.5px] font-bold text-[#212529] dark:text-amber-300"
-                                                                    >
-                                                                        100%
-                                                                        (Sin
-                                                                        vacantes)
-                                                                    </p>
-                                                                {:else}
-                                                                    <p
-                                                                        class="font-mono text-[12px] tabular-nums text-[#495057] dark:text-neutral-300"
-                                                                    >
-                                                                        {row.capacity}
-                                                                        cupos
-                                                                    </p>
-                                                                    <p
-                                                                        class="font-mono text-[11px] tabular-nums text-[#6c757d]"
-                                                                    >
-                                                                        ({row.occupancyPct}%)
-                                                                    </p>
-                                                                {/if}
-                                                            </div>
-                                                        </div>
-                                                    {:else}
-                                                        <span
-                                                            class="text-xs text-[#8f8f8f]"
-                                                        >
-                                                            Sin aforo asignado
-                                                        </span>
-                                                    {/if}
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-xs text-[#495057] dark:text-neutral-300"
-                                                >
-                                                    <span
-                                                        class="font-medium text-[#212529] dark:text-neutral-200"
-                                                    >
-                                                        {row.level.name}
-                                                    </span>
-                                                    <span
-                                                        class="block text-[11px] text-[#6c757d]"
-                                                    >
-                                                        {row.level
-                                                            .description ||
-                                                            'CNEB Regular Vigente'}
-                                                    </span>
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-xs text-[#495057] dark:text-neutral-300"
-                                                >
-                                                    <span
-                                                        class="inline-flex items-center gap-1.5"
-                                                    >
-                                                        <Clock
-                                                            class="h-3.5 w-3.5 shrink-0 text-[#868e96]"
-                                                        />
-                                                        <span>
-                                                            {row.shiftsSummary}
-                                                        </span>
-                                                    </span>
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-right font-mono text-xs tabular-nums"
-                                                >
-                                                    <strong
-                                                        class={row.sections
-                                                            .length > 0 &&
-                                                        row.vacancies === 0
-                                                            ? 'text-[#dc3545]'
-                                                            : 'text-[#008784] dark:text-teal-400'}
-                                                    >
-                                                        {row.vacancies}
-                                                    </strong>
-                                                    <span
-                                                        class="block text-[10.5px] text-[#6c757d]"
-                                                    >
-                                                        libres
-                                                    </span>
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-center whitespace-nowrap"
-                                                >
-                                                    {#if row.grade.is_active === false}
-                                                        <span
-                                                            class="text-xs font-semibold text-[#6c757d]"
-                                                        >
-                                                            Inactivo
-                                                        </span>
-                                                    {:else if row.sections.length > 0 && row.vacancies === 0}
-                                                        <span
-                                                            class="text-xs font-bold text-[#212529] dark:text-amber-300"
-                                                        >
-                                                            Completo
-                                                        </span>
-                                                    {:else}
-                                                        <span
-                                                            class="text-xs font-bold text-[#212529] dark:text-emerald-300"
-                                                        >
-                                                            Activo
-                                                        </span>
-                                                    {/if}
-                                                </td>
-                                                <td
-                                                    class="px-3 py-2.5 text-right whitespace-nowrap"
-                                                >
-                                                    <div
-                                                        class="inline-flex items-center justify-end gap-1"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            onclick={() =>
-                                                                openEdit(
-                                                                    row.grade,
-                                                                )}
-                                                            title="Editar grado curricular"
-                                                            class="rounded-[3px] p-1 text-[#495057] hover:bg-[#e9ecef] hover:text-[#714B67] dark:text-neutral-300 dark:hover:bg-neutral-800"
-                                                        >
-                                                            <Pencil
-                                                                class="h-3.5 w-3.5"
-                                                            />
-                                                        </button>
-                                                        <Link
-                                                            href={toUrl(
-                                                                institutionalRoutes.structure.classrooms(
-                                                                    {
-                                                                        query: {
-                                                                            level_id:
-                                                                                row
-                                                                                    .level
-                                                                                    .id,
-                                                                        },
-                                                                    },
-                                                                ),
-                                                            )}
-                                                            title="Ver secciones y aulas del nivel"
-                                                            class="rounded-[3px] p-1 text-[#495057] hover:bg-[#e9ecef] hover:text-[#00A09D] dark:text-neutral-300 dark:hover:bg-neutral-800"
-                                                        >
-                                                            <BookOpen
-                                                                class="h-3.5 w-3.5"
-                                                            />
-                                                        </Link>
-                                                        <button
-                                                            type="button"
-                                                            onclick={() =>
-                                                                (deletingGrade =
-                                                                    row.grade)}
-                                                            title="Eliminar grado"
-                                                            class="rounded-[3px] p-1 text-[#adb5bd] opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:bg-rose-50 hover:text-rose-600"
-                                                        >
-                                                            <Trash2
-                                                                class="h-3.5 w-3.5"
-                                                            />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {/each}
-                                    {/if}
-                                {:else}
-                                    <tr>
-                                        <td
-                                            colspan="10"
-                                            class="px-4 py-14 text-center text-xs text-[#6c757d]"
-                                        >
-                                            No se encontraron grados
-                                            curriculares para los criterios
-                                            seleccionados.
-                                        </td>
-                                    </tr>
-                                {/each}
-                            {:else}
-                                <!-- Flat List View -->
-                                {#each filteredRows as row (row.grade.id)}
+                            <!-- Flat List View -->
+                            {#each filteredRows as row (row.grade.id)}
                                     <tr
                                         class="group even:bg-[#fcfcfc] hover:bg-[#f4f8f8] dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/60"
                                     >
@@ -1567,7 +960,6 @@
                                         </td>
                                     </tr>
                                 {/each}
-                            {/if}
                         </tbody>
 
                         <!-- Band 5A: Sticky Institutional Summary Row (Σ Total Institucional) -->
@@ -1648,100 +1040,8 @@
                             </tfoot>
                         {/if}
                     </table>
-                </div>
             </div>
-        {:else}
-            <!-- Kanban Cards View -->
-            <div
-                class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:px-5"
-            >
-                {#each filteredRows as row (row.grade.id)}
-                    <article
-                        class="flex flex-col justify-between border border-[#dee2e6] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
-                    >
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <span
-                                        class="font-mono text-[10.5px] font-semibold text-[#6c757d]"
-                                    >
-                                        {row.grade.code} · {row.cycle}
-                                    </span>
-                                    <h3
-                                        class="mt-0.5 text-sm font-bold text-[#212529] dark:text-white"
-                                    >
-                                        {row.grade.name}
-                                    </h3>
-                                </div>
-                                <span
-                                    class="border px-2 py-0.5 text-[10.5px] font-semibold {getLevelBadgeClass(
-                                        row.category,
-                                    )}"
-                                >
-                                    {row.level.name}
-                                </span>
-                            </div>
-
-                            <div
-                                class="mt-3 space-y-1.5 border-t border-[#eceef0] pt-2.5 text-xs text-[#495057] dark:border-neutral-800 dark:text-neutral-300"
-                            >
-                                <p class="flex items-center justify-between">
-                                    <span>Secciones:</span>
-                                    <strong>
-                                        {row.sections.length}
-                                        {row.sectionLetters
-                                            ? `(${row.sectionLetters})`
-                                            : ''}
-                                    </strong>
-                                </p>
-                                <p class="flex items-center justify-between">
-                                    <span>Matrícula / Aforo:</span>
-                                    <strong class="font-mono tabular-nums">
-                                        {row.enrolled} / {row.capacity} ({row.occupancyPct}%)
-                                    </strong>
-                                </p>
-                                <p class="truncate text-[11px] text-[#6c757d]">
-                                    Turnos: {row.shiftsSummary}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div
-                            class="mt-3 flex items-center justify-between border-t border-[#eceef0] pt-2.5 dark:border-neutral-800"
-                        >
-                            <Link
-                                href={toUrl(
-                                    institutionalRoutes.structure.classrooms({
-                                        query: { level_id: row.level.id },
-                                    }),
-                                )}
-                                class="text-xs font-semibold text-[#00A09D] hover:underline"
-                            >
-                                Ver Secciones →
-                            </Link>
-                            <div class="flex items-center gap-1">
-                                <button
-                                    type="button"
-                                    onclick={() => openEdit(row.grade)}
-                                    title="Editar"
-                                    class="p-1 text-[#6c757d] hover:text-[#714B67]"
-                                >
-                                    <Pencil class="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onclick={() => (deletingGrade = row.grade)}
-                                    title="Eliminar"
-                                    class="p-1 text-[#6c757d] hover:text-rose-600"
-                                >
-                                    <Trash2 class="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-                        </div>
-                    </article>
-                {/each}
-            </div>
-        {/if}
+        </div>
     </div>
 
     <!-- Band 5B: Bottom Institutional Validation & Quick Links Bar -->

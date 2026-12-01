@@ -11,6 +11,7 @@
     import Eye from '@lucide/svelte/icons/eye';
     import FileText from '@lucide/svelte/icons/file-text';
     import Info from '@lucide/svelte/icons/info';
+    import Phone from '@lucide/svelte/icons/phone';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import Save from '@lucide/svelte/icons/save';
     import Search from '@lucide/svelte/icons/search';
@@ -245,9 +246,15 @@
                 first_name: st.first_name,
                 last_name: st.last_name,
                 photo_url: st.photo_url ?? null,
+                gender: st.gender ?? null,
                 age: st.age ?? null,
                 status: 'ACTIVE',
                 enrolled_at: today,
+                enrollment_condition: st.enrollment_condition ?? 'REGULAR',
+                guardian_name: st.guardian_name ?? null,
+                guardian_relationship: st.guardian_relationship ?? null,
+                guardian_phone: st.guardian_phone ?? null,
+                payment_status: st.payment_status ?? 'AL DÍA',
             }));
 
         assignedStudents = [...assignedStudents, ...toAdd];
@@ -270,9 +277,15 @@
                 first_name: st.first_name,
                 last_name: st.last_name,
                 photo_url: st.photo_url ?? null,
+                gender: st.gender ?? null,
                 age: st.age ?? null,
                 status: 'ACTIVE',
                 enrolled_at: today,
+                enrollment_condition: st.enrollment_condition ?? 'REGULAR',
+                guardian_name: st.guardian_name ?? null,
+                guardian_relationship: st.guardian_relationship ?? null,
+                guardian_phone: st.guardian_phone ?? null,
+                payment_status: st.payment_status ?? 'AL DÍA',
             },
         ];
 
@@ -1112,11 +1125,17 @@
                 ),
                 {
                     preserveScroll: true,
+                    onError: () => {
+                        activeTab = 'general';
+                    },
                 },
             );
         } else {
             form.post(toUrl(institutionalRoutes.classrooms.store()), {
                 preserveScroll: true,
+                onError: () => {
+                    activeTab = 'general';
+                },
             });
         }
     }
@@ -1170,6 +1189,7 @@
     >
         <form
             id="classroom-standalone-form"
+            novalidate
             onsubmit={handleSubmit}
             aria-label={isEditing ? 'Editar sección' : 'Crear sección'}
             class="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white text-[#212529] dark:bg-neutral-900 dark:text-neutral-100"
@@ -1184,618 +1204,8 @@
                 </div>
             {/if}
 
-            <!-- Hero Row: Section Title Input + Odoo Smart Stat Buttons -->
-            <div
-                class="flex shrink-0 flex-col justify-between gap-4 px-6 pt-5 pb-4 lg:flex-row lg:items-start"
-            >
-                <!-- Left: Denominación / Letra de la Sección -->
-                <div class="min-w-0 flex-1">
-                    <label
-                        for="m-sec"
-                        class="block text-[11px] font-bold tracking-wider uppercase text-[#6c757d] dark:text-neutral-400"
-                    >
-                        DENOMINACIÓN / LETRA DE LA SECCIÓN
-                        <span aria-hidden="true" class="text-rose-600">*</span>
-                    </label>
-                    <div
-                        class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5"
-                    >
-                        <div
-                            class="flex w-full max-w-[270px] items-center rounded-[4px] border bg-white px-3 py-1.5 shadow-2xs transition focus-within:border-[#714B67] focus-within:ring-2 focus-within:ring-[#714B67]/15 dark:bg-neutral-800 {form
-                                .errors.section
-                                ? 'border-rose-500'
-                                : 'border-[#ced4da] dark:border-neutral-700'}"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="mr-2 select-none text-sm font-bold text-[#6c757d] dark:text-neutral-400"
-                            >
-                                SECCIÓN
-                            </span>
-                            <input
-                                id="m-sec"
-                                name="section"
-                                type="text"
-                                required
-                                maxlength="50"
-                                autocorrect="off"
-                                autocapitalize="characters"
-                                spellcheck="false"
-                                aria-invalid={form.errors.section
-                                    ? 'true'
-                                    : undefined}
-                                aria-describedby={form.errors.section
-                                    ? 'm-sec-error'
-                                    : 'm-sec-hint'}
-                                bind:value={form.section}
-                                oninput={(e) => {
-                                    sectionTouched = true;
-                                    form.section =
-                                        e.currentTarget.value.toUpperCase();
-                                    if (form.errors.section) {
-                                        form.clearErrors('section');
-                                    }
-                                }}
-                                placeholder="A"
-                                class="w-full min-w-0 border-0 bg-transparent p-0 text-base font-extrabold uppercase text-[#212529] focus:ring-0 focus:outline-none dark:text-white"
-                            />
-                        </div>
-
-                        <span
-                            id="m-sec-hint"
-                            class="font-mono text-[11.5px] italic text-[#6c757d] dark:text-neutral-400"
-                        >
-                            (CÓDIGO MINEDU / INTERNO: {computedInternalCode}){#if !isEditing && existingSectionsForCombo.length > 0}
-                                · EXISTENTES: {existingSectionsForCombo.join(
-                                    ', ',
-                                )}
-                            {/if}
-                        </span>
-                    </div>
-                    {#if form.errors.section}
-                        <p
-                            id="m-sec-error"
-                            role="alert"
-                            class="mt-1 text-[11.5px] font-semibold text-rose-600 dark:text-rose-400"
-                        >
-                            {form.errors.section.toUpperCase()}
-                        </p>
-                    {/if}
-                </div>
-
-                <!-- Right: Odoo Smart Stat Boxes (oe_button_box) -->
-                <div class="flex shrink-0 flex-wrap items-stretch gap-2.5">
-                    <button
-                        type="button"
-                        onclick={() => (activeTab = 'students')}
-                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
-                    >
-                        <Users
-                            aria-hidden="true"
-                            class="h-5 w-5 shrink-0 text-[#16a34a]"
-                        />
-                        <div class="min-w-0 leading-tight">
-                            <div
-                                class="font-mono text-xs font-bold tabular-nums text-[#212529] dark:text-white"
-                            >
-                                {enrolledCount} / {capacityNum} ALUMNOS
-                            </div>
-                            {#if enrolledCount >= capacityNum && capacityNum > 0}
-                                <div
-                                    class="mt-0.5 text-[10.5px] font-semibold text-[#dc3545] dark:text-rose-400"
-                                >
-                                    ● COMPLETO (100%)
-                                </div>
-                            {:else if isEditing}
-                                <div
-                                    class="mt-0.5 text-[10.5px] font-semibold text-[#16a34a] dark:text-emerald-400"
-                                >
-                                    ● {vacancies}
-                                    {vacancies === 1 ? 'LIBRE' : 'LIBRES'} ({occupancyPct}%)
-                                </div>
-                            {:else}
-                                <div
-                                    class="mt-0.5 text-[10.5px] font-semibold text-[#008784] dark:text-teal-400"
-                                >
-                                    ● {capacityNum} CUPOS NUEVOS
-                                </div>
-                            {/if}
-                        </div>
-                    </button>
-
-                    <button
-                        type="button"
-                        onclick={() => (activeTab = 'general')}
-                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
-                    >
-                        <Building2
-                            aria-hidden="true"
-                            class="h-5 w-5 shrink-0 text-[#00A09D]"
-                        />
-                        <div class="min-w-0 leading-tight">
-                            <div
-                                class="max-w-[140px] truncate text-xs font-bold text-[#212529] dark:text-white"
-                            >
-                                {form.description.trim() || 'SIN PABELLÓN'}
-                            </div>
-                            <div
-                                class="mt-0.5 max-w-[140px] truncate font-mono text-[10.5px] text-[#6c757d] dark:text-neutral-400"
-                            >
-                                {form.code.trim()
-                                    ? `AULA ${form.code.trim()}`
-                                    : 'SIN CÓD. DE AULA'}
-                            </div>
-                        </div>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Two-Column Odoo Form Sheet -->
-            <div
-                class="grid shrink-0 grid-cols-1 gap-x-8 gap-y-3 px-6 pb-5 md:grid-cols-2"
-            >
-                <!-- Left Column: Nivel, Grado, Turno, Espacio -->
-                <div class="space-y-3">
-                    <!-- Nivel Educativo -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-level"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            NIVEL EDUCATIVO:
-                        </label>
-                        <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                            <select
-                                id="m-level"
-                                name="educational_level_id"
-                                value={form.educational_level_id
-                                    ? String(form.educational_level_id)
-                                    : ''}
-                                disabled={Boolean(
-                                    isEditing && enrolledCount > 0,
-                                )}
-                                onchange={(e) =>
-                                    handleLevelChange(
-                                        Number(
-                                            (
-                                                e.currentTarget as HTMLSelectElement
-                                            ).value,
-                                        ),
-                                    )}
-                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
-                                    .errors.educational_level_id
-                                    ? 'border-rose-500'
-                                    : 'border-[#ced4da] dark:border-neutral-700'}"
-                            >
-                                {#if availableLevels.length === 0}
-                                    <option value="">SIN NIVELES ACTIVOS</option>
-                                {/if}
-                                {#each availableLevels as lvl (lvl.id)}
-                                    <option value={String(lvl.id)}>
-                                        {(lvl.name ?? '').toUpperCase()}{lvl.is_active ===
-                                        false
-                                            ? ' (INACTIVO)'
-                                            : ''}
-                                    </option>
-                                {/each}
-                            </select>
-                            <Link
-                                href={toUrl(
-                                    institutionalRoutes.structure.levels(),
-                                )}
-                                title="Gestionar niveles educativos"
-                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
-                            >
-                                <ExternalLink class="h-3.5 w-3.5" />
-                            </Link>
-                        </div>
-                    </div>
-                    {#if form.errors.educational_level_id}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.educational_level_id.toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Grado Curricular -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-grade"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            GRADO CURRICULAR:
-                        </label>
-                        <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                            {#if availableGradesForLevel.length > 0}
-                                <select
-                                    id="m-grade"
-                                    name="grade_id"
-                                    value={form.grade_id
-                                        ? String(form.grade_id)
-                                        : ''}
-                                    disabled={Boolean(
-                                        isEditing && enrolledCount > 0,
-                                    )}
-                                    onchange={(e) =>
-                                        handleGradeSelect(
-                                            (
-                                                e.currentTarget as HTMLSelectElement
-                                            ).value,
-                                        )}
-                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
-                                        .errors.grade || form.errors.grade_id
-                                        ? 'border-rose-500'
-                                        : 'border-[#ced4da] dark:border-neutral-700'}"
-                                >
-                                    {#each availableGradesForLevel as g (g.id)}
-                                        <option value={String(g.id)}>
-                                            {(g.name ?? '').toUpperCase()}{g.code &&
-                                            g.code !== '—'
-                                                ? ` (${g.code.toUpperCase()})`
-                                                : ''}{g.is_active === false
-                                                ? ' (INACTIVO)'
-                                                : ''}
-                                        </option>
-                                    {/each}
-                                </select>
-                            {:else}
-                                <input
-                                    id="m-grade"
-                                    name="grade"
-                                    type="text"
-                                    required
-                                    maxlength="50"
-                                    placeholder="EJ. 1.° GRADO"
-                                    bind:value={form.grade}
-                                    oninput={(e) => {
-                                        form.grade =
-                                            e.currentTarget.value.toUpperCase();
-                                        if (form.errors.grade) {
-                                            form.clearErrors('grade');
-                                        }
-                                    }}
-                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                        .errors.grade
-                                        ? 'border-rose-500'
-                                        : 'border-[#ced4da] dark:border-neutral-700'}"
-                                />
-                            {/if}
-                            <Link
-                                href={toUrl(
-                                    institutionalRoutes.structure.grades(),
-                                )}
-                                title="Gestionar grados curriculares"
-                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
-                            >
-                                <ExternalLink class="h-3.5 w-3.5" />
-                            </Link>
-                        </div>
-                    </div>
-                    {#if form.errors.grade || form.errors.grade_id}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {(
-                                form.errors.grade ||
-                                form.errors.grade_id ||
-                                ''
-                            ).toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Turno de Clases -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-shift"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            TURNO DE CLASES:
-                        </label>
-                        <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                            <select
-                                id="m-shift"
-                                name="school_shift_id"
-                                value={form.school_shift_id
-                                    ? String(form.school_shift_id)
-                                    : ''}
-                                onchange={(e) =>
-                                    handleShiftSelect(
-                                        (
-                                            e.currentTarget as HTMLSelectElement
-                                        ).value,
-                                    )}
-                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                    .errors.school_shift_id
-                                    ? 'border-rose-500'
-                                    : 'border-[#ced4da] dark:border-neutral-700'}"
-                            >
-                                <option value="">SIN TURNO ASIGNADO</option>
-                                {#each availableShifts as sh (sh.id)}
-                                    <option value={String(sh.id)}>
-                                        {(sh.name ?? '').toUpperCase()} ({formatTimeShort(
-                                            sh.start_time,
-                                        )} - {formatTimeShort(sh.end_time)}){sh.is_active ===
-                                        false
-                                            ? ' (INACTIVO)'
-                                            : ''}
-                                    </option>
-                                {/each}
-                            </select>
-                            <Link
-                                href={toUrl(
-                                    institutionalRoutes.structure.shifts(),
-                                )}
-                                title="Gestionar turnos escolares"
-                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
-                            >
-                                <ExternalLink class="h-3.5 w-3.5" />
-                            </Link>
-                        </div>
-                    </div>
-                    {#if form.errors.school_shift_id}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.school_shift_id.toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Aula / Espacio Físico -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-desc"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            AULA / ESPACIO:
-                        </label>
-                        <input
-                            id="m-desc"
-                            name="description"
-                            type="text"
-                            maxlength="255"
-                            placeholder="EJ. PAB. CENTRAL 201 (2DO PISO)"
-                            bind:value={form.description}
-                            oninput={(e) => {
-                                form.description =
-                                    e.currentTarget.value.toUpperCase();
-                                if (form.errors.description) {
-                                    form.clearErrors('description');
-                                }
-                            }}
-                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                .errors.description
-                                ? 'border-rose-500'
-                                : 'border-[#ced4da] dark:border-neutral-700'}"
-                        />
-                    </div>
-                    {#if form.errors.description}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.description.toUpperCase()}
-                        </p>
-                    {/if}
-                </div>
-
-                <!-- Right Column: Tutor de Aula, Co-Tutor / Asistente, Aforo Normativo, Estado Sección -->
-                <div class="space-y-3">
-                    <!-- Tutor de Aula -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-tutor"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            TUTOR DE AULA:
-                        </label>
-                        <input
-                            id="m-tutor"
-                            name="tutor"
-                            type="text"
-                            maxlength="150"
-                            placeholder="EJ. PROF. JUAN PÉREZ"
-                            bind:value={form.tutor}
-                            oninput={(e) => {
-                                form.tutor =
-                                    e.currentTarget.value.toUpperCase();
-                                if (form.errors.tutor) {
-                                    form.clearErrors('tutor');
-                                }
-                            }}
-                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                .errors.tutor
-                                ? 'border-rose-500'
-                                : 'border-[#ced4da] dark:border-neutral-700'}"
-                        />
-                    </div>
-                    {#if form.errors.tutor}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.tutor.toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Co-Tutor / Asistente -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-co-tutor"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            CO-TUTOR / ASIST.:
-                        </label>
-                        <input
-                            id="m-co-tutor"
-                            name="co_tutor"
-                            type="text"
-                            maxlength="150"
-                            placeholder="EJ. PROF. MARÍA LÓPEZ"
-                            bind:value={form.co_tutor}
-                            oninput={(e) => {
-                                form.co_tutor =
-                                    e.currentTarget.value.toUpperCase();
-                                if (form.errors.co_tutor) {
-                                    form.clearErrors('co_tutor');
-                                }
-                            }}
-                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                .errors.co_tutor
-                                ? 'border-rose-500'
-                                : 'border-[#ced4da] dark:border-neutral-700'}"
-                        />
-                    </div>
-                    {#if form.errors.co_tutor}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.co_tutor.toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Aforo Normativo -->
-                    <div
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <label
-                            for="m-cap"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            AFORO NORMATIVO:
-                        </label>
-                        <div class="flex min-w-0 flex-1 items-center gap-2.5">
-                            <input
-                                id="m-cap"
-                                name="capacity"
-                                type="number"
-                                min={Math.max(1, enrolledCount)}
-                                max="500"
-                                aria-invalid={form.errors.capacity
-                                    ? 'true'
-                                    : undefined}
-                                bind:value={form.capacity}
-                                oninput={() => {
-                                    if (form.errors.capacity) {
-                                        form.clearErrors('capacity');
-                                    }
-                                }}
-                                class="w-28 rounded-[4px] border bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold tabular-nums text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                    .errors.capacity
-                                    ? 'border-rose-500'
-                                    : 'border-[#ced4da] dark:border-neutral-700'}"
-                            />
-                            <span
-                                class="text-[11.5px] text-[#6c757d] dark:text-neutral-400"
-                            >
-                                ESTUDIANTES MÁX.
-                            </span>
-                        </div>
-                    </div>
-                    {#if form.errors.capacity}
-                        <p
-                            role="alert"
-                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
-                        >
-                            {form.errors.capacity.toUpperCase()}
-                        </p>
-                    {/if}
-
-                    <!-- Estado Sección (Radio Group) -->
-                    <div
-                        role="radiogroup"
-                        aria-labelledby="m-state-label"
-                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                    >
-                        <span
-                            id="m-state-label"
-                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
-                        >
-                            ESTADO SECCIÓN:
-                        </span>
-                        <div
-                            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5"
-                        >
-                            <div
-                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-                            >
-                                <input
-                                    id="m-state-active"
-                                    name="status_choice"
-                                    type="radio"
-                                    checked={form.status === 'ACTIVE'}
-                                    onchange={() => (form.status = 'ACTIVE')}
-                                    class="h-3.5 w-3.5 accent-[#714B67]"
-                                />
-                                <label
-                                    for="m-state-active"
-                                    class="cursor-pointer text-xs font-semibold text-[#212529] dark:text-white"
-                                >
-                                    ACTIVA
-                                </label>
-                            </div>
-                            <div
-                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-                            >
-                                <input
-                                    id="m-state-enrolling"
-                                    name="status_choice"
-                                    type="radio"
-                                    checked={form.status === 'ENROLLING'}
-                                    onchange={() => (form.status = 'ENROLLING')}
-                                    class="h-3.5 w-3.5 accent-[#714B67]"
-                                />
-                                <label
-                                    for="m-state-enrolling"
-                                    class="cursor-pointer text-xs font-semibold text-[#212529] dark:text-white"
-                                >
-                                    EN MATRÍCULA
-                                </label>
-                            </div>
-                            <div
-                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-                            >
-                                <input
-                                    id="m-state-closed"
-                                    name="status_choice"
-                                    type="radio"
-                                    disabled={enrolledCount > 0}
-                                    checked={form.status === 'CLOSED'}
-                                    onchange={() => (form.status = 'CLOSED')}
-                                    class="h-3.5 w-3.5 accent-[#714B67] disabled:cursor-not-allowed"
-                                />
-                                <label
-                                    for="m-state-closed"
-                                    class="cursor-pointer text-xs font-medium text-[#6c757d] dark:text-neutral-300"
-                                >
-                                    CLAUSURADA
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- Odoo Notebook Tabs -->
-            <div
-                class="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-[#dee2e6] dark:border-neutral-800"
-            >
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div
                     bind:this={tablistEl}
                     role="tablist"
@@ -1874,266 +1284,679 @@
                             ? 'min-h-0 flex-1 overflow-y-auto'
                             : ''}
                     >
-                        <div class="space-y-4 px-6 py-4">
+                        <div class="space-y-5 px-6 py-5">
+                            <!-- Hero Row: Section Title Input + Odoo Smart Stat Buttons -->
                             <div
-                                class="grid grid-cols-1 gap-4 lg:grid-cols-2"
+                                class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start"
                             >
-                                <!-- Identificación & Espacio Físico -->
-                                <div
-                                    class="space-y-3 rounded-[4px] border border-[#dee2e6] bg-[#fafbfc] p-4 dark:border-neutral-800 dark:bg-neutral-800/40"
-                                >
-                                    <div
-                                        class="flex items-center justify-between border-b border-[#e9ecef] pb-2 dark:border-neutral-700"
+                                <!-- Left: Denominación / Letra de la Sección -->
+                                <div class="min-w-0 flex-1">
+                                    <label
+                                        for="m-sec"
+                                        class="block text-[11px] font-bold tracking-wider uppercase text-[#6c757d] dark:text-neutral-400"
                                     >
+                                        DENOMINACIÓN / LETRA DE LA SECCIÓN
                                         <span
-                                            class="text-[11px] font-bold tracking-wide text-[#714B67] dark:text-purple-300"
+                                            aria-hidden="true"
+                                            class="text-rose-600">*</span
                                         >
-                                            IDENTIFICACIÓN &amp; AULA FÍSICA
-                                        </span>
-                                        <span
-                                            class="rounded bg-[#edf2f7] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#495057] dark:bg-neutral-700 dark:text-neutral-200"
-                                        >
-                                            {computedInternalCode}
-                                        </span>
-                                    </div>
-
+                                    </label>
                                     <div
-                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                        class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5"
                                     >
-                                        <label
-                                            for="m-general-code"
-                                            class="w-40 shrink-0 text-[11px] font-semibold text-[#495057] dark:text-neutral-300"
+                                        <div
+                                            class="flex w-full max-w-[270px] items-center rounded-[4px] border bg-white px-3 py-1.5 shadow-2xs transition focus-within:border-[#714B67] focus-within:ring-2 focus-within:ring-[#714B67]/15 dark:bg-neutral-800 {form
+                                                .errors.section
+                                                ? 'border-rose-500'
+                                                : 'border-[#ced4da] dark:border-neutral-700'}"
                                         >
-                                            CÓDIGO DE AULA:
-                                        </label>
-                                        <div class="min-w-0 flex-1">
+                                            <span
+                                                aria-hidden="true"
+                                                class="mr-2 select-none text-sm font-bold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                SECCIÓN
+                                            </span>
                                             <input
-                                                id="m-general-code"
-                                                name="code"
+                                                id="m-sec"
+                                                name="section"
                                                 type="text"
+                                                required
                                                 maxlength="50"
                                                 autocorrect="off"
                                                 autocapitalize="characters"
                                                 spellcheck="false"
-                                                placeholder={`EJ. A-201 (${computedInternalCode})`}
-                                                bind:value={form.code}
+                                                aria-invalid={form.errors
+                                                    .section
+                                                    ? 'true'
+                                                    : undefined}
+                                                aria-describedby={form.errors
+                                                    .section
+                                                    ? 'm-sec-error'
+                                                    : 'm-sec-hint'}
+                                                bind:value={form.section}
                                                 oninput={(e) => {
-                                                    form.code =
+                                                    sectionTouched = true;
+                                                    form.section =
                                                         e.currentTarget.value.toUpperCase();
-                                                    if (form.errors.code) {
+                                                    if (form.errors.section) {
                                                         form.clearErrors(
-                                                            'code',
+                                                            'section',
                                                         );
                                                     }
                                                 }}
-                                                class="w-full rounded-[4px] border bg-white px-2.5 py-1.5 font-mono text-xs font-semibold uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
-                                                    .errors.code
-                                                    ? 'border-rose-500'
-                                                    : 'border-[#ced4da] dark:border-neutral-700'}"
+                                                placeholder="A"
+                                                class="w-full min-w-0 border-0 bg-transparent p-0 text-base font-extrabold uppercase text-[#212529] focus:ring-0 focus:outline-none dark:text-white"
                                             />
-                                            {#if form.errors.code}
-                                                <p
-                                                    role="alert"
-                                                    class="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400"
+                                        </div>
+
+                                        <span
+                                            id="m-sec-hint"
+                                            class="font-mono text-[11.5px] italic text-[#6c757d] dark:text-neutral-400"
+                                        >
+                                            (CÓDIGO MINEDU / INTERNO: {computedInternalCode}){#if !isEditing && existingSectionsForCombo.length > 0}
+                                                · EXISTENTES: {existingSectionsForCombo.join(
+                                                    ', ',
+                                                )}
+                                            {/if}
+                                        </span>
+                                    </div>
+                                    {#if form.errors.section}
+                                        <p
+                                            id="m-sec-error"
+                                            role="alert"
+                                            class="mt-1 text-[11.5px] font-semibold text-rose-600 dark:text-rose-400"
+                                        >
+                                            {form.errors.section.toUpperCase()}
+                                        </p>
+                                    {/if}
+                                </div>
+
+                                <!-- Right: Odoo Smart Stat Boxes (oe_button_box) -->
+                                <div
+                                    class="flex shrink-0 flex-wrap items-stretch gap-2.5"
+                                >
+                                    <button
+                                        type="button"
+                                        onclick={() => (activeTab = 'students')}
+                                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
+                                    >
+                                        <Users
+                                            aria-hidden="true"
+                                            class="h-5 w-5 shrink-0 text-[#16a34a]"
+                                        />
+                                        <div class="min-w-0 leading-tight">
+                                            <div
+                                                class="font-mono text-xs font-bold tabular-nums text-[#212529] dark:text-white"
+                                            >
+                                                {enrolledCount} / {capacityNum}
+                                                ALUMNOS
+                                            </div>
+                                            {#if enrolledCount >= capacityNum && capacityNum > 0}
+                                                <div
+                                                    class="mt-0.5 text-[10.5px] font-semibold text-[#dc3545] dark:text-rose-400"
                                                 >
-                                                    {form.errors.code.toUpperCase()}
-                                                </p>
+                                                    ● COMPLETO (100%)
+                                                </div>
+                                            {:else if isEditing}
+                                                <div
+                                                    class="mt-0.5 text-[10.5px] font-semibold text-[#16a34a] dark:text-emerald-400"
+                                                >
+                                                    ● {vacancies}
+                                                    {vacancies === 1
+                                                        ? 'LIBRE'
+                                                        : 'LIBRES'} ({occupancyPct}%)
+                                                </div>
+                                            {:else}
+                                                <div
+                                                    class="mt-0.5 text-[10.5px] font-semibold text-[#008784] dark:text-teal-400"
+                                                >
+                                                    ● {capacityNum} CUPOS NUEVOS
+                                                </div>
                                             {/if}
                                         </div>
-                                    </div>
+                                    </button>
 
                                     <div
-                                        class="grid grid-cols-1 gap-2.5 pt-1 text-[11px] sm:grid-cols-2"
+                                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs dark:border-neutral-700 dark:bg-neutral-800"
                                     >
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
-                                            >
-                                                ESTRUCTURA ACADÉMICA
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
-                                            >
-                                                {(
-                                                    selectedLevel?.name ?? '—'
-                                                ).toUpperCase()} · {(
-                                                    selectedGradeObj?.name ??
-                                                    (form.grade || '—')
-                                                ).toUpperCase()}
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
-                                            >
-                                                SECCIÓN &amp; PERÍODO
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
-                                            >
-                                                SECCIÓN {form.section.trim() ||
-                                                    '—'} · {currentSchoolYear?.name ??
-                                                    'GENERAL'}
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
-                                            >
-                                                UBICACIÓN / ESPACIO FÍSICO
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                        <Building2
+                                            aria-hidden="true"
+                                            class="h-5 w-5 shrink-0 text-[#00A09D]"
+                                        />
+                                        <div class="min-w-0 leading-tight">
+                                            <div
+                                                class="max-w-[140px] truncate text-xs font-bold text-[#212529] dark:text-white"
                                             >
                                                 {form.description.trim() ||
-                                                    'SIN ESPACIO FÍSICO REGISTRADO'}
-                                            </strong>
+                                                    'SIN PABELLÓN'}
+                                            </div>
+                                            <div
+                                                class="mt-0.5 max-w-[140px] truncate font-mono text-[10.5px] text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                {form.code.trim()
+                                                    ? `AULA ${form.code.trim()}`
+                                                    : 'SIN CÓD. DE AULA'}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- Jornada, Tutoría & Aforo -->
-                                <div
-                                    class="space-y-3 rounded-[4px] border border-[#dee2e6] bg-[#fafbfc] p-4 dark:border-neutral-800 dark:bg-neutral-800/40"
-                                >
+                            <!-- Two-Column Odoo Form Sheet -->
+                            <div
+                                class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2"
+                            >
+                                <!-- Left Column: Nivel, Grado, Turno, Espacio -->
+                                <div class="space-y-3">
+                                    <!-- Nivel Educativo -->
                                     <div
-                                        class="flex items-center justify-between border-b border-[#e9ecef] pb-2 dark:border-neutral-700"
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
                                     >
-                                        <span
-                                            class="text-[11px] font-bold tracking-wide text-[#008784] dark:text-teal-300"
+                                        <label
+                                            for="m-level"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
                                         >
-                                            JORNADA, TUTORÍA &amp; AFORO
-                                        </span>
-                                        <span
-                                            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold {form.status ===
-                                            'ACTIVE'
-                                                ? 'bg-[#e6f6f0] text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                : form.status === 'ENROLLING'
-                                                  ? 'bg-[#fef7e6] text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300'
-                                                  : 'bg-[#f1f3f5] text-[#6c757d] dark:bg-neutral-700 dark:text-neutral-300'}"
-                                        >
-                                            {form.status === 'ACTIVE'
-                                                ? 'ACTIVA'
-                                                : form.status === 'ENROLLING'
-                                                  ? 'EN MATRÍCULA'
-                                                  : 'CLAUSURADA'}
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        class="grid grid-cols-1 gap-2.5 text-[11px] sm:grid-cols-2"
-                                    >
+                                            NIVEL EDUCATIVO:
+                                        </label>
                                         <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                            class="flex min-w-0 flex-1 items-center gap-1.5"
                                         >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            <select
+                                                id="m-level"
+                                                name="educational_level_id"
+                                                value={form.educational_level_id
+                                                    ? String(
+                                                          form.educational_level_id,
+                                                      )
+                                                    : ''}
+                                                disabled={Boolean(
+                                                    isEditing &&
+                                                        enrolledCount > 0,
+                                                )}
+                                                onchange={(e) =>
+                                                    handleLevelChange(
+                                                        Number(
+                                                            (
+                                                                e.currentTarget as HTMLSelectElement
+                                                            ).value,
+                                                        ),
+                                                    )}
+                                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
+                                                    .errors.educational_level_id
+                                                    ? 'border-rose-500'
+                                                    : 'border-[#ced4da] dark:border-neutral-700'}"
                                             >
-                                                TURNO &amp; HORARIO BASE
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
-                                            >
-                                                {#if selectedShift}
-                                                    {(
-                                                        selectedShift.name ?? ''
-                                                    ).toUpperCase()} ({formatTimeShort(
-                                                        selectedShift.start_time,
-                                                    )} - {formatTimeShort(
-                                                        selectedShift.end_time,
-                                                    )})
-                                                {:else}
-                                                    SIN TURNO ASIGNADO
+                                                {#if availableLevels.length === 0}
+                                                    <option value=""
+                                                        >SIN NIVELES ACTIVOS</option
+                                                    >
                                                 {/if}
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                                {#each availableLevels as lvl (lvl.id)}
+                                                    <option
+                                                        value={String(lvl.id)}
+                                                    >
+                                                        {(
+                                                            lvl.name ?? ''
+                                                        ).toUpperCase()}{lvl.is_active ===
+                                                        false
+                                                            ? ' (INACTIVO)'
+                                                            : ''}
+                                                    </option>
+                                                {/each}
+                                            </select>
+                                            <Link
+                                                href={toUrl(
+                                                    institutionalRoutes.structure.levels(),
+                                                )}
+                                                title="Gestionar niveles educativos"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
                                             >
-                                                TOLERANCIAS DE ASISTENCIA
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block font-mono text-xs text-[#212529] dark:text-white"
-                                            >
-                                                INGRESO {effectiveEntryTolerance}M
-                                                · SALIDA {effectiveExitTolerance}M
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
-                                            >
-                                                TUTOR DE AULA
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
-                                            >
-                                                {form.tutor.trim() ||
-                                                    'POR ASIGNAR'}
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                        >
-                                            <span
-                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
-                                            >
-                                                CO-TUTOR / ASISTENTE
-                                            </span>
-                                            <strong
-                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
-                                            >
-                                                {form.co_tutor.trim() ||
-                                                    'NO ASIGNADO'}
-                                            </strong>
+                                                <ExternalLink
+                                                    class="h-3.5 w-3.5"
+                                                />
+                                            </Link>
                                         </div>
                                     </div>
-
-                                    <!-- Occupancy bar -->
-                                    <div
-                                        class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-900/60"
-                                    >
-                                        <div
-                                            class="flex items-center justify-between text-[11px]"
+                                    {#if form.errors.educational_level_id}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
                                         >
-                                            <span
-                                                class="font-semibold text-[#495057] dark:text-neutral-300"
+                                            {form.errors.educational_level_id.toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Grado Curricular -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-grade"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            GRADO CURRICULAR:
+                                        </label>
+                                        <div
+                                            class="flex min-w-0 flex-1 items-center gap-1.5"
+                                        >
+                                            {#if availableGradesForLevel.length > 0}
+                                                <select
+                                                    id="m-grade"
+                                                    name="grade_id"
+                                                    value={form.grade_id
+                                                        ? String(form.grade_id)
+                                                        : ''}
+                                                    disabled={Boolean(
+                                                        isEditing &&
+                                                            enrolledCount > 0,
+                                                    )}
+                                                    onchange={(e) =>
+                                                        handleGradeSelect(
+                                                            (
+                                                                e.currentTarget as HTMLSelectElement
+                                                            ).value,
+                                                        )}
+                                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
+                                                        .errors.grade ||
+                                                    form.errors.grade_id
+                                                        ? 'border-rose-500'
+                                                        : 'border-[#ced4da] dark:border-neutral-700'}"
+                                                >
+                                                    {#each availableGradesForLevel as g (g.id)}
+                                                        <option
+                                                            value={String(g.id)}
+                                                        >
+                                                            {(
+                                                                g.name ?? ''
+                                                            ).toUpperCase()}{g.code &&
+                                                            g.code !== '—'
+                                                                ? ` (${g.code.toUpperCase()})`
+                                                                : ''}{g.is_active ===
+                                                            false
+                                                                ? ' (INACTIVO)'
+                                                                : ''}
+                                                        </option>
+                                                    {/each}
+                                                </select>
+                                            {:else}
+                                                <input
+                                                    id="m-grade"
+                                                    name="grade"
+                                                    type="text"
+                                                    required
+                                                    maxlength="50"
+                                                    placeholder="EJ. 1.° GRADO"
+                                                    bind:value={form.grade}
+                                                    oninput={(e) => {
+                                                        form.grade =
+                                                            e.currentTarget.value.toUpperCase();
+                                                        if (form.errors.grade) {
+                                                            form.clearErrors(
+                                                                'grade',
+                                                            );
+                                                        }
+                                                    }}
+                                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                        .errors.grade
+                                                        ? 'border-rose-500'
+                                                        : 'border-[#ced4da] dark:border-neutral-700'}"
+                                                />
+                                            {/if}
+                                            <Link
+                                                href={toUrl(
+                                                    institutionalRoutes.structure.grades(),
+                                                )}
+                                                title="Gestionar grados curriculares"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
                                             >
-                                                AFORO &amp; OCUPACIÓN
-                                            </span>
-                                            <span
-                                                class="font-mono font-bold tabular-nums text-[#212529] dark:text-white"
+                                                <ExternalLink
+                                                    class="h-3.5 w-3.5"
+                                                />
+                                            </Link>
+                                        </div>
+                                    </div>
+                                    {#if form.errors.grade || form.errors.grade_id}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {(
+                                                form.errors.grade ||
+                                                form.errors.grade_id ||
+                                                ''
+                                            ).toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Turno de Clases -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-shift"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            TURNO DE CLASES:
+                                        </label>
+                                        <div
+                                            class="flex min-w-0 flex-1 items-center gap-1.5"
+                                        >
+                                            <select
+                                                id="m-shift"
+                                                name="school_shift_id"
+                                                value={form.school_shift_id
+                                                    ? String(
+                                                          form.school_shift_id,
+                                                      )
+                                                    : ''}
+                                                onchange={(e) =>
+                                                    handleShiftSelect(
+                                                        (
+                                                            e.currentTarget as HTMLSelectElement
+                                                        ).value,
+                                                    )}
+                                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                    .errors.school_shift_id
+                                                    ? 'border-rose-500'
+                                                    : 'border-[#ced4da] dark:border-neutral-700'}"
                                             >
-                                                {enrolledCount} / {capacityNum} ({occupancyPct}%)
-                                                · {vacancies}
-                                                {vacancies === 1
-                                                    ? 'VACANTE'
-                                                    : 'VACANTES'}
+                                                <option value=""
+                                                    >SIN TURNO ASIGNADO</option
+                                                >
+                                                {#each availableShifts as sh (sh.id)}
+                                                    <option
+                                                        value={String(sh.id)}
+                                                    >
+                                                        {(
+                                                            sh.name ?? ''
+                                                        ).toUpperCase()} ({formatTimeShort(
+                                                            sh.start_time,
+                                                        )} - {formatTimeShort(
+                                                            sh.end_time,
+                                                        )}){sh.is_active ===
+                                                        false
+                                                            ? ' (INACTIVO)'
+                                                            : ''}
+                                                    </option>
+                                                {/each}
+                                            </select>
+                                            <Link
+                                                href={toUrl(
+                                                    institutionalRoutes.structure.shifts(),
+                                                )}
+                                                title="Gestionar turnos escolares"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
+                                            >
+                                                <ExternalLink
+                                                    class="h-3.5 w-3.5"
+                                                />
+                                            </Link>
+                                        </div>
+                                    </div>
+                                    {#if form.errors.school_shift_id}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {form.errors.school_shift_id.toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Aula / Espacio Físico -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-desc"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            AULA / ESPACIO:
+                                        </label>
+                                        <input
+                                            id="m-desc"
+                                            name="description"
+                                            type="text"
+                                            maxlength="255"
+                                            placeholder="EJ. PAB. CENTRAL 201 (2DO PISO)"
+                                            bind:value={form.description}
+                                            oninput={(e) => {
+                                                form.description =
+                                                    e.currentTarget.value.toUpperCase();
+                                                if (form.errors.description) {
+                                                    form.clearErrors(
+                                                        'description',
+                                                    );
+                                                }
+                                            }}
+                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                .errors.description
+                                                ? 'border-rose-500'
+                                                : 'border-[#ced4da] dark:border-neutral-700'}"
+                                        />
+                                    </div>
+                                    {#if form.errors.description}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {form.errors.description.toUpperCase()}
+                                        </p>
+                                    {/if}
+                                </div>
+
+                                <!-- Right Column: Tutor de Aula, Co-Tutor / Asistente, Aforo Normativo, Estado Sección -->
+                                <div class="space-y-3">
+                                    <!-- Tutor de Aula -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-tutor"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            TUTOR DE AULA:
+                                        </label>
+                                        <input
+                                            id="m-tutor"
+                                            name="tutor"
+                                            type="text"
+                                            maxlength="150"
+                                            placeholder="EJ. PROF. JUAN PÉREZ"
+                                            bind:value={form.tutor}
+                                            oninput={(e) => {
+                                                form.tutor =
+                                                    e.currentTarget.value.toUpperCase();
+                                                if (form.errors.tutor) {
+                                                    form.clearErrors('tutor');
+                                                }
+                                            }}
+                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                .errors.tutor
+                                                ? 'border-rose-500'
+                                                : 'border-[#ced4da] dark:border-neutral-700'}"
+                                        />
+                                    </div>
+                                    {#if form.errors.tutor}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {form.errors.tutor.toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Co-Tutor / Asistente -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-co-tutor"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            CO-TUTOR / ASIST.:
+                                        </label>
+                                        <input
+                                            id="m-co-tutor"
+                                            name="co_tutor"
+                                            type="text"
+                                            maxlength="150"
+                                            placeholder="EJ. PROF. MARÍA LÓPEZ"
+                                            bind:value={form.co_tutor}
+                                            oninput={(e) => {
+                                                form.co_tutor =
+                                                    e.currentTarget.value.toUpperCase();
+                                                if (form.errors.co_tutor) {
+                                                    form.clearErrors(
+                                                        'co_tutor',
+                                                    );
+                                                }
+                                            }}
+                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                .errors.co_tutor
+                                                ? 'border-rose-500'
+                                                : 'border-[#ced4da] dark:border-neutral-700'}"
+                                        />
+                                    </div>
+                                    {#if form.errors.co_tutor}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {form.errors.co_tutor.toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Aforo Normativo -->
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-cap"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            AFORO NORMATIVO:
+                                        </label>
+                                        <div
+                                            class="flex min-w-0 flex-1 items-center gap-2.5"
+                                        >
+                                            <input
+                                                id="m-cap"
+                                                name="capacity"
+                                                type="number"
+                                                min={Math.max(1, enrolledCount)}
+                                                max="500"
+                                                aria-invalid={form.errors
+                                                    .capacity
+                                                    ? 'true'
+                                                    : undefined}
+                                                bind:value={form.capacity}
+                                                oninput={() => {
+                                                    if (form.errors.capacity) {
+                                                        form.clearErrors(
+                                                            'capacity',
+                                                        );
+                                                    }
+                                                }}
+                                                class="w-28 rounded-[4px] border bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold tabular-nums text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                    .errors.capacity
+                                                    ? 'border-rose-500'
+                                                    : 'border-[#ced4da] dark:border-neutral-700'}"
+                                            />
+                                            <span
+                                                class="text-[11.5px] text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                ESTUDIANTES MÁX.
                                             </span>
                                         </div>
+                                    </div>
+                                    {#if form.errors.capacity}
+                                        <p
+                                            role="alert"
+                                            class="text-[11px] font-semibold text-rose-600 sm:pl-[9.75rem] dark:text-rose-400"
+                                        >
+                                            {form.errors.capacity.toUpperCase()}
+                                        </p>
+                                    {/if}
+
+                                    <!-- Estado Sección (Radio Group) -->
+                                    <div
+                                        role="radiogroup"
+                                        aria-labelledby="m-state-label"
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <span
+                                            id="m-state-label"
+                                            class="w-36 shrink-0 text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            ESTADO SECCIÓN:
+                                        </span>
                                         <div
-                                            class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#e9ecef] dark:bg-neutral-700"
+                                            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5"
                                         >
                                             <div
-                                                class="h-full rounded-full transition-all {occupancyPct >=
-                                                100
-                                                    ? 'bg-[#dc3545]'
-                                                    : occupancyPct >= 80
-                                                      ? 'bg-[#d97706]'
-                                                      : 'bg-[#00A09D]'}"
-                                                style="width: {occupancyPct}%"
-                                            ></div>
+                                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+                                            >
+                                                <input
+                                                    id="m-state-active"
+                                                    name="status_choice"
+                                                    type="radio"
+                                                    checked={form.status ===
+                                                        'ACTIVE'}
+                                                    onchange={() =>
+                                                        (form.status =
+                                                            'ACTIVE')}
+                                                    class="h-3.5 w-3.5 accent-[#714B67]"
+                                                />
+                                                <label
+                                                    for="m-state-active"
+                                                    class="cursor-pointer text-xs font-semibold text-[#212529] dark:text-white"
+                                                >
+                                                    ACTIVA
+                                                </label>
+                                            </div>
+                                            <div
+                                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+                                            >
+                                                <input
+                                                    id="m-state-enrolling"
+                                                    name="status_choice"
+                                                    type="radio"
+                                                    checked={form.status ===
+                                                        'ENROLLING'}
+                                                    onchange={() =>
+                                                        (form.status =
+                                                            'ENROLLING')}
+                                                    class="h-3.5 w-3.5 accent-[#714B67]"
+                                                />
+                                                <label
+                                                    for="m-state-enrolling"
+                                                    class="cursor-pointer text-xs font-semibold text-[#212529] dark:text-white"
+                                                >
+                                                    EN MATRÍCULA
+                                                </label>
+                                            </div>
+                                            <div
+                                                class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+                                            >
+                                                <input
+                                                    id="m-state-closed"
+                                                    name="status_choice"
+                                                    type="radio"
+                                                    disabled={enrolledCount > 0}
+                                                    checked={form.status ===
+                                                        'CLOSED'}
+                                                    onchange={() =>
+                                                        (form.status =
+                                                            'CLOSED')}
+                                                    class="h-3.5 w-3.5 accent-[#714B67] disabled:cursor-not-allowed"
+                                                />
+                                                <label
+                                                    for="m-state-closed"
+                                                    class="cursor-pointer text-xs font-medium text-[#6c757d] dark:text-neutral-300"
+                                                >
+                                                    CLAUSURADA
+                                                </label>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2218,7 +2041,7 @@
                                 class="min-h-0 w-full flex-1 overflow-auto"
                             >
                                 <table
-                                    class="w-full min-w-[840px] border-collapse text-left text-xs"
+                                    class="w-full min-w-[1280px] border-collapse text-left text-xs"
                                 >
                                     <thead
                                         class="sticky top-0 z-10 border-b border-[#dee2e6] bg-[#f8f9fa] text-[11px] font-bold tracking-wide text-[#495057] dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-200"
@@ -2232,26 +2055,26 @@
                                             </th>
                                             <th
                                                 scope="col"
-                                                class="w-16 border-r border-[#e9ecef] px-2 py-2.5 text-center dark:border-neutral-800"
+                                                class="w-14 border-r border-[#e9ecef] px-2 py-2.5 text-center dark:border-neutral-800"
                                             >
                                                 FOTO
                                             </th>
                                             <th
                                                 scope="col"
-                                                class="w-36 border-r border-[#e9ecef] px-3 py-2.5 dark:border-neutral-800"
+                                                class="w-32 border-r border-[#e9ecef] px-3 py-2.5 dark:border-neutral-800"
                                             >
                                                 CÓD. ESTUDIANTE
                                             </th>
                                             <th
                                                 scope="col"
-                                                class="w-32 border-r border-[#e9ecef] px-3 py-2.5 dark:border-neutral-800"
+                                                class="w-28 border-r border-[#e9ecef] px-3 py-2.5 dark:border-neutral-800"
                                             >
                                                 DNI / DOC.
                                             </th>
                                             <th
                                                 scope="col"
                                                 aria-sort={studentSortDirection}
-                                                class="border-r border-[#e9ecef] p-0 dark:border-neutral-800"
+                                                class="min-w-[200px] border-r border-[#e9ecef] p-0 dark:border-neutral-800"
                                             >
                                                 <button
                                                     type="button"
@@ -2277,17 +2100,41 @@
                                                 scope="col"
                                                 class="w-24 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
                                             >
+                                                GÉNERO
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="w-24 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
+                                            >
                                                 EDAD
                                             </th>
                                             <th
                                                 scope="col"
-                                                class="w-32 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
+                                                class="w-28 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
                                             >
                                                 F. MATRÍCULA
                                             </th>
                                             <th
                                                 scope="col"
-                                                class="w-40 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
+                                                class="w-36 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
+                                            >
+                                                CONDICIÓN MATRÍCULA
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="min-w-[210px] border-r border-[#e9ecef] px-3 py-2.5 dark:border-neutral-800"
+                                            >
+                                                APODERADO TITULAR &amp; CONTACTO
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="w-32 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
+                                            >
+                                                ESTADO DE PAGO
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="w-36 border-r border-[#e9ecef] px-3 py-2.5 text-center dark:border-neutral-800"
                                             >
                                                 ESTADO MATRÍCULA
                                             </th>
@@ -2303,6 +2150,22 @@
                                         class="divide-y divide-[#e9ecef] bg-white dark:divide-neutral-800 dark:bg-neutral-900"
                                     >
                                         {#each sortedClassroomStudents as st, idx (st.enrollment_id)}
+                                            {@const genderRaw = (
+                                                st.gender ?? ''
+                                            ).toUpperCase()}
+                                            {@const isFemale =
+                                                genderRaw === 'F' ||
+                                                genderRaw.startsWith('FEM')}
+                                            {@const isMale =
+                                                genderRaw === 'M' ||
+                                                genderRaw.startsWith('MASC')}
+                                            {@const conditionLabel = (
+                                                st.enrollment_condition ??
+                                                'REGULAR'
+                                            ).toUpperCase()}
+                                            {@const paymentLabel = (
+                                                st.payment_status ?? 'AL DÍA'
+                                            ).toUpperCase()}
                                             <tr
                                                 class="odd:bg-white even:bg-[#fafbfc] hover:bg-[#eef7f7] dark:odd:bg-neutral-900 dark:even:bg-neutral-900/60 dark:hover:bg-teal-950/30"
                                             >
@@ -2354,6 +2217,35 @@
                                                     {st.last_name}, {st.first_name}
                                                 </td>
                                                 <td
+                                                    class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
+                                                >
+                                                    {#if isFemale}
+                                                        <span
+                                                            class="inline-flex items-center rounded-[3px] bg-pink-50 px-2 py-0.5 text-[10.5px] font-semibold text-pink-700 dark:bg-pink-950/50 dark:text-pink-300"
+                                                        >
+                                                            FEMENINO
+                                                        </span>
+                                                    {:else if isMale}
+                                                        <span
+                                                            class="inline-flex items-center rounded-[3px] bg-sky-50 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                                                        >
+                                                            MASCULINO
+                                                        </span>
+                                                    {:else if genderRaw}
+                                                        <span
+                                                            class="inline-flex items-center rounded-[3px] bg-[#f1f3f5] px-2 py-0.5 text-[10.5px] font-semibold text-[#495057] dark:bg-neutral-800 dark:text-neutral-300"
+                                                        >
+                                                            {genderRaw}
+                                                        </span>
+                                                    {:else}
+                                                        <span
+                                                            class="text-[11px] text-[#adb5bd]"
+                                                        >
+                                                            —
+                                                        </span>
+                                                    {/if}
+                                                </td>
+                                                <td
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center font-mono text-[11px] tabular-nums text-[#495057] dark:border-neutral-800/70 dark:text-neutral-300"
                                                 >
                                                     {st.age != null
@@ -2364,6 +2256,71 @@
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center font-mono text-[11px] text-[#6c757d] dark:border-neutral-800/70 dark:text-neutral-400"
                                                 >
                                                     {st.enrolled_at ?? '—'}
+                                                </td>
+                                                <td
+                                                    class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
+                                                >
+                                                    <span
+                                                        class="inline-flex items-center rounded-[3px] px-2 py-0.5 text-[10.5px] font-semibold {conditionLabel ===
+                                                        'CONTINUIDAD'
+                                                            ? 'bg-[#e6f6f5] text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300'
+                                                            : 'bg-[#f4eff3] text-[#714B67] dark:bg-purple-950/50 dark:text-purple-300'}"
+                                                    >
+                                                        {conditionLabel}
+                                                    </span>
+                                                </td>
+                                                <td
+                                                    class="border-r border-[#f1f3f5] px-3 py-2 dark:border-neutral-800/70"
+                                                >
+                                                    {#if st.guardian_name || st.guardian_phone}
+                                                        <div
+                                                            class="leading-tight"
+                                                        >
+                                                            <div
+                                                                class="truncate font-semibold text-[11px] text-[#212529] dark:text-white"
+                                                            >
+                                                                {st.guardian_name ??
+                                                                    'SIN NOMBRE'}{#if st.guardian_relationship}
+                                                                    <span
+                                                                        class="font-normal text-[#6c757d] dark:text-neutral-400"
+                                                                    >
+                                                                        ({st.guardian_relationship})
+                                                                    </span>
+                                                                {/if}
+                                                            </div>
+                                                            {#if st.guardian_phone}
+                                                                <div
+                                                                    class="mt-0.5 inline-flex items-center gap-1 font-mono text-[10.5px] text-[#6c757d] dark:text-neutral-400"
+                                                                >
+                                                                    <Phone
+                                                                        aria-hidden="true"
+                                                                        class="h-2.5 w-2.5 shrink-0 text-[#00A09D]"
+                                                                    />
+                                                                    <span>
+                                                                        {st.guardian_phone}
+                                                                    </span>
+                                                                </div>
+                                                            {/if}
+                                                        </div>
+                                                    {:else}
+                                                        <span
+                                                            class="text-[11px] text-[#adb5bd]"
+                                                        >
+                                                            SIN APODERADO
+                                                        </span>
+                                                    {/if}
+                                                </td>
+                                                <td
+                                                    class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
+                                                >
+                                                    <span
+                                                        class="inline-flex items-center rounded-[3px] px-2 py-0.5 text-[10.5px] font-semibold {paymentLabel ===
+                                                        'AL DÍA'
+                                                            ? 'bg-[#def7ec] text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                            : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'}"
+                                                    >
+                                                        {paymentLabel}
+                                                    </span>
                                                 </td>
                                                 <td
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
@@ -2416,7 +2373,7 @@
                                         {#if assignedStudents.length > 0 && sortedClassroomStudents.length === 0}
                                             <tr>
                                                 <td
-                                                    colspan="9"
+                                                    colspan="13"
                                                     class="px-4 py-6 text-center text-xs text-[#6c757d] dark:text-neutral-400"
                                                 >
                                                     SIN COINCIDENCIAS PARA "{studentSearchQuery
@@ -2433,6 +2390,18 @@
                                                     aria-hidden="true"
                                                     class="h-9 odd:bg-white even:bg-[#fafbfc] dark:odd:bg-neutral-900 dark:even:bg-neutral-900/50"
                                                 >
+                                                    <td
+                                                        class="border-r border-[#f1f3f5] dark:border-neutral-800/70"
+                                                    ></td>
+                                                    <td
+                                                        class="border-r border-[#f1f3f5] dark:border-neutral-800/70"
+                                                    ></td>
+                                                    <td
+                                                        class="border-r border-[#f1f3f5] dark:border-neutral-800/70"
+                                                    ></td>
+                                                    <td
+                                                        class="border-r border-[#f1f3f5] dark:border-neutral-800/70"
+                                                    ></td>
                                                     <td
                                                         class="border-r border-[#f1f3f5] dark:border-neutral-800/70"
                                                     ></td>

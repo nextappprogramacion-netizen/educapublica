@@ -126,7 +126,7 @@
         },
         {
             key: 'shifts',
-            title: 'Turnos',
+            title: 'Aulas y Turnos',
             description: 'Horarios escolares y tolerancias',
             href: toUrl(institutional.structure.shifts()),
             icon: Clock,
