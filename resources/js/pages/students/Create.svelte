@@ -110,7 +110,7 @@
                         type="submit"
                         form="student-form"
                         disabled={isSubmitting}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54] disabled:opacity-60"
+                        class="inline-flex cursor-pointer items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54] disabled:opacity-60"
                     >
                         <Save class="h-3.5 w-3.5" />
                         <span>{isSubmitting ? 'Guardando...' : 'Guardar'}</span>
@@ -118,7 +118,7 @@
 
                     <Link
                         href={institutionalRoutes.students.index()}
-                        class="rounded-[4px] border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#111827] dark:text-neutral-300 dark:hover:bg-neutral-800"
+                        class="border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#111827] dark:text-neutral-300 dark:hover:bg-neutral-800"
                     >
                         Descartar
                     </Link>
@@ -127,7 +127,7 @@
                         <button
                             type="button"
                             onclick={() => (showActionMenu = !showActionMenu)}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <Settings class="h-3.5 w-3.5 text-[#64748b]" />
                             <span>Acción</span>
@@ -144,7 +144,7 @@
                             ></button>
                             <div
                                 role="menu"
-                                class="absolute left-0 z-30 mt-1 w-52 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                                class="absolute left-0 z-30 mt-1 w-52 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                             >
                                 <button
                                     type="button"
@@ -181,7 +181,7 @@
                     <button
                         type="button"
                         onclick={() => window.print()}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
+                        class="inline-flex cursor-pointer items-center gap-1.5 bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
                     >
                         <Printer class="h-3.5 w-3.5" />
                         <span>Imprimir Ficha de Matrícula</span>
@@ -191,7 +191,7 @@
 
             <!-- Right: 4-Stage Pipeline Statusbar -->
             <div
-                class="inline-flex items-center overflow-hidden rounded-[4px] border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
+                class="inline-flex items-center overflow-hidden border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
             >
                 {#each stages as stage, idx (stage.key)}
                     {#if idx > 0}
@@ -209,7 +209,7 @@
                     >
                         {#if activeStage === stage.key}
                             <span
-                                class="h-1.5 w-1.5 rounded-full bg-[#5eead4]"
+                                class="h-1.5 w-1.5 bg-[#5eead4]"
                             ></span>
                         {/if}
                         <span>{stage.label}</span>

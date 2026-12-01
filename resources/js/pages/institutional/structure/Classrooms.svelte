@@ -827,9 +827,9 @@
                     </h1>
                 </nav>
                 <span
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[#e6f7f5] px-2.5 py-0.5 text-[11px] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300"
+                    class="inline-flex items-center gap-1.5 bg-[#e6f7f5] px-2.5 py-0.5 text-[11px] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300"
                 >
-                    <span class="h-1.5 w-1.5 rounded-full bg-[#00A09D]"></span>
+                    <span class="h-1.5 w-1.5 bg-[#00A09D]"></span>
                     Año Lectivo {currentSchoolYear?.name ?? 'Actual'}
                 </span>
             </div>
@@ -837,13 +837,13 @@
             <!-- Center Search Bar with Facet Chips -->
             <div class="flex flex-1 items-center justify-center lg:max-w-xl">
                 <div
-                    class="flex min-h-[34px] w-full flex-wrap items-center gap-1.5 rounded-[6px] border border-[#d8e0e8] bg-[#f8fafc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/10 dark:border-neutral-700 dark:bg-neutral-800"
+                    class="flex min-h-[34px] w-full flex-wrap items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#714B67]/10 dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     <Search class="h-3.5 w-3.5 shrink-0 text-[#64748b]" />
 
                     {#if currentSchoolYear}
                         <span
-                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#dff3f2] px-1.5 py-0.5 text-[11px] font-medium text-[#0f5b5a] dark:bg-teal-950/70 dark:text-teal-300"
+                            class="inline-flex items-center gap-1 bg-[#dff3f2] px-1.5 py-0.5 text-[11px] font-medium text-[#0f5b5a] dark:bg-teal-950/70 dark:text-teal-300"
                         >
                             <span>Año: <strong>{currentSchoolYear.name}</strong></span>
                         </span>
@@ -851,7 +851,7 @@
 
                     {#if onlyOperational}
                         <span
-                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#e2e8f0] px-1.5 py-0.5 text-[11px] font-medium text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
+                            class="inline-flex items-center gap-1 bg-[#e2e8f0] px-1.5 py-0.5 text-[11px] font-medium text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
                         >
                             <span>Estado: <strong>Operativo</strong></span>
                             <button
@@ -866,7 +866,7 @@
 
                     {#if selectedLevelObj}
                         <span
-                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#f3e8ff] px-1.5 py-0.5 text-[11px] font-medium text-[#714B67] dark:bg-purple-950/70 dark:text-purple-300"
+                            class="inline-flex items-center gap-1 bg-[#f3e8ff] px-1.5 py-0.5 text-[11px] font-medium text-[#714B67] dark:bg-purple-950/70 dark:text-purple-300"
                         >
                             <span>Nivel: <strong>{selectedLevelObj.name}</strong></span>
                             <button
@@ -881,7 +881,7 @@
 
                     {#if selectedShiftObj}
                         <span
-                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#e0f2fe] px-1.5 py-0.5 text-[11px] font-medium text-[#0369a1] dark:bg-sky-950/70 dark:text-sky-300"
+                            class="inline-flex items-center gap-1 bg-[#e0f2fe] px-1.5 py-0.5 text-[11px] font-medium text-[#0369a1] dark:bg-sky-950/70 dark:text-sky-300"
                         >
                             <span>Turno: <strong>{selectedShiftObj.name}</strong></span>
                             <button
@@ -907,7 +907,7 @@
                         title={onlyOperational
                             ? 'Mostrar todas (incl. inactivas)'
                             : 'Filtrar solo operativas'}
-                        class="rounded p-0.5 text-[#64748b] transition hover:bg-[#e2e8f0] hover:text-[#1e293b] dark:hover:bg-neutral-700"
+                        class="p-0.5 text-[#64748b] transition hover:bg-[#e2e8f0] hover:text-[#1e293b] dark:hover:bg-neutral-700"
                     >
                         <SlidersHorizontal class="h-3.5 w-3.5" />
                     </button>
@@ -922,7 +922,7 @@
                     {rangeStart}-{rangeEnd} de {sortedRows.length}
                 </span>
                 <div
-                    class="inline-flex overflow-hidden rounded-[5px] border border-[#d8e0e8] dark:border-neutral-700"
+                    class="inline-flex overflow-hidden border border-[#d8e0e8] dark:border-neutral-700"
                 >
                     <button
                         type="button"
@@ -949,7 +949,7 @@
                     </button>
                 </div>
                 <div
-                    class="inline-flex overflow-hidden rounded-[5px] border border-[#d8e0e8] dark:border-neutral-700"
+                    class="inline-flex overflow-hidden border border-[#d8e0e8] dark:border-neutral-700"
                 >
                     <button
                         type="button"
@@ -978,7 +978,7 @@
                                     : {},
                             }),
                         )}
-                        class="inline-flex items-center gap-1.5 rounded-[5px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5c3c54]"
+                        class="inline-flex items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5c3c54]"
                     >
                         <Plus class="h-3.5 w-3.5" />
                         <span>Asignar Aula / Crear Sección</span>
@@ -988,7 +988,7 @@
                 <button
                     type="button"
                     onclick={handleReorderSpaces}
-                    class="inline-flex items-center gap-1.5 rounded-[5px] border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="inline-flex items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     <ArrowUpDown class="h-3.5 w-3.5 text-[#64748b]" />
                     <span>Reordenar Espacios</span>
@@ -997,7 +997,7 @@
                 <button
                     type="button"
                     onclick={exportDistributionCsv}
-                    class="inline-flex items-center gap-1.5 rounded-[5px] border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="inline-flex items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     <Download class="h-3.5 w-3.5 text-[#64748b]" />
                     <span>Exportar Distribución (XLS)</span>
@@ -1013,7 +1013,7 @@
                             showGroupMenu = false;
                             showFavoritesMenu = false;
                         }}
-                        class="inline-flex items-center gap-1.5 rounded-[5px] border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Zap class="h-3.5 w-3.5 text-[#64748b]" />
                         <span>Acción</span>
@@ -1030,7 +1030,7 @@
                         ></button>
                         <div
                             role="menu"
-                            class="absolute left-0 z-30 mt-1 w-56 rounded-[6px] border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute left-0 z-30 mt-1 w-56 border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <button
                                 type="button"
@@ -1102,7 +1102,7 @@
                             showActionMenu = false;
                             showFavoritesMenu = false;
                         }}
-                        class="inline-flex items-center gap-1.5 rounded-[5px] border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Layers class="h-3.5 w-3.5 text-[#64748b]" />
                         <span>
@@ -1124,7 +1124,7 @@
                         ></button>
                         <div
                             role="menu"
-                            class="absolute right-0 z-30 mt-1 w-48 rounded-[6px] border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-48 border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#each ['level', 'shift', 'status', 'none'] as opt (opt)}
                                 <button
@@ -1162,7 +1162,7 @@
                             showActionMenu = false;
                             showGroupMenu = false;
                         }}
-                        class="inline-flex items-center gap-1.5 rounded-[5px] border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d8e0e8] bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Star class="h-3.5 w-3.5 text-[#64748b]" />
                         <span>Favoritos</span>
@@ -1178,7 +1178,7 @@
                         ></button>
                         <div
                             role="menu"
-                            class="absolute right-0 z-30 mt-1 w-52 rounded-[6px] border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-52 border border-[#e2e8f0] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <button
                                 type="button"
@@ -1263,7 +1263,7 @@
             >
                 <!-- KPI 1: Secciones Activas -->
                 <div
-                    class="flex flex-col justify-between rounded-[10px] border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1286,7 +1286,7 @@
                             </div>
                         </div>
                         <span
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#f3e8ff] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#f3e8ff] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
                         >
                             <DoorOpen class="h-4 w-4" />
                         </span>
@@ -1297,7 +1297,7 @@
                         {#each levelCounts as item (item.level.id)}
                             <span class="inline-flex items-center gap-1">
                                 <span
-                                    class="h-1.5 w-1.5 rounded-full {item.style
+                                    class="h-1.5 w-1.5 {item.style
                                         .dot}"
                                 ></span>
                                 {item.style.short}: {item.count}
@@ -1308,7 +1308,7 @@
 
                 <!-- KPI 2: Capacidad Instalada -->
                 <div
-                    class="flex flex-col justify-between rounded-[10px] border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1331,7 +1331,7 @@
                             </div>
                         </div>
                         <span
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
                         >
                             <Building2 class="h-4 w-4" />
                         </span>
@@ -1348,7 +1348,7 @@
 
                 <!-- KPI 3: Ocupación Matrícula (with Donut Ring) -->
                 <div
-                    class="flex flex-col justify-between rounded-[10px] border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1407,10 +1407,10 @@
                     </div>
                     <div class="mt-3 pt-1">
                         <div
-                            class="h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8f0] dark:bg-neutral-800"
+                            class="h-1.5 w-full overflow-hidden bg-[#e2e8f0] dark:bg-neutral-800"
                         >
                             <div
-                                class="h-full rounded-full bg-[#714B67] transition-all"
+                                class="h-full bg-[#714B67] transition-all"
                                 style="width: {Math.min(100, globalOccupancyPct)}%"
                             ></div>
                         </div>
@@ -1419,7 +1419,7 @@
 
                 <!-- KPI 4: Disponibilidad Física -->
                 <div
-                    class="flex flex-col justify-between rounded-[10px] border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1442,7 +1442,7 @@
                             </div>
                         </div>
                         <span
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
                         >
                             <CalendarCheck class="h-4 w-4" />
                         </span>
@@ -1464,7 +1464,7 @@
 
                 <!-- KPI 5: Norma R.V.M. 094-2020 -->
                 <div
-                    class="flex flex-col justify-between rounded-[10px] border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1487,7 +1487,7 @@
                             </div>
                         </div>
                         <span
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#e6f7f5] text-[#008784] dark:bg-teal-950/60 dark:text-teal-300"
                         >
                             <ShieldCheck class="h-4 w-4" />
                         </span>
@@ -1512,7 +1512,7 @@
                     <button
                         type="button"
                         onclick={clearAllFilters}
-                        class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition {selectedLevelId ===
+                        class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold transition {selectedLevelId ===
                             null &&
                         selectedShiftFilter === '' &&
                         quickFilter === 'all'
@@ -1533,7 +1533,7 @@
                                         ? null
                                         : item.level.id;
                             }}
-                            class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition {selectedLevelId ===
+                            class="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium transition {selectedLevelId ===
                             item.level.id
                                 ? 'bg-[#714B67] text-white shadow-2xs'
                                 : 'border border-[#e2e8f0] bg-white text-[#334155] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'}"
@@ -1552,7 +1552,7 @@
                                 selectedShiftFilter =
                                     selectedShiftFilter === idStr ? '' : idStr;
                             }}
-                            class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition {selectedShiftFilter ===
+                            class="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium transition {selectedShiftFilter ===
                             String(item.shift.id)
                                 ? 'bg-[#008784] text-white shadow-2xs'
                                 : 'border border-[#e2e8f0] bg-white text-[#334155] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'}"
@@ -1570,13 +1570,13 @@
                                 quickFilter === 'high_occupancy'
                                     ? 'all'
                                     : 'high_occupancy')}
-                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition {quickFilter ===
+                        class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium transition {quickFilter ===
                         'high_occupancy'
                             ? 'bg-rose-600 text-white shadow-2xs'
                             : 'border border-[#e2e8f0] bg-white text-[#334155] hover:bg-rose-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'}"
                     >
                         <span
-                            class="h-1.5 w-1.5 rounded-full {quickFilter ===
+                            class="h-1.5 w-1.5 {quickFilter ===
                             'high_occupancy'
                                 ? 'bg-white'
                                 : 'bg-rose-500'}"
@@ -1593,13 +1593,13 @@
                                 quickFilter === 'with_vacancies'
                                     ? 'all'
                                     : 'with_vacancies')}
-                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition {quickFilter ===
+                        class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium transition {quickFilter ===
                         'with_vacancies'
                             ? 'bg-[#008784] text-white shadow-2xs'
                             : 'border border-[#e2e8f0] bg-white text-[#334155] hover:bg-teal-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'}"
                     >
                         <span
-                            class="h-1.5 w-1.5 rounded-full {quickFilter ===
+                            class="h-1.5 w-1.5 {quickFilter ===
                             'with_vacancies'
                                 ? 'bg-white'
                                 : 'bg-[#00A09D]'}"
@@ -1611,9 +1611,9 @@
 
                 <!-- Right SIAGIE Sync Indicator -->
                 <div
-                    class="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-1 text-[11px] font-medium text-[#475569] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
+                    class="inline-flex items-center gap-1.5 border border-[#e2e8f0] bg-white px-3 py-1 text-[11px] font-medium text-[#475569] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
                 >
-                    <span class="h-1.5 w-1.5 rounded-full bg-[#00A09D]"></span>
+                    <span class="h-1.5 w-1.5 bg-[#00A09D]"></span>
                     <span>
                         Sincronización en línea con Módulo de Matrícula SIAGIE
                     </span>
@@ -1622,7 +1622,7 @@
 
             <!-- Main Enterprise Data Table Card -->
             <div
-                class="overflow-hidden rounded-[10px] border border-[#e2e8f0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
+                class="overflow-hidden border border-[#e2e8f0] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div
                     role="region"
@@ -1651,7 +1651,7 @@
                                         aria-label="Seleccionar todas las secciones visibles"
                                         checked={allVisibleSelected}
                                         onchange={toggleSelectAllVisible}
-                                        class="h-3.5 w-3.5 rounded-[3px] border-[#cbd5e1] accent-[#714B67]"
+                                        class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                     />
                                 </th>
                                 <th
@@ -1871,7 +1871,7 @@
                                             )}
                                             onchange={() =>
                                                 toggleSelectRow(row.section.id)}
-                                            class="h-3.5 w-3.5 rounded-[3px] border-[#cbd5e1] accent-[#714B67]"
+                                            class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                         />
                                     </td>
 
@@ -1889,7 +1889,7 @@
                                     <td class="px-3 py-3">
                                         <div class="flex items-center gap-2">
                                             <span
-                                                class="h-1.5 w-1.5 shrink-0 rounded-full {style.dot}"
+                                                class="h-1.5 w-1.5 shrink-0 {style.dot}"
                                             ></span>
                                             <Link
                                                 href={toUrl(
@@ -1911,7 +1911,7 @@
                                     <!-- Nivel -->
                                     <td class="px-3 py-3">
                                         <span
-                                            class="inline-flex items-center rounded-[5px] px-2 py-0.5 text-[10.5px] font-semibold {style.badge}"
+                                            class="inline-flex items-center px-2 py-0.5 text-[10.5px] font-semibold {style.badge}"
                                         >
                                             {row.level.name}
                                         </span>
@@ -1939,7 +1939,7 @@
                                                 onblur={() =>
                                                     (editingInlineShiftId =
                                                         null)}
-                                                class="w-full rounded border border-[#00A09D] bg-white px-1.5 py-1 text-[11px] text-[#0f172a] focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                                class="w-full border border-[#00A09D] bg-white px-1.5 py-1 text-[11px] text-[#0f172a] focus:outline-none dark:bg-neutral-800 dark:text-white"
                                             >
                                                 <option value="">
                                                     Sin turno
@@ -2040,10 +2040,10 @@
                                             </span>
                                         </div>
                                         <div
-                                            class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8f0] dark:bg-neutral-700"
+                                            class="mt-1.5 h-1.5 w-full overflow-hidden bg-[#e2e8f0] dark:bg-neutral-700"
                                         >
                                             <div
-                                                class="h-full rounded-full transition-all {row.occupancyPct >=
+                                                class="h-full transition-all {row.occupancyPct >=
                                                 95
                                                     ? 'bg-[#c81e1e]'
                                                     : row.occupancyPct >= 85
@@ -2058,13 +2058,13 @@
                                     <td class="px-3 py-3 text-center">
                                         {#if row.vacancies === 0}
                                             <span
-                                                class="inline-flex items-center justify-center rounded-[5px] bg-[#fee2e2] px-2.5 py-1 text-[10.5px] font-bold text-[#b91c1c] dark:bg-rose-950/60 dark:text-rose-300"
+                                                class="inline-flex items-center justify-center bg-[#fee2e2] px-2.5 py-1 text-[10.5px] font-bold text-[#b91c1c] dark:bg-rose-950/60 dark:text-rose-300"
                                             >
                                                 Completo
                                             </span>
                                         {:else if row.vacancies <= 3}
                                             <span
-                                                class="inline-flex items-center justify-center rounded-[5px] bg-[#e2e8f0] px-2.5 py-1 text-[10.5px] font-bold text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
+                                                class="inline-flex items-center justify-center bg-[#e2e8f0] px-2.5 py-1 text-[10.5px] font-bold text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
                                             >
                                                 {row.vacancies}
                                                 {row.vacancies === 1
@@ -2073,7 +2073,7 @@
                                             </span>
                                         {:else}
                                             <span
-                                                class="inline-flex items-center justify-center rounded-[5px] bg-[#008784] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                                                class="inline-flex items-center justify-center bg-[#008784] px-2.5 py-1 text-[10.5px] font-bold text-white"
                                             >
                                                 {row.vacancies} vacantes
                                             </span>
@@ -2085,7 +2085,7 @@
                                         <div class="flex items-center gap-2.5">
                                             <span
                                                 aria-hidden="true"
-                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold {getAvatarTone(
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center text-[10.5px] font-bold {getAvatarTone(
                                                     row.section.tutor,
                                                 )}"
                                             >
@@ -2129,7 +2129,7 @@
                                                         ),
                                                     )}
                                                     title="Editar sección y aula"
-                                                    class="rounded-[4px] p-1 text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#714B67] dark:hover:bg-neutral-800 dark:hover:text-purple-300"
+                                                    class="p-1 text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#714B67] dark:hover:bg-neutral-800 dark:hover:text-purple-300"
                                                 >
                                                     <Pencil class="h-3.5 w-3.5" />
                                                 </Link>
@@ -2144,7 +2144,7 @@
                                                         ),
                                                     )}
                                                     title="Horario y alumnos asignados"
-                                                    class="rounded-[4px] p-1 text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#008784] dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+                                                    class="p-1 text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#008784] dark:hover:bg-neutral-800 dark:hover:text-teal-300"
                                                 >
                                                     <Users class="h-3.5 w-3.5" />
                                                 </Link>
@@ -2154,7 +2154,7 @@
                                                         (deletingClassroom =
                                                             row.section)}
                                                     title="Eliminar sección"
-                                                    class="rounded-[4px] p-1 text-[#64748b] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                    class="p-1 text-[#64748b] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                 >
                                                     <Trash2 class="h-3.5 w-3.5" />
                                                 </button>
@@ -2262,7 +2262,7 @@
             deleteDialogEl.returnValue = '';
         }
     }}
-    class="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-[8px] border border-[#d8e0e8] bg-white p-0 text-left shadow-2xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+    class="m-auto w-[calc(100%-1.5rem)] max-w-md border border-[#d8e0e8] bg-white p-0 text-left shadow-2xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
 >
     <div>
         <div
@@ -2279,7 +2279,7 @@
                 aria-label="Cerrar confirmación"
                 disabled={isDeleting}
                 onclick={() => (deletingClassroom = null)}
-                class="rounded-[4px] p-1 text-[#64748b] hover:bg-[#e2e8f0] hover:text-[#0f172a] dark:hover:bg-neutral-800"
+                class="p-1 text-[#64748b] hover:bg-[#e2e8f0] hover:text-[#0f172a] dark:hover:bg-neutral-800"
             >
                 <X class="h-4 w-4" />
             </button>
@@ -2300,7 +2300,7 @@
                     {...{ autofocus: true } as Record<string, boolean>}
                     disabled={isDeleting}
                     onclick={() => (deletingClassroom = null)}
-                    class="rounded-[5px] border border-[#d8e0e8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="border border-[#d8e0e8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Cancelar
                 </button>
@@ -2308,7 +2308,7 @@
                     type="button"
                     disabled={isDeleting}
                     onclick={confirmDelete}
-                    class="rounded-[5px] bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                    class="bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
                 >
                     {isDeleting ? 'Eliminando...' : 'Eliminar Sección'}
                 </button>

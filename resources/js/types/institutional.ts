@@ -50,6 +50,22 @@ export interface EducationalLevel {
     name: string;
     code: string;
     description?: string | null;
+    coordinator_teacher_id?: number | null;
+    coordinator_name?: string | null;
+    coordinator_email?: string | null;
+    coordinator_teacher?: Pick<
+        Teacher,
+        | 'id'
+        | 'code'
+        | 'title'
+        | 'first_name'
+        | 'last_name'
+        | 'full_name'
+        | 'specialty'
+        | 'email'
+        | 'educational_level_id'
+        | 'status'
+    > | null;
     is_active: boolean;
     grades?: Grade[];
     classrooms?: Classroom[];
@@ -241,6 +257,10 @@ export interface Teacher {
     shift?: Pick<
         SchoolShift,
         'id' | 'name' | 'code' | 'start_time' | 'end_time'
+    > | null;
+    tutor_classroom_model?: Pick<
+        Classroom,
+        'id' | 'educational_level_id' | 'grade' | 'section' | 'code' | 'full_name'
     > | null;
 }
 

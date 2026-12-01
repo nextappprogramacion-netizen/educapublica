@@ -1154,7 +1154,7 @@
                     type="submit"
                     form="classroom-standalone-form"
                     disabled={form.processing}
-                    class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-4 py-1.5 text-xs font-bold uppercase text-white shadow-xs transition hover:bg-[#5d3d54] disabled:opacity-60"
+                    class="inline-flex items-center gap-1.5 bg-[#714B67] px-4 py-1.5 text-xs font-bold uppercase text-white shadow-xs transition hover:bg-[#5d3d54] disabled:opacity-60"
                 >
                     <Save aria-hidden="true" class="h-3.5 w-3.5" />
                     <span>
@@ -1197,7 +1197,7 @@
             {#if rawPageError}
                 <div
                     role="alert"
-                    class="mx-6 mt-4 flex shrink-0 items-center gap-2 rounded-[4px] border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+                    class="mx-6 mt-4 flex shrink-0 items-center gap-2 border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
                 >
                     <AlertCircle class="h-4 w-4 shrink-0 text-rose-600" />
                     <span>{rawPageError.toUpperCase()}</span>
@@ -1305,7 +1305,7 @@
                                         class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5"
                                     >
                                         <div
-                                            class="flex w-full max-w-[270px] items-center rounded-[4px] border bg-white px-3 py-1.5 shadow-2xs transition focus-within:border-[#714B67] focus-within:ring-2 focus-within:ring-[#714B67]/15 dark:bg-neutral-800 {form
+                                            class="flex w-full max-w-[270px] items-center border bg-white px-3 py-1.5 shadow-2xs transition focus-within:border-[#714B67] focus-within:ring-2 focus-within:ring-[#714B67]/15 dark:bg-neutral-800 {form
                                                 .errors.section
                                                 ? 'border-rose-500'
                                                 : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1378,7 +1378,7 @@
                                     <button
                                         type="button"
                                         onclick={() => (activeTab = 'students')}
-                                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
+                                        class="flex min-w-[168px] items-center gap-2.5 border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
                                     >
                                         <Users
                                             aria-hidden="true"
@@ -1417,7 +1417,7 @@
                                     </button>
 
                                     <div
-                                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs dark:border-neutral-700 dark:bg-neutral-800"
+                                        class="flex min-w-[168px] items-center gap-2.5 border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs dark:border-neutral-700 dark:bg-neutral-800"
                                     >
                                         <Building2
                                             aria-hidden="true"
@@ -1481,7 +1481,7 @@
                                                             ).value,
                                                         ),
                                                     )}
-                                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
+                                                class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
                                                     .errors.educational_level_id
                                                     ? 'border-rose-500'
                                                     : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1509,7 +1509,7 @@
                                                     institutionalRoutes.structure.levels(),
                                                 )}
                                                 title="Gestionar niveles educativos"
-                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
                                             >
                                                 <ExternalLink
                                                     class="h-3.5 w-3.5"
@@ -1556,7 +1556,7 @@
                                                                 e.currentTarget as HTMLSelectElement
                                                             ).value,
                                                         )}
-                                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
+                                                    class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#6c757d] dark:bg-neutral-800 dark:text-white {form
                                                         .errors.grade ||
                                                     form.errors.grade_id
                                                         ? 'border-rose-500'
@@ -1596,7 +1596,7 @@
                                                             );
                                                         }
                                                     }}
-                                                    class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                    class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                         .errors.grade
                                                         ? 'border-rose-500'
                                                         : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1607,7 +1607,7 @@
                                                     institutionalRoutes.structure.grades(),
                                                 )}
                                                 title="Gestionar grados curriculares"
-                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
                                             >
                                                 <ExternalLink
                                                     class="h-3.5 w-3.5"
@@ -1655,7 +1655,7 @@
                                                             e.currentTarget as HTMLSelectElement
                                                         ).value,
                                                     )}
-                                                class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                     .errors.school_shift_id
                                                     ? 'border-rose-500'
                                                     : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1685,7 +1685,7 @@
                                                     institutionalRoutes.structure.shifts(),
                                                 )}
                                                 title="Gestionar turnos escolares"
-                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
+                                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-transparent text-[#00A09D] transition hover:border-[#b3e5e4] hover:bg-[#e6f6f5] dark:hover:bg-teal-950/60"
                                             >
                                                 <ExternalLink
                                                     class="h-3.5 w-3.5"
@@ -1728,7 +1728,7 @@
                                                     );
                                                 }
                                             }}
-                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                            class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                 .errors.description
                                                 ? 'border-rose-500'
                                                 : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1770,7 +1770,7 @@
                                                     form.clearErrors('tutor');
                                                 }
                                             }}
-                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                            class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                 .errors.tutor
                                                 ? 'border-rose-500'
                                                 : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1811,7 +1811,7 @@
                                                     );
                                                 }
                                             }}
-                                            class="min-w-0 flex-1 rounded-[4px] border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                            class="min-w-0 flex-1 border bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                 .errors.co_tutor
                                                 ? 'border-rose-500'
                                                 : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1857,7 +1857,7 @@
                                                         );
                                                     }
                                                 }}
-                                                class="w-28 rounded-[4px] border bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold tabular-nums text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                class="w-28 border bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold tabular-nums text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
                                                     .errors.capacity
                                                     ? 'border-rose-500'
                                                     : 'border-[#ced4da] dark:border-neutral-700'}"
@@ -1997,7 +1997,7 @@
                                         aria-label="Buscar estudiante en la sección"
                                         placeholder="BUSCAR ESTUDIANTE (APELLIDOS, DNI, CÓD.)..."
                                         bind:value={studentSearchQuery}
-                                        class="w-full rounded-[3px] border border-[#ced4da] bg-white py-1 pr-7 pl-8 text-[11px] uppercase text-[#212529] placeholder:text-[#868e96] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:placeholder:text-neutral-400"
+                                        class="w-full border border-[#ced4da] bg-white py-1 pr-7 pl-8 text-[11px] uppercase text-[#212529] placeholder:text-[#868e96] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:placeholder:text-neutral-400"
                                     />
                                     {#if studentSearchQuery.trim() !== ''}
                                         <button
@@ -2005,7 +2005,7 @@
                                             onclick={() =>
                                                 (studentSearchQuery = '')}
                                             title="Limpiar búsqueda"
-                                            class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-[2px] p-0.5 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                                            class="absolute top-1/2 right-1.5 -translate-y-1/2 p-0.5 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                                         >
                                             <X class="h-3 w-3" />
                                         </button>
@@ -2029,7 +2029,7 @@
                                 title={vacancies === 0
                                     ? 'Aforo completo'
                                     : 'Agregar estudiantes a esta sección'}
-                                class="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#007a78] transition hover:bg-[#d2efee] disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                class="inline-flex shrink-0 items-center gap-1.5 border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#007a78] transition hover:bg-[#d2efee] disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                             >
                                 <CirclePlus class="h-3.5 w-3.5" />
                                 <span>AGREGAR ESTUDIANTE</span>
@@ -2184,12 +2184,12 @@
                                                         <img
                                                             src={st.photo_url}
                                                             alt="{st.last_name}, {st.first_name}"
-                                                            class="mx-auto h-7 w-7 rounded-full border border-[#dee2e6] object-cover dark:border-neutral-700"
+                                                            class="mx-auto h-7 w-7 border border-[#dee2e6] object-cover dark:border-neutral-700"
                                                         />
                                                     {:else}
                                                         <span
                                                             aria-hidden="true"
-                                                            class="mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#dee2e6] bg-[#f1f3f5] text-[10px] font-bold text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                                            class="mx-auto inline-flex h-7 w-7 items-center justify-center border border-[#dee2e6] bg-[#f1f3f5] text-[10px] font-bold text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                                         >
                                                             {(
                                                                 st.last_name?.[0] ??
@@ -2221,19 +2221,19 @@
                                                 >
                                                     {#if isFemale}
                                                         <span
-                                                            class="inline-flex items-center rounded-[3px] bg-pink-50 px-2 py-0.5 text-[10.5px] font-semibold text-pink-700 dark:bg-pink-950/50 dark:text-pink-300"
+                                                            class="inline-flex items-center bg-pink-50 px-2 py-0.5 text-[10.5px] font-semibold text-pink-700 dark:bg-pink-950/50 dark:text-pink-300"
                                                         >
                                                             FEMENINO
                                                         </span>
                                                     {:else if isMale}
                                                         <span
-                                                            class="inline-flex items-center rounded-[3px] bg-sky-50 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                                                            class="inline-flex items-center bg-sky-50 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
                                                         >
                                                             MASCULINO
                                                         </span>
                                                     {:else if genderRaw}
                                                         <span
-                                                            class="inline-flex items-center rounded-[3px] bg-[#f1f3f5] px-2 py-0.5 text-[10.5px] font-semibold text-[#495057] dark:bg-neutral-800 dark:text-neutral-300"
+                                                            class="inline-flex items-center bg-[#f1f3f5] px-2 py-0.5 text-[10.5px] font-semibold text-[#495057] dark:bg-neutral-800 dark:text-neutral-300"
                                                         >
                                                             {genderRaw}
                                                         </span>
@@ -2261,7 +2261,7 @@
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
                                                 >
                                                     <span
-                                                        class="inline-flex items-center rounded-[3px] px-2 py-0.5 text-[10.5px] font-semibold {conditionLabel ===
+                                                        class="inline-flex items-center px-2 py-0.5 text-[10.5px] font-semibold {conditionLabel ===
                                                         'CONTINUIDAD'
                                                             ? 'bg-[#e6f6f5] text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300'
                                                             : 'bg-[#f4eff3] text-[#714B67] dark:bg-purple-950/50 dark:text-purple-300'}"
@@ -2314,7 +2314,7 @@
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
                                                 >
                                                     <span
-                                                        class="inline-flex items-center rounded-[3px] px-2 py-0.5 text-[10.5px] font-semibold {paymentLabel ===
+                                                        class="inline-flex items-center px-2 py-0.5 text-[10.5px] font-semibold {paymentLabel ===
                                                         'AL DÍA'
                                                             ? 'bg-[#def7ec] text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300'
                                                             : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'}"
@@ -2326,7 +2326,7 @@
                                                     class="border-r border-[#f1f3f5] px-3 py-2 text-center dark:border-neutral-800/70"
                                                 >
                                                     <span
-                                                        class="inline-flex items-center rounded-[3px] bg-[#def7ec] px-2 py-0.5 text-[10.5px] font-semibold text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300"
+                                                        class="inline-flex items-center bg-[#def7ec] px-2 py-0.5 text-[10.5px] font-semibold text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300"
                                                     >
                                                         CONFIRMADO SIAGIE
                                                     </span>
@@ -2345,7 +2345,7 @@
                                                                 ),
                                                             )}
                                                             title="Ver ficha del estudiante"
-                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#714B67] dark:hover:bg-neutral-800 dark:hover:text-purple-300"
+                                                            class="inline-flex items-center justify-center p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#714B67] dark:hover:bg-neutral-800 dark:hover:text-purple-300"
                                                         >
                                                             <Eye
                                                                 class="h-3.5 w-3.5"
@@ -2358,7 +2358,7 @@
                                                                     st.id,
                                                                 )}
                                                             title="Quitar de la sección"
-                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                            class="inline-flex items-center justify-center p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                         >
                                                             <Trash2
                                                                 class="h-3.5 w-3.5"
@@ -2580,7 +2580,7 @@
                                     <button
                                         type="button"
                                         onclick={addClassBlock}
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#007a78] transition hover:bg-[#d2efee] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                        class="inline-flex items-center gap-1 border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#007a78] transition hover:bg-[#d2efee] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                                     >
                                         <CirclePlus class="h-3 w-3" />
                                         <span>+ BLOQUE CLASE</span>
@@ -2589,7 +2589,7 @@
                                     <button
                                         type="button"
                                         onclick={addBreakBlock}
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                        class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                                     >
                                         <span>+ RECREO</span>
                                     </button>
@@ -2598,7 +2598,7 @@
                                         type="button"
                                         onclick={regenerateCnebSchedule}
                                         title="Generar plantilla CNEB según nivel y turno"
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#714B67] transition hover:bg-[#f4eff3] dark:border-neutral-700 dark:bg-neutral-800 dark:text-purple-300 dark:hover:bg-neutral-700"
+                                        class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#714B67] transition hover:bg-[#f4eff3] dark:border-neutral-700 dark:bg-neutral-800 dark:text-purple-300 dark:hover:bg-neutral-700"
                                     >
                                         <RotateCcw class="h-3 w-3" />
                                         <span>PLANTILLA CNEB</span>
@@ -2608,7 +2608,7 @@
                                         <button
                                             type="button"
                                             onclick={clearSchedule}
-                                            class="inline-flex items-center gap-1 rounded-[3px] border border-rose-200 bg-rose-50 px-2 py-1 text-[10.5px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                                            class="inline-flex items-center gap-1 border border-rose-200 bg-rose-50 px-2 py-1 text-[10.5px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
                                         >
                                             <Trash2 class="h-3 w-3" />
                                             <span>LIMPIAR</span>
@@ -2619,7 +2619,7 @@
                                         href={toUrl(
                                             institutionalRoutes.structure.shifts(),
                                         )}
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2 py-1 text-[10.5px] font-semibold uppercase text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                        class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2 py-1 text-[10.5px] font-semibold uppercase text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                     >
                                         <ExternalLink class="h-3 w-3" />
                                         <span>TURNOS</span>
@@ -2638,7 +2638,7 @@
                                     </span>
                                     {#each areaHoursSummary as item (item.area)}
                                         <span
-                                            class="inline-flex items-center gap-1 rounded-[3px] border-l-2 px-2 py-0.5 text-[10px] font-semibold {SCHEDULE_COLOR_STYLES[
+                                            class="inline-flex items-center gap-1 border-l-2 px-2 py-0.5 text-[10px] font-semibold {SCHEDULE_COLOR_STYLES[
                                                 item.color
                                             ]}"
                                         >
@@ -2712,7 +2712,7 @@
                                                                             .currentTarget
                                                                             .value,
                                                                     )}
-                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                                class="w-[72px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                                             />
                                                             <span
                                                                 class="text-[#6c757d]"
@@ -2731,7 +2731,7 @@
                                                                             .currentTarget
                                                                             .value,
                                                                     )}
-                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                                class="w-[72px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                                             />
                                                         </div>
                                                     </td>
@@ -2750,7 +2750,7 @@
                                                                         .currentTarget
                                                                         .value,
                                                                 )}
-                                                            class="w-full rounded-[2px] border border-transparent bg-transparent px-2 py-0.5 text-center text-[10.5px] font-semibold italic uppercase text-[#008784] focus:border-[#00A09D] focus:bg-white focus:outline-none dark:text-teal-400 dark:focus:bg-neutral-900"
+                                                            class="w-full border border-transparent bg-transparent px-2 py-0.5 text-center text-[10.5px] font-semibold italic uppercase text-[#008784] focus:border-[#00A09D] focus:bg-white focus:outline-none dark:text-teal-400 dark:focus:bg-neutral-900"
                                                         />
                                                     </td>
                                                     <td
@@ -2763,7 +2763,7 @@
                                                                     sIdx,
                                                                 )}
                                                             title="Eliminar bloque"
-                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                            class="inline-flex items-center justify-center p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                         >
                                                             <Trash2
                                                                 class="h-3.5 w-3.5"
@@ -2791,7 +2791,7 @@
                                                                             .currentTarget
                                                                             .value,
                                                                     )}
-                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                                class="w-[72px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                                             />
                                                             <span
                                                                 class="text-[#6c757d]"
@@ -2810,7 +2810,7 @@
                                                                             .currentTarget
                                                                             .value,
                                                                     )}
-                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                                class="w-[72px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                                             />
                                                         </div>
                                                     </td>
@@ -2826,7 +2826,7 @@
                                                                         cIdx,
                                                                     )}
                                                                 title="Clic para editar curso y docente"
-                                                                class="block w-full rounded-[3px] px-2 py-1.5 text-left transition {cell.area.trim() !==
+                                                                class="block w-full px-2 py-1.5 text-left transition {cell.area.trim() !==
                                                                 ''
                                                                     ? `border-l-[3px] hover:brightness-95 ${SCHEDULE_COLOR_STYLES[cell.color]}`
                                                                     : 'border border-dashed border-[#dee2e6] bg-[#fafbfc] text-[#868e96] hover:border-[#00A09D] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800/40 dark:hover:border-teal-600'}"
@@ -2863,7 +2863,7 @@
                                                                     sIdx,
                                                                 )}
                                                             title="Eliminar fila de horario"
-                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                            class="inline-flex items-center justify-center p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                         >
                                                             <Trash2
                                                                 class="h-3.5 w-3.5"
@@ -2878,7 +2878,7 @@
                             {:else}
                                 <div class="p-6">
                                     <div
-                                        class="rounded-[4px] border border-dashed border-[#ced4da] bg-[#f8f9fa] px-4 py-8 text-center dark:border-neutral-700 dark:bg-neutral-800/40"
+                                        class="border border-dashed border-[#ced4da] bg-[#f8f9fa] px-4 py-8 text-center dark:border-neutral-700 dark:bg-neutral-800/40"
                                     >
                                         <p
                                             class="text-xs font-semibold text-[#495057] dark:text-neutral-300"
@@ -2928,12 +2928,12 @@
                                     oninput={(e) =>
                                         (form.description =
                                             e.currentTarget.value.toUpperCase())}
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#ced4da] bg-white px-3 py-2 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#ced4da] bg-white px-3 py-2 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 ></textarea>
                             </div>
 
                             <div
-                                class="grid grid-cols-1 gap-2.5 rounded-[4px] border border-[#dee2e6] bg-[#f8f9fa] p-3 text-[11px] sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="grid grid-cols-1 gap-2.5 border border-[#dee2e6] bg-[#f8f9fa] p-3 text-[11px] sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <div>
                                     <span class="block text-[#6c757d]">
@@ -2989,7 +2989,7 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-student-modal-title"
-            class="flex max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[4px] border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+            class="flex max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
         >
             <!-- Modal Header -->
             <div
@@ -3008,7 +3008,7 @@
                     type="button"
                     onclick={closeAddStudentModal}
                     title="Cerrar"
-                    class="rounded-[3px] p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                    class="p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                 >
                     <X class="h-4 w-4" />
                 </button>
@@ -3030,7 +3030,7 @@
                             placeholder="BUSCAR POR APELLIDOS, NOMBRES, DNI O CÓDIGO..."
                             bind:value={modalSearchQuery}
                             oninput={() => (modalVisibleLimit = 60)}
-                            class="w-full rounded-[3px] border border-[#ced4da] bg-white py-1.5 pr-7 pl-8 text-[11px] uppercase text-[#212529] placeholder:text-[#868e96] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:placeholder:text-neutral-400"
+                            class="w-full border border-[#ced4da] bg-white py-1.5 pr-7 pl-8 text-[11px] uppercase text-[#212529] placeholder:text-[#868e96] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:placeholder:text-neutral-400"
                         />
                         {#if modalSearchQuery.trim() !== ''}
                             <button
@@ -3040,7 +3040,7 @@
                                     modalVisibleLimit = 60;
                                 }}
                                 title="Limpiar búsqueda"
-                                class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-[2px] p-0.5 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                                class="absolute top-1/2 right-1.5 -translate-y-1/2 p-0.5 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                             >
                                 <X class="h-3 w-3" />
                             </button>
@@ -3050,7 +3050,7 @@
                     <div
                         role="group"
                         aria-label="Filtrar estudiantes por asignación de aula"
-                        class="inline-flex overflow-hidden rounded-[3px] border border-[#ced4da] text-[11px] font-semibold dark:border-neutral-700"
+                        class="inline-flex overflow-hidden border border-[#ced4da] text-[11px] font-semibold dark:border-neutral-700"
                     >
                         <button
                             type="button"
@@ -3079,7 +3079,7 @@
 
                 <Link
                     href={toUrl(institutionalRoutes.students.create())}
-                    class="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[#ced4da] bg-[#f8f9fa] px-2.5 py-1 text-[11px] font-semibold text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                    class="inline-flex shrink-0 items-center gap-1 border border-[#ced4da] bg-[#f8f9fa] px-2.5 py-1 text-[11px] font-semibold text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                 >
                     <ExternalLink class="h-3 w-3" />
                     <span>NUEVO ESTUDIANTE</span>
@@ -3145,7 +3145,7 @@
                                         onchange={() =>
                                             toggleModalStudent(st.id)}
                                         aria-label="Seleccionar {st.last_name}, {st.first_name}"
-                                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                        class="h-3.5 w-3.5 border-[#ced4da] accent-[#714B67]"
                                     />
                                 </td>
                                 <td class="px-2 py-1.5 text-center">
@@ -3153,12 +3153,12 @@
                                         <img
                                             src={st.photo_url}
                                             alt="{st.last_name}, {st.first_name}"
-                                            class="mx-auto h-7 w-7 rounded-full border border-[#dee2e6] object-cover dark:border-neutral-700"
+                                            class="mx-auto h-7 w-7 border border-[#dee2e6] object-cover dark:border-neutral-700"
                                         />
                                     {:else}
                                         <span
                                             aria-hidden="true"
-                                            class="mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#dee2e6] bg-[#f1f3f5] text-[10px] font-bold text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                            class="mx-auto inline-flex h-7 w-7 items-center justify-center border border-[#dee2e6] bg-[#f1f3f5] text-[10px] font-bold text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                         >
                                             {(
                                                 st.last_name?.[0] ?? ''
@@ -3193,13 +3193,13 @@
                                     {#if st.current_classroom_label}
                                         <span
                                             title="Se trasladará desde esta sección al guardar"
-                                            class="inline-flex items-center rounded-[3px] bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                            class="inline-flex items-center bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                                         >
                                             {st.current_classroom_label}
                                         </span>
                                     {:else}
                                         <span
-                                            class="inline-flex items-center rounded-[3px] bg-[#e6f6f5] px-2 py-0.5 text-[10px] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300"
+                                            class="inline-flex items-center bg-[#e6f6f5] px-2 py-0.5 text-[10px] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300"
                                         >
                                             SIN AULA ASIGNADA
                                         </span>
@@ -3216,7 +3216,7 @@
                                         title={vacancies === 0
                                             ? 'Aforo completo'
                                             : 'Asignar estudiante a esta sección'}
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#b3e5e4] bg-[#e6f6f5] px-2 py-1 text-[10.5px] font-semibold whitespace-nowrap uppercase text-[#007a78] transition hover:bg-[#d2efee] disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                        class="inline-flex items-center gap-1 border border-[#b3e5e4] bg-[#e6f6f5] px-2 py-1 text-[10.5px] font-semibold whitespace-nowrap uppercase text-[#007a78] transition hover:bg-[#d2efee] disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                                     >
                                         + ASIGNAR
                                     </button>
@@ -3265,7 +3265,7 @@
                                         type="button"
                                         onclick={() =>
                                             (modalVisibleLimit += 60)}
-                                        class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#ced4da] bg-white px-3 py-1 text-[11px] font-semibold text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                        class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-3 py-1 text-[11px] font-semibold text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                                     >
                                         MOSTRAR MÁS ({visibleSelectableStudents.length}
                                         DE {selectableStudents.length})
@@ -3307,7 +3307,7 @@
                     <button
                         type="button"
                         onclick={closeAddStudentModal}
-                        class="rounded-[4px] border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                     >
                         CANCELAR
                     </button>
@@ -3315,7 +3315,7 @@
                         type="button"
                         onclick={confirmAddStudents}
                         disabled={modalSelectedIds.length === 0}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-4 py-1.5 text-xs font-bold uppercase text-white shadow-xs transition hover:bg-[#5d3d54] disabled:cursor-not-allowed disabled:opacity-50"
+                        class="inline-flex items-center gap-1.5 bg-[#714B67] px-4 py-1.5 text-xs font-bold uppercase text-white shadow-xs transition hover:bg-[#5d3d54] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <CirclePlus class="h-3.5 w-3.5" />
                         <span>
@@ -3341,7 +3341,7 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="schedule-cell-modal-title"
-            class="flex w-full max-w-lg flex-col overflow-hidden rounded-[4px] border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+            class="flex w-full max-w-lg flex-col overflow-hidden border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
         >
             <div
                 class="flex items-center justify-between gap-2 border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-800/80"
@@ -3366,7 +3366,7 @@
                     type="button"
                     onclick={closeCellEditor}
                     title="Cerrar"
-                    class="rounded-[3px] p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                    class="p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                 >
                     <X class="h-4 w-4" />
                 </button>
@@ -3391,7 +3391,7 @@
                                     }
                                     cellDraftColor = preset.color;
                                 }}
-                                class="rounded-[3px] border-l-2 px-2 py-1 text-[10px] font-semibold transition hover:brightness-95 {SCHEDULE_COLOR_STYLES[
+                                class="border-l-2 px-2 py-1 text-[10px] font-semibold transition hover:brightness-95 {SCHEDULE_COLOR_STYLES[
                                     preset.color
                                 ]}"
                             >
@@ -3418,7 +3418,7 @@
                         oninput={(e) =>
                             (cellDraftArea =
                                 e.currentTarget.value.toUpperCase())}
-                        class="mt-1 w-full rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                        class="mt-1 w-full border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                     />
                 </div>
 
@@ -3453,7 +3453,7 @@
                         oninput={(e) =>
                             (cellDraftTeacher =
                                 e.currentTarget.value.toUpperCase())}
-                        class="mt-1 w-full rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                        class="mt-1 w-full border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                     />
                 </div>
 
@@ -3469,13 +3469,13 @@
                             <button
                                 type="button"
                                 onclick={() => (cellDraftColor = opt.value)}
-                                class="inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-1 text-[10px] font-semibold transition {cellDraftColor ===
+                                class="inline-flex items-center gap-1.5 border px-2 py-1 text-[10px] font-semibold transition {cellDraftColor ===
                                 opt.value
                                     ? 'border-[#714B67] bg-[#f4eff3] text-[#4a2e43] ring-1 ring-[#714B67] dark:border-purple-400 dark:bg-purple-950/50 dark:text-purple-200'
                                     : 'border-[#ced4da] bg-white text-[#495057] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}"
                             >
                                 <span
-                                    class="h-2.5 w-2.5 rounded-full {opt.swatch}"
+                                    class="h-2.5 w-2.5 {opt.swatch}"
                                 ></span>
                                 <span>{opt.label}</span>
                             </button>
@@ -3489,7 +3489,7 @@
                     <input
                         type="checkbox"
                         bind:checked={cellApplyEntireRow}
-                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                        class="h-3.5 w-3.5 border-[#ced4da] accent-[#714B67]"
                     />
                     <span>APLICAR A TODA LA FILA (LUNES A VIERNES)</span>
                 </label>
@@ -3501,7 +3501,7 @@
                 <button
                     type="button"
                     onclick={clearEditingCell}
-                    class="inline-flex items-center gap-1 rounded-[4px] border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                    class="inline-flex items-center gap-1 border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
                 >
                     <Trash2 class="h-3.5 w-3.5" />
                     <span>VACIAR</span>
@@ -3511,14 +3511,14 @@
                     <button
                         type="button"
                         onclick={closeCellEditor}
-                        class="rounded-[4px] border border-[#ced4da] bg-white px-3 py-1.5 text-[11px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="border border-[#ced4da] bg-white px-3 py-1.5 text-[11px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         CANCELAR
                     </button>
                     <button
                         type="button"
                         onclick={saveCellEditor}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-[11px] font-bold uppercase text-white transition hover:bg-[#5d3d54]"
+                        class="inline-flex items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-[11px] font-bold uppercase text-white transition hover:bg-[#5d3d54]"
                     >
                         <Save class="h-3.5 w-3.5" />
                         <span>APLICAR</span>

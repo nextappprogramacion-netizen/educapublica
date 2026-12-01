@@ -472,7 +472,7 @@
                 <button
                     type="button"
                     onclick={() => openCreate()}
-                    class="inline-flex items-center gap-1.5 rounded-[3px] bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54]"
+                    class="inline-flex items-center gap-1.5 bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54]"
                 >
                     <Plus class="h-3.5 w-3.5 stroke-[2.5]" />
                     <span>Crear</span>
@@ -480,7 +480,7 @@
 
                 <Link
                     href={toUrl(studentsRoutes.import.index())}
-                    class="inline-flex items-center rounded-[3px] border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="inline-flex items-center border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Importar
                 </Link>
@@ -491,7 +491,7 @@
                         type="button"
                         aria-expanded={showActionMenu}
                         onclick={() => (showActionMenu = !showActionMenu)}
-                        class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs font-medium text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs font-medium text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Settings class="h-3.5 w-3.5 text-[#6c757d]" />
                         <span>Acción</span>
@@ -568,7 +568,7 @@
             <!-- Search, Filter, Counter & View Switcher -->
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <div
-                    class="flex min-h-[30px] items-center gap-1 rounded-[3px] border border-[#ced4da] bg-[#fbfcfd] px-2 py-0.5 focus-within:border-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800"
+                    class="flex min-h-[30px] items-center gap-1 border border-[#ced4da] bg-[#fbfcfd] px-2 py-0.5 focus-within:border-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     {#if selectedLevelObj}
                         <span
@@ -606,7 +606,7 @@
                         const v = (e.currentTarget as HTMLSelectElement).value;
                         selectedLevelId = v ? Number(v) : null;
                     }}
-                    class="rounded-[3px] border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#495057] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#495057] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     <option value="">Nivel: Todos</option>
                     {#each hierarchy as lvl (lvl.id)}
@@ -622,7 +622,7 @@
                         / {totalGradesCount}
                     </span>
                     <div
-                        class="inline-flex overflow-hidden rounded-[3px] border border-[#ced4da] dark:border-neutral-700"
+                        class="inline-flex overflow-hidden border border-[#ced4da] dark:border-neutral-700"
                     >
                         <button
                             type="button"
@@ -644,7 +644,7 @@
                 </div>
 
                 <div
-                    class="inline-flex overflow-hidden rounded-[3px] border border-[#ced4da] dark:border-neutral-700"
+                    class="inline-flex overflow-hidden border border-[#ced4da] dark:border-neutral-700"
                 >
                     <button
                         type="button"
@@ -798,7 +798,7 @@
                                         aria-label="Seleccionar todos los grados visibles"
                                         checked={allVisibleSelected}
                                         onchange={toggleSelectAllVisible}
-                                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                        class="h-3.5 w-3.5 border-[#ced4da] accent-[#714B67]"
                                     />
                                 </th>
                                 <th scope="col" class="px-3 py-2.5">
@@ -854,7 +854,7 @@
                                                     toggleSelectGrade(
                                                         row.grade.id,
                                                     )}
-                                                class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                                class="h-3.5 w-3.5 border-[#ced4da] accent-[#714B67]"
                                             />
                                         </td>
                                         <th

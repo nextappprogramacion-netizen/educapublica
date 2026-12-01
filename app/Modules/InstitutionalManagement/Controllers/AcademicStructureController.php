@@ -132,9 +132,26 @@ class AcademicStructureController extends Controller
 
         $targetYear = $this->resolveTargetSchoolYear();
         $institution = Institution::current();
+        $teachers = Teacher::query()
+            ->where('status', '!=', 'INACTIVE')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get([
+                'id',
+                'code',
+                'document_number',
+                'title',
+                'first_name',
+                'last_name',
+                'specialty',
+                'email',
+                'educational_level_id',
+                'status',
+            ]);
 
         return Inertia::render('institutional/structure/Levels', [
             ...$this->sharedStructurePayload(),
+            'teachers' => $teachers,
             'currentSchoolYear' => $targetYear ? [
                 'id' => $targetYear->id,
                 'name' => mb_strtoupper((string) $targetYear->name, 'UTF-8'),
@@ -150,6 +167,16 @@ class AcademicStructureController extends Controller
     }
 
     /**
+     * Physical rooms independent view.
+     */
+    public function rooms(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Rooms', $this->sharedStructurePayload());
+    }
+
+    /**
      * School shifts independent view.
      */
     public function shifts(): Response
@@ -157,47 +184,6 @@ class AcademicStructureController extends Controller
         Gate::authorize('view', Institution::class);
 
         return Inertia::render('institutional/structure/Shifts', $this->sharedStructurePayload());
-    }
-
-    /**
-     * Tutor assignments independent view.
-     */
-    public function tutors(): Response
-    {
-        Gate::authorize('view', Institution::class);
-
-        $targetYear = $this->resolveTargetSchoolYear();
-
-        $teachers = Teacher::query()
-            ->where('status', '!=', 'INACTIVE')
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get([
-                'id',
-                'code',
-                'document_number',
-                'title',
-                'first_name',
-                'last_name',
-                'specialty',
-                'tutor_classroom_id',
-                'educational_level_id',
-                'school_shift_id',
-                'photo_path',
-                'profile_data',
-            ]);
-
-        return Inertia::render('institutional/structure/Tutors', [
-            ...$this->sharedStructurePayload(),
-            'currentSchoolYear' => $targetYear ? [
-                'id' => $targetYear->id,
-                'name' => mb_strtoupper((string) $targetYear->name, 'UTF-8'),
-                'status' => $targetYear->status instanceof BackedEnum
-                    ? (string) $targetYear->status->value
-                    : (string) $targetYear->status,
-            ] : null,
-            'teachers' => $teachers,
-        ]);
     }
 
     /**
@@ -835,13 +821,21 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
-        $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
+        $this->uppercaseRequestFields($request, ['name', 'code', 'description', 'coordinator_name']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', 'unique:educational_levels,name'],
             'code' => ['required', 'string', 'max:20', 'unique:educational_levels,code'],
             'description' => ['nullable', 'string', 'max:255'],
+            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+            'coordinator_name' => ['nullable', 'string', 'max:150'],
+            'coordinator_email' => ['nullable', 'email', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'name.unique' => 'Ya existe un nivel educativo con ese nombre.',
+            'code.unique' => 'Ya existe un nivel educativo con ese código.',
+            'coordinator_teacher_id.exists' => 'El docente seleccionado como coordinador no es válido.',
+            'coordinator_email.email' => 'El correo del director(a) / coordinador(a) no tiene un formato válido.',
         ]);
 
         $this->service->createLevel($validated, $request->user());
@@ -856,13 +850,21 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
-        $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
+        $this->uppercaseRequestFields($request, ['name', 'code', 'description', 'coordinator_name']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', Rule::unique('educational_levels', 'name')->ignore($educationalLevel->id)],
             'code' => ['required', 'string', 'max:20', Rule::unique('educational_levels', 'code')->ignore($educationalLevel->id)],
             'description' => ['nullable', 'string', 'max:255'],
+            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+            'coordinator_name' => ['nullable', 'string', 'max:150'],
+            'coordinator_email' => ['nullable', 'email', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'name.unique' => 'Ya existe un nivel educativo con ese nombre.',
+            'code.unique' => 'Ya existe un nivel educativo con ese código.',
+            'coordinator_teacher_id.exists' => 'El docente seleccionado como coordinador no es válido.',
+            'coordinator_email.email' => 'El correo del director(a) / coordinador(a) no tiene un formato válido.',
         ]);
 
         try {

@@ -467,9 +467,9 @@
         <!-- Top tiny process badge -->
         <div class="mb-2 flex items-center gap-2">
             <span
-                class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#e5e7eb] bg-[#f8fafc] px-2 py-0.5 text-[10.5px] font-medium text-[#475569] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                class="inline-flex items-center gap-1.5 border border-[#e5e7eb] bg-[#f8fafc] px-2 py-0.5 text-[10.5px] font-medium text-[#475569] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
             >
-                <span class="h-1.5 w-1.5 rounded-full bg-[#00A09D]"></span>
+                <span class="h-1.5 w-1.5 bg-[#00A09D]"></span>
                 <span>
                     Año Lectivo {selectedYearName} · Proceso Regular ·
                     {institutionName}
@@ -491,7 +491,7 @@
                         </h1>
                     </div>
                     <span
-                        class="mt-0.5 inline-flex items-center rounded-[3px] bg-[#7ceae3]/60 px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-[#0f766e] uppercase dark:bg-teal-950/70 dark:text-teal-300"
+                        class="mt-0.5 inline-flex items-center bg-[#7ceae3]/60 px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-[#0f766e] uppercase dark:bg-teal-950/70 dark:text-teal-300"
                     >
                         Proceso Abierto {selectedYearName} · R.V.M.
                         094-2020-MINEDU
@@ -502,7 +502,7 @@
                     {#if canManage}
                         <Link
                             href={institutionalRoutes.enrollments.create()}
-                            class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55]"
+                            class="inline-flex items-center gap-1.5 bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55]"
                         >
                             <UserPlus class="h-3.5 w-3.5" />
                             <span>Inscribir / Matricular</span>
@@ -512,7 +512,7 @@
                     <button
                         type="button"
                         onclick={refreshList}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <ShieldCheck class="h-3.5 w-3.5 text-[#00A09D]" />
                         <span>Validar Lote SIAGIE</span>
@@ -523,7 +523,7 @@
                         <button
                             type="button"
                             onclick={() => (showActionMenu = !showActionMenu)}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <Settings class="h-3.5 w-3.5 text-[#6b7280]" />
                             <span>Acción</span>
@@ -540,7 +540,7 @@
                             ></button>
                             <div
                                 role="menu"
-                                class="absolute left-0 z-30 mt-1 w-56 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                                class="absolute left-0 z-30 mt-1 w-56 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                             >
                                 <button
                                     type="button"
@@ -607,7 +607,7 @@
                     <button
                         type="button"
                         onclick={() => window.print()}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Printer class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Imprimir FUM Masiva</span>
@@ -618,7 +618,7 @@
             <!-- Right: Facet Search Bar + Pager + 4-Icon View Switcher -->
             <div class="flex flex-1 flex-wrap items-center justify-end gap-2.5">
                 <div
-                    class="flex min-w-[260px] max-w-lg flex-1 items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
+                    class="flex min-w-[260px] max-w-lg flex-1 items-center gap-1.5 border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
                 >
                     <Search
                         aria-hidden="true"
@@ -628,7 +628,7 @@
                     <div class="flex flex-wrap items-center gap-1">
                         {#if selectedYearName}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] border border-[#d1d5db] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                                class="inline-flex items-center gap-1 border border-[#d1d5db] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
                             >
                                 <span>Año: {selectedYearName}</span>
                             </span>
@@ -636,7 +636,7 @@
 
                         {#if activeStatusChip}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] border border-[#d1d5db] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                                class="inline-flex items-center gap-1 border border-[#d1d5db] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
                             >
                                 <span>
                                     Estado: {getStatusChipLabel(
@@ -671,7 +671,7 @@
                         type="button"
                         onclick={() => (showAddFilterMenu = !showAddFilterMenu)}
                         title="Opciones de filtro"
-                        class="shrink-0 rounded-[2px] p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
+                        class="shrink-0 p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
                     >
                         <SlidersHorizontal class="h-3.5 w-3.5" />
                     </button>
@@ -685,7 +685,7 @@
                         {rangeStart}-{rangeEnd} de {filteredEnrollments.length}
                     </span>
                     <div
-                        class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                        class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                     >
                         <button
                             type="button"
@@ -716,7 +716,7 @@
 
                 <!-- 4-Icon View Switcher -->
                 <div
-                    class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                    class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     <button
                         type="button"
@@ -777,7 +777,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
+                    class="px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
                     'all'
                         ? 'bg-[#714B67] text-white'
                         : 'border border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -804,7 +804,7 @@
                             }
                             currentPage = 1;
                         }}
-                        class="rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
+                        class="border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
                             'level' && selectedLevelId === lvl.id
                             ? 'border-[#714B67] bg-[#f4edf2] font-semibold text-[#714B67] dark:border-purple-600 dark:bg-purple-950/50 dark:text-purple-200'
                             : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -823,7 +823,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
                     'pending_docs'
                         ? 'border-[#b91c1c] bg-[#b91c1c] text-white'
                         : 'border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c] hover:bg-[#fee2e2] dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}"
@@ -842,7 +842,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
                     'validated'
                         ? 'border-[#00A09D] bg-[#00A09D] text-white'
                         : 'border-[#99f6e4] bg-[#e6f6f5] text-[#0f766e] hover:bg-[#ccf0ec] dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300'}"
@@ -860,7 +860,7 @@
                     <button
                         type="button"
                         onclick={() => (showAddFilterMenu = !showAddFilterMenu)}
-                        class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Filter class="h-3 w-3 text-[#6b7280]" />
                         <span>Añadir Filtro</span>
@@ -875,7 +875,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute right-0 z-30 mt-1 w-60 rounded-[4px] border border-[#d1d5db] bg-white py-1.5 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-60 border border-[#d1d5db] bg-white py-1.5 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <div
                                 class="px-3 py-1 text-[10px] font-bold text-[#9ca3af] uppercase"
@@ -978,7 +978,7 @@
                     <button
                         type="button"
                         onclick={() => (showGroupByMenu = !showGroupByMenu)}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Layers class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Agrupar por: {groupByLabels[groupBy]}</span>
@@ -994,7 +994,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute right-0 z-30 mt-1 w-48 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-48 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#each [['none', 'Sin agrupar'], ['level', 'Nivel / Grado'], ['classroom', 'Grado y Sección'], ['status', 'Estado Matrícula'], ['shift', 'Turno']] as [val, label] (val)}
                                 <button
@@ -1024,7 +1024,7 @@
                         onlyFavorites = !onlyFavorites;
                         currentPage = 1;
                     }}
-                    class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
+                    class="inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
                         ? 'border-amber-400 bg-amber-50 font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
                         : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
                 >
@@ -1065,7 +1065,7 @@
         >
             <!-- Card 1: Total Matriculados -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1090,7 +1090,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#714B67] text-white"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#714B67] text-white"
                     >
                         <GraduationCap class="h-4 w-4" />
                     </span>
@@ -1108,10 +1108,10 @@
                         </span>
                     </div>
                     <div
-                        class="h-1.5 w-full overflow-hidden rounded-full bg-[#eceef5] dark:bg-neutral-800"
+                        class="h-1.5 w-full overflow-hidden bg-[#eceef5] dark:bg-neutral-800"
                     >
                         <div
-                            class="h-full rounded-full bg-[#714B67]"
+                            class="h-full bg-[#714B67]"
                             style="width: {Math.min(
                                 100,
                                 effectiveStats.occupancy_pct,
@@ -1132,7 +1132,7 @@
 
             <!-- Card 2: Estado Expedientes -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1155,7 +1155,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#006D6B] text-white"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#006D6B] text-white"
                     >
                         <FileCheck2 class="h-4 w-4" />
                     </span>
@@ -1164,17 +1164,17 @@
                 <div class="mt-2.5 space-y-1.5">
                     <div class="flex flex-wrap items-center gap-1 text-[10.5px]">
                         <span
-                            class="rounded-[3px] bg-[#7ceae3]/70 px-1.5 py-0.5 font-semibold text-[#0f766e]"
+                            class="bg-[#7ceae3]/70 px-1.5 py-0.5 font-semibold text-[#0f766e]"
                         >
                             {effectiveStats.official_count} Confirmados
                         </span>
                         <span
-                            class="rounded-[3px] bg-[#fef3c7] px-1.5 py-0.5 font-semibold text-[#92400e]"
+                            class="bg-[#fef3c7] px-1.5 py-0.5 font-semibold text-[#92400e]"
                         >
                             {effectiveStats.pending_docs_count} Revisión
                         </span>
                         <span
-                            class="rounded-[3px] bg-[#eef2f6] px-1.5 py-0.5 font-semibold text-[#475569]"
+                            class="bg-[#eef2f6] px-1.5 py-0.5 font-semibold text-[#475569]"
                         >
                             {effectiveStats.other_count} Otros
                         </span>
@@ -1193,7 +1193,7 @@
 
             <!-- Card 3: Homologación SIAGIE -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1216,7 +1216,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#006D6B] text-white"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#006D6B] text-white"
                     >
                         <ShieldCheck class="h-4 w-4" />
                     </span>
@@ -1224,7 +1224,7 @@
 
                 <div class="mt-2.5 space-y-1.5">
                     <div
-                        class="flex items-center gap-1.5 rounded-[4px] bg-[#d1f5f0]/80 px-2 py-1 text-[10.5px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                        class="flex items-center gap-1.5 bg-[#d1f5f0]/80 px-2 py-1 text-[10.5px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                     >
                         <ShieldCheck class="h-3 w-3 shrink-0" />
                         <span>Interconexión Web Service MINEDU Conforme</span>
@@ -1238,7 +1238,7 @@
 
             <!-- Card 4: Cobertura de Aulas -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1261,7 +1261,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <Building2 class="h-4 w-4" />
                     </span>
@@ -1283,10 +1283,10 @@
                         </span>
                     </div>
                     <div
-                        class="h-1.5 w-full overflow-hidden rounded-full bg-[#eceef5] dark:bg-neutral-800"
+                        class="h-1.5 w-full overflow-hidden bg-[#eceef5] dark:bg-neutral-800"
                     >
                         <div
-                            class="h-full rounded-full bg-[#006D6B]"
+                            class="h-full bg-[#006D6B]"
                             style="width: {effectiveStats.total_classrooms > 0
                                 ? Math.min(
                                       100,
@@ -1310,7 +1310,7 @@
         <!-- Main View Area -->
         {#if viewMode === 'list'}
             <div
-                class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[6px] border border-[#dde1ea] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#dde1ea] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="min-h-0 flex-1 overflow-auto">
                     <table
@@ -1329,7 +1329,7 @@
                                         checked={allVisibleSelected}
                                         onchange={toggleSelectAll}
                                         aria-label="Seleccionar todos"
-                                        class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                        class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                     />
                                 </th>
                                 <th scope="col" class="w-32 px-2.5 py-2.5">
@@ -1405,7 +1405,7 @@
                                                 onchange={() =>
                                                     toggleRowSelect(item.id)}
                                                 aria-label="Seleccionar {item.student.last_name}"
-                                                class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                                class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                             />
                                         </td>
 
@@ -1431,12 +1431,12 @@
                                                             failedPhotoIds.add(
                                                                 item.student.id,
                                                             )}
-                                                        class="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#e2e8f0]"
+                                                        class="h-8 w-8 shrink-0 object-cover ring-1 ring-[#e2e8f0]"
                                                     />
                                                 {:else}
                                                     <span
                                                         aria-hidden="true"
-                                                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold {getAvatarPalette(
+                                                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[10.5px] font-bold {getAvatarPalette(
                                                             item,
                                                         )}"
                                                     >
@@ -1533,7 +1533,7 @@
                                         <td class="px-2.5 py-2.5">
                                             {#if lvl}
                                                 <span
-                                                    class="inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
+                                                    class="inline-flex items-center border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
                                                         lvl.code,
                                                         lvl.name,
                                                     )}"
@@ -1573,7 +1573,7 @@
                                                     class="inline-flex items-center gap-1.5 font-medium text-[#0f766e] dark:text-teal-300"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                                        class="h-1.5 w-1.5 bg-[#14b8a6]"
                                                     ></span>
                                                     <span>
                                                         Continuidad Regular
@@ -1584,7 +1584,7 @@
                                                     class="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-amber-500"
+                                                        class="h-1.5 w-1.5 bg-amber-500"
                                                     ></span>
                                                     <span>Traslado</span>
                                                 </span>
@@ -1593,7 +1593,7 @@
                                                     class="inline-flex items-center gap-1.5 font-medium text-rose-700 dark:text-rose-400"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-rose-500"
+                                                        class="h-1.5 w-1.5 bg-rose-500"
                                                     ></span>
                                                     <span>Retirado</span>
                                                 </span>
@@ -1647,10 +1647,10 @@
                                         <td class="px-2.5 py-2.5">
                                             {#if official}
                                                 <span
-                                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                                                    class="inline-flex items-center gap-1.5 bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                                        class="h-1.5 w-1.5 bg-[#14b8a6]"
                                                     ></span>
                                                     <span>
                                                         Matriculado Oficial
@@ -1658,10 +1658,10 @@
                                                 </span>
                                             {:else if item.status === 'ACTIVE'}
                                                 <span
-                                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
+                                                    class="inline-flex items-center gap-1.5 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"
+                                                        class="h-1.5 w-1.5 bg-[#f59e0b]"
                                                     ></span>
                                                     <span>
                                                         En Revisión Requisitos
@@ -1669,10 +1669,10 @@
                                                 </span>
                                             {:else}
                                                 <span
-                                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991b1b] dark:bg-rose-950/60 dark:text-rose-300"
+                                                    class="inline-flex items-center gap-1.5 bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991b1b] dark:bg-rose-950/60 dark:text-rose-300"
                                                 >
                                                     <span
-                                                        class="h-1.5 w-1.5 rounded-full bg-[#ef4444]"
+                                                        class="h-1.5 w-1.5 bg-[#ef4444]"
                                                     ></span>
                                                     <span>
                                                         {getStatusChipLabel(
@@ -1714,7 +1714,7 @@
                                                         },
                                                     )}
                                                     title="Ver ficha de matrícula"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                                    class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                                 >
                                                     <Eye class="h-3.5 w-3.5" />
                                                 </Link>
@@ -1726,7 +1726,7 @@
                                                         },
                                                     )}
                                                     title="Editar estudiante"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#00A09D] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                                    class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#00A09D] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                                 >
                                                     <Pencil
                                                         class="h-3.5 w-3.5"
@@ -1772,7 +1772,7 @@
                             type="button"
                             onclick={refreshList}
                             disabled={isRefreshing}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <RefreshCw
                                 class="h-3 w-3 {isRefreshing
@@ -1784,7 +1784,7 @@
                         <button
                             type="button"
                             onclick={exportExcel}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <Download class="h-3 w-3 text-[#00A09D]" />
                             <span>Exportar Excel (XLSX)</span>
@@ -1792,7 +1792,7 @@
                         <button
                             type="button"
                             onclick={() => window.print()}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <Printer class="h-3 w-3 text-[#714B67]" />
                             <span>Padrón Oficial PDF</span>
@@ -1807,7 +1807,7 @@
                 {#each paginatedEnrollments as item (item.id)}
                     {@const official = isEnrollmentOfficial(item)}
                     <div
-                        class="flex flex-col justify-between rounded-[6px] border border-[#dde1ea] border-l-[3px] {official
+                        class="flex flex-col justify-between border border-[#dde1ea] border-l-[3px] {official
                             ? 'border-l-[#00A09D]'
                             : 'border-l-amber-500'} bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                     >
@@ -1818,11 +1818,11 @@
                                     alt={item.student.full_name}
                                     onerror={() =>
                                         failedPhotoIds.add(item.student.id)}
-                                    class="h-9 w-9 shrink-0 rounded-full object-cover"
+                                    class="h-9 w-9 shrink-0 object-cover"
                                 />
                             {:else}
                                 <span
-                                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold {getAvatarPalette(
+                                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center text-xs font-bold {getAvatarPalette(
                                         item,
                                     )}"
                                 >
@@ -1860,7 +1860,7 @@
                                     : 'Sin aula'}
                             </span>
                             <span
-                                class="rounded-full px-2 py-0.5 text-[10px] font-semibold {official
+                                class="px-2 py-0.5 text-[10px] font-semibold {official
                                     ? 'bg-[#d1f5f0] text-[#0f766e]'
                                     : 'bg-[#fef3c7] text-[#92400e]'}"
                             >
@@ -1883,7 +1883,7 @@
                               )
                             : 0}
                     <div
-                        class="rounded-[6px] border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                        class="border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                     >
                         <h3
                             class="text-sm font-bold text-[#111827] dark:text-white"
@@ -1901,10 +1901,10 @@
                             </span>
                         </div>
                         <div
-                            class="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#eceef5] dark:bg-neutral-800"
+                            class="mt-2 h-2 w-full overflow-hidden bg-[#eceef5] dark:bg-neutral-800"
                         >
                             <div
-                                class="h-full rounded-full bg-[#714B67]"
+                                class="h-full bg-[#714B67]"
                                 style="width: {Math.min(100, pct)}%"
                             ></div>
                         </div>
@@ -1918,7 +1918,7 @@
         {:else}
             <!-- Cronograma / Fechas de Matrícula -->
             <div
-                class="rounded-[6px] border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <h3 class="mb-3 text-sm font-bold text-[#111827] dark:text-white">
                     Últimos Expedientes Registrados ({selectedYearName})

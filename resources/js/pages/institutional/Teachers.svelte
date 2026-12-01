@@ -147,6 +147,21 @@
         return found ? formatDisplayCase(found.name) : '';
     }
 
+    function getTutorClassroomLabel(teacher: Teacher): string {
+        if (typeof teacher.tutor_classroom === 'string') {
+            const trimmed = teacher.tutor_classroom.trim();
+            if (trimmed !== '') return trimmed;
+        }
+        const rel = teacher.tutor_classroom_model;
+        if (rel) {
+            return (
+                rel.full_name?.trim() ||
+                `${rel.grade ?? ''} "${rel.section ?? ''}"`.trim()
+            );
+        }
+        return '';
+    }
+
     // Base set filtered by search bar chips (Status, Shift, SIAGIE) & search text
     const chipFilteredTeachers = $derived.by(() => {
         const term = normalizeText(searchQuery);
@@ -164,7 +179,7 @@
             if (onlyFavorites && !favoriteIds.has(t.id)) return false;
             if (!term) return true;
             const haystack = normalizeText(
-                `${t.title ?? ''} ${t.first_name} ${t.last_name} ${t.code} ${t.document_number ?? ''} ${t.specialty ?? ''} ${t.email ?? ''} ${t.tutor_classroom ?? ''} ${(t.assigned_sections ?? []).join(' ')}`,
+                `${t.title ?? ''} ${t.first_name} ${t.last_name} ${t.code} ${t.document_number ?? ''} ${t.specialty ?? ''} ${t.email ?? ''} ${getTutorClassroomLabel(t)} ${(t.assigned_sections ?? []).join(' ')}`,
             );
             return haystack.includes(term);
         });
@@ -182,7 +197,7 @@
                     (byLevel.get(t.educational_level_id) ?? 0) + 1,
                 );
             }
-            if (t.tutor_classroom && t.tutor_classroom.trim() !== '') {
+            if (getTutorClassroomLabel(t) !== '') {
                 tutors += 1;
             }
             if ((t.weekly_hours ?? 0) > (t.max_weekly_hours || 30)) {
@@ -207,9 +222,7 @@
                     return t.educational_level_id === selectedLevelId;
                 }
                 if (quickFilter === 'tutors') {
-                    return Boolean(
-                        t.tutor_classroom && t.tutor_classroom.trim() !== '',
-                    );
+                    return getTutorClassroomLabel(t) !== '';
                 }
                 if (quickFilter === 'overload') {
                     return (t.weekly_hours ?? 0) > (t.max_weekly_hours || 30);
@@ -294,7 +307,7 @@
             else if (lvlCode.includes('SEC')) sec += 1;
 
             if (t.specialty) areas.add(t.specialty.trim().toLowerCase());
-            if (t.tutor_classroom && t.tutor_classroom.trim() !== '') {
+            if (getTutorClassroomLabel(t) !== '') {
                 tutors += 1;
             }
             for (const secTag of t.assigned_sections ?? []) {
@@ -515,7 +528,7 @@
             t.document_number ?? '',
             formatDisplayCase(t.educational_level?.name),
             t.specialty ?? '',
-            t.tutor_classroom ?? '',
+            getTutorClassroomLabel(t),
             (t.assigned_sections ?? []).join(' '),
             t.weekly_hours,
             t.max_weekly_hours,
@@ -588,7 +601,7 @@
                 {#if canManage}
                     <Link
                         href={toUrl(institutionalRoutes.teachers.create())}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54]"
+                        class="inline-flex items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54]"
                     >
                         <Plus class="h-3.5 w-3.5 stroke-[2.5]" />
                         <span>Crear</span>
@@ -598,7 +611,7 @@
                 <button
                     type="button"
                     onclick={exportCsv}
-                    class="inline-flex items-center rounded-[4px] border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="inline-flex items-center border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Exportar
                 </button>
@@ -609,7 +622,7 @@
                         type="button"
                         aria-expanded={showActionMenu}
                         onclick={() => (showActionMenu = !showActionMenu)}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Settings class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Acción</span>
@@ -626,7 +639,7 @@
                         ></button>
                         <div
                             role="menu"
-                            class="absolute left-0 z-30 mt-1 w-52 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute left-0 z-30 mt-1 w-52 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <button
                                 type="button"
@@ -680,7 +693,7 @@
             <div class="flex flex-1 flex-wrap items-center justify-end gap-2.5">
                 <!-- Unified Facet Search Bar -->
                 <div
-                    class="flex min-w-[260px] max-w-md flex-1 items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
+                    class="flex min-w-[260px] max-w-md flex-1 items-center gap-1.5 border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
                 >
                     <Search
                         aria-hidden="true"
@@ -691,7 +704,7 @@
                     <div class="flex flex-wrap items-center gap-1">
                         {#if activeStatusChip}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#f5d0e6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#5b2147] dark:bg-purple-950/70 dark:text-purple-200"
+                                class="inline-flex items-center gap-1 bg-[#f5d0e6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#5b2147] dark:bg-purple-950/70 dark:text-purple-200"
                             >
                                 <span>Estado: {statusChipLabel}</span>
                                 <button
@@ -710,7 +723,7 @@
 
                         {#if activeShiftIdChip !== null}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#99f6e4] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#115e59] dark:bg-teal-950/70 dark:text-teal-200"
+                                class="inline-flex items-center gap-1 bg-[#99f6e4] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#115e59] dark:bg-teal-950/70 dark:text-teal-200"
                             >
                                 <span>
                                     Turno: {getShiftNameById(activeShiftIdChip)}
@@ -731,7 +744,7 @@
 
                         {#if activeSiagieChip}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#e0e7ff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#3730a3] dark:bg-indigo-950/70 dark:text-indigo-200"
+                                class="inline-flex items-center gap-1 bg-[#e0e7ff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#3730a3] dark:bg-indigo-950/70 dark:text-indigo-200"
                             >
                                 <span>
                                     SIAGIE: {getSiagieLabel(activeSiagieChip)}
@@ -764,7 +777,7 @@
                         type="button"
                         onclick={() => (showAddFilterMenu = !showAddFilterMenu)}
                         title="Opciones de filtro"
-                        class="shrink-0 rounded-[2px] p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
+                        class="shrink-0 p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
                     >
                         <SlidersHorizontal class="h-3.5 w-3.5" />
                     </button>
@@ -778,7 +791,7 @@
                         {rangeStart}-{rangeEnd} de {filteredTeachers.length}
                     </span>
                     <div
-                        class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                        class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                     >
                         <button
                             type="button"
@@ -809,7 +822,7 @@
 
                 <!-- 4-Icon View Switcher (Kanban, Lista, Carga, Resumen) -->
                 <div
-                    class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                    class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     <button
                         type="button"
@@ -882,7 +895,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
+                    class="px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
                     'all'
                         ? 'bg-[#714B67] text-white'
                         : 'border border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -898,7 +911,7 @@
                             selectedLevelId = lvl.id;
                             currentPage = 1;
                         }}
-                        class="rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
+                        class="border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
                             'level' && selectedLevelId === lvl.id
                             ? 'border-[#714B67] bg-[#f4edf2] font-semibold text-[#714B67] dark:border-purple-600 dark:bg-purple-950/50 dark:text-purple-200'
                             : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -917,7 +930,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-medium transition {quickFilter ===
                     'tutors'
                         ? 'border-[#00A09D] bg-[#e6f6f5] font-semibold text-[#007a78] dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
                         : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -934,7 +947,7 @@
                         selectedLevelId = null;
                         currentPage = 1;
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-semibold transition {quickFilter ===
                     'overload'
                         ? 'border-[#b91c1c] bg-[#b91c1c] text-white'
                         : 'border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c] hover:bg-[#fee2e2] dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}"
@@ -962,7 +975,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute left-0 z-30 mt-1 w-56 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute left-0 z-30 mt-1 w-56 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <div
                                 class="px-3 py-1 text-[10px] font-bold uppercase text-[#9ca3af]"
@@ -1066,7 +1079,7 @@
                     <button
                         type="button"
                         onclick={() => (showGroupByMenu = !showGroupByMenu)}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Layers class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Agrupar por: {groupByLabel}</span>
@@ -1082,7 +1095,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute right-0 z-30 mt-1 w-48 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-48 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#each [['none', 'Sin agrupar'], ['level', 'Nivel Educativo'], ['specialty', 'Especialidad'], ['shift', 'Turno'], ['siagie', 'SIAGIE / UGEL']] as [val, label] (val)}
                                 <button
@@ -1112,7 +1125,7 @@
                         onlyFavorites = !onlyFavorites;
                         currentPage = 1;
                     }}
-                    class="inline-flex items-center gap-1 rounded-[4px] border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
+                    class="inline-flex items-center gap-1 border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
                         ? 'border-amber-400 bg-amber-50 font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
                         : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
                 >
@@ -1145,7 +1158,7 @@
                                     checked={allVisibleSelected}
                                     onchange={toggleSelectAll}
                                     aria-label="Seleccionar todos"
-                                    class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                    class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                 />
                             </th>
                             <th scope="col" class="w-28 px-2.5 py-2.5">
@@ -1234,7 +1247,7 @@
                                             onchange={() =>
                                                 toggleRowSelect(teacher.id)}
                                             aria-label="Seleccionar {teacher.first_name} {teacher.last_name}"
-                                            class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                            class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                         />
                                     </td>
 
@@ -1256,12 +1269,12 @@
                                                         failedPhotoIds.add(
                                                             teacher.id,
                                                         )}
-                                                    class="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#dde1ea] dark:ring-neutral-700"
+                                                    class="h-8 w-8 shrink-0 object-cover ring-1 ring-[#dde1ea] dark:ring-neutral-700"
                                                 />
                                             {:else}
                                                 <span
                                                     aria-hidden="true"
-                                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold {getAvatarStyle(
+                                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[10.5px] font-bold {getAvatarStyle(
                                                         teacher,
                                                     )}"
                                                 >
@@ -1343,7 +1356,7 @@
                                     <td class="px-2.5 py-2.5">
                                         {#if teacher.educational_level}
                                             <span
-                                                class="inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
+                                                class="inline-flex items-center border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
                                                     teacher.educational_level
                                                         .code,
                                                 )}"
@@ -1362,7 +1375,7 @@
                                     <td class="px-2.5 py-2.5">
                                         {#if teacher.specialty}
                                             <span
-                                                class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-[11px] font-medium leading-snug {getSpecialtyPillClass(
+                                                class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium leading-snug {getSpecialtyPillClass(
                                                     teacher.specialty,
                                                 )}"
                                             >
@@ -1375,15 +1388,15 @@
 
                                     <!-- Tutoría Asignada -->
                                     <td class="px-2.5 py-2.5">
-                                        {#if teacher.tutor_classroom}
+                                        {#if getTutorClassroomLabel(teacher)}
                                             <span
-                                                class="inline-flex items-center gap-1 rounded-[5px] bg-[#8be9f5]/80 px-2 py-1 text-[11px] font-semibold leading-tight text-[#0c4a6e] dark:bg-cyan-900/60 dark:text-cyan-100"
+                                                class="inline-flex items-center gap-1 bg-[#8be9f5]/80 px-2 py-1 text-[11px] font-semibold leading-tight text-[#0c4a6e] dark:bg-cyan-900/60 dark:text-cyan-100"
                                             >
                                                 <GraduationCap
                                                     class="h-3 w-3 shrink-0"
                                                 />
                                                 <span>
-                                                    {teacher.tutor_classroom}
+                                                    {getTutorClassroomLabel(teacher)}
                                                 </span>
                                             </span>
                                         {:else}
@@ -1397,7 +1410,7 @@
                                             <div class="flex flex-wrap gap-1">
                                                 {#each teacher.assigned_sections ?? [] as sec, sIdx (`${teacher.id}-${sIdx}`)}
                                                     <span
-                                                        class="inline-flex items-center rounded-[3px] border border-[#e2e8f0] bg-[#f8fafc] px-1.5 py-0.5 text-[10.5px] font-medium text-[#475569] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                                        class="inline-flex items-center border border-[#e2e8f0] bg-[#f8fafc] px-1.5 py-0.5 text-[10.5px] font-medium text-[#475569] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                                     >
                                                         {sec}
                                                     </span>
@@ -1436,10 +1449,10 @@
                                                 </span>
                                             </div>
                                             <div
-                                                class="h-1.5 w-full overflow-hidden rounded-full bg-[#e5e7eb] dark:bg-neutral-800"
+                                                class="h-1.5 w-full overflow-hidden bg-[#e5e7eb] dark:bg-neutral-800"
                                             >
                                                 <div
-                                                    class="h-full rounded-full transition-all {load.barColor}"
+                                                    class="h-full transition-all {load.barColor}"
                                                     style="width: {Math.min(
                                                         100,
                                                         load.pct,
@@ -1466,10 +1479,10 @@
                                     <td class="px-2.5 py-2.5">
                                         {#if teacher.siagie_status === 'SYNCING'}
                                             <span
-                                                class="inline-flex items-center gap-1.5 rounded-full bg-[#eef0f7] px-2.5 py-0.5 text-[11px] font-medium text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                                                class="inline-flex items-center gap-1.5 bg-[#eef0f7] px-2.5 py-0.5 text-[11px] font-medium text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                                             >
                                                 <span
-                                                    class="h-1.5 w-1.5 rounded-full bg-[#6b7280]"
+                                                    class="h-1.5 w-1.5 bg-[#6b7280]"
                                                 ></span>
                                                 <span>
                                                     En Sincronización
@@ -1477,19 +1490,19 @@
                                             </span>
                                         {:else if teacher.siagie_status === 'PENDING'}
                                             <span
-                                                class="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#b45309] dark:bg-amber-950/60 dark:text-amber-300"
+                                                class="inline-flex items-center gap-1.5 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#b45309] dark:bg-amber-950/60 dark:text-amber-300"
                                             >
                                                 <span
-                                                    class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"
+                                                    class="h-1.5 w-1.5 bg-[#f59e0b]"
                                                 ></span>
                                                 <span>Pendiente</span>
                                             </span>
                                         {:else}
                                             <span
-                                                class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                                                class="inline-flex items-center gap-1.5 bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                                             >
                                                 <span
-                                                    class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                                    class="h-1.5 w-1.5 bg-[#14b8a6]"
                                                 ></span>
                                                 <span>Validado</span>
                                             </span>
@@ -1513,7 +1526,7 @@
                                                     )}
                                                     title="Editar docente"
                                                     aria-label="Editar {teacher.first_name} {teacher.last_name}"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-purple-500 dark:hover:text-purple-300"
+                                                    class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-purple-500 dark:hover:text-purple-300"
                                                 >
                                                     <Pencil
                                                         class="h-3.5 w-3.5"
@@ -1526,7 +1539,7 @@
                                                             teacher)}
                                                     title="Eliminar docente"
                                                     aria-label="Eliminar {teacher.first_name} {teacher.last_name}"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                    class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                 >
                                                     <Trash2
                                                         class="h-3.5 w-3.5"
@@ -1616,7 +1629,7 @@
                     {#each paginatedTeachers as teacher (teacher.id)}
                         {@const load = getLoadMetrics(teacher)}
                         <div
-                            class="flex flex-col justify-between rounded-[6px] border border-[#dde1ea] bg-white p-3.5 shadow-2xs transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-900"
+                            class="flex flex-col justify-between border border-[#dde1ea] bg-white p-3.5 shadow-2xs transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div>
                                 <div class="flex items-start justify-between gap-2">
@@ -1629,11 +1642,11 @@
                                                     failedPhotoIds.add(
                                                         teacher.id,
                                                     )}
-                                                class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-[#dde1ea] dark:ring-neutral-700"
+                                                class="h-10 w-10 shrink-0 object-cover ring-1 ring-[#dde1ea] dark:ring-neutral-700"
                                             />
                                         {:else}
                                             <span
-                                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold {getAvatarStyle(
+                                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center text-xs font-bold {getAvatarStyle(
                                                     teacher,
                                                 )}"
                                             >
@@ -1677,7 +1690,7 @@
                                     </div>
 
                                     <span
-                                        class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold {teacher.siagie_status ===
+                                        class="shrink-0 px-2 py-0.5 text-[10px] font-semibold {teacher.siagie_status ===
                                         'SYNCING'
                                             ? 'bg-[#eef0f7] text-[#4b5563]'
                                             : teacher.siagie_status ===
@@ -1692,7 +1705,7 @@
                                 <div class="mt-3 flex flex-wrap gap-1.5">
                                     {#if teacher.educational_level}
                                         <span
-                                            class="rounded-[4px] border px-2 py-0.5 text-[10.5px] font-medium {getLevelPillClass(
+                                            class="border px-2 py-0.5 text-[10.5px] font-medium {getLevelPillClass(
                                                 teacher.educational_level.code,
                                             )}"
                                         >
@@ -1703,19 +1716,19 @@
                                     {/if}
                                     {#if teacher.specialty}
                                         <span
-                                            class="rounded-[4px] px-2 py-0.5 text-[10.5px] font-medium {getSpecialtyPillClass(
+                                            class="px-2 py-0.5 text-[10.5px] font-medium {getSpecialtyPillClass(
                                                 teacher.specialty,
                                             )}"
                                         >
                                             {teacher.specialty}
                                         </span>
                                     {/if}
-                                    {#if teacher.tutor_classroom}
+                                    {#if getTutorClassroomLabel(teacher)}
                                         <span
-                                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#8be9f5]/80 px-2 py-0.5 text-[10.5px] font-semibold text-[#0c4a6e]"
+                                            class="inline-flex items-center gap-1 bg-[#8be9f5]/80 px-2 py-0.5 text-[10.5px] font-semibold text-[#0c4a6e]"
                                         >
                                             <GraduationCap class="h-3 w-3" />
-                                            <span>{teacher.tutor_classroom}</span>
+                                            <span>{getTutorClassroomLabel(teacher)}</span>
                                         </span>
                                     {/if}
                                 </div>
@@ -1736,10 +1749,10 @@
                                         </span>
                                     </div>
                                     <div
-                                        class="h-1.5 w-full overflow-hidden rounded-full bg-[#e5e7eb]"
+                                        class="h-1.5 w-full overflow-hidden bg-[#e5e7eb]"
                                     >
                                         <div
-                                            class="h-full rounded-full {load.barColor}"
+                                            class="h-full {load.barColor}"
                                             style="width: {Math.min(100, load.pct)}%"
                                         ></div>
                                     </div>
@@ -1759,7 +1772,7 @@
                                                 ),
                                             )}
                                             title="Editar docente"
-                                            class="rounded p-1 hover:bg-[#f3f4f6] hover:text-[#714B67]"
+                                            class="p-1 hover:bg-[#f3f4f6] hover:text-[#714B67]"
                                         >
                                             <Pencil class="h-3.5 w-3.5" />
                                         </Link>
@@ -1767,7 +1780,7 @@
                                             type="button"
                                             onclick={() =>
                                                 (deletingTeacher = teacher)}
-                                            class="rounded p-1 hover:bg-rose-50 hover:text-rose-600"
+                                            class="p-1 hover:bg-rose-50 hover:text-rose-600"
                                         >
                                             <Trash2 class="h-3.5 w-3.5" />
                                         </button>
@@ -1784,7 +1797,7 @@
                 <div class="mx-auto max-w-5xl space-y-4">
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div
-                            class="rounded-[6px] border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                            class="border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div class="text-xs text-[#6b7280]">
                                 Plantilla Activa
@@ -1796,7 +1809,7 @@
                             </div>
                         </div>
                         <div
-                            class="rounded-[6px] border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                            class="border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div class="text-xs text-[#6b7280]">
                                 Tutores Asignados
@@ -1808,7 +1821,7 @@
                             </div>
                         </div>
                         <div
-                            class="rounded-[6px] border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                            class="border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div class="text-xs text-[#6b7280]">
                                 Promedio Carga Lectiva
@@ -1820,7 +1833,7 @@
                             </div>
                         </div>
                         <div
-                            class="rounded-[6px] border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                            class="border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div class="text-xs text-[#6b7280]">
                                 Sobrecargas (&gt;30h)
@@ -1834,7 +1847,7 @@
                     </div>
 
                     <div
-                        class="rounded-[6px] border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                        class="border border-[#dde1ea] bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
                     >
                         <h2
                             class="mb-3 text-xs font-bold uppercase tracking-wide text-[#4b5563]"
@@ -1858,10 +1871,10 @@
                                     </div>
                                     <div class="col-span-3">
                                         <div
-                                            class="h-2 w-full overflow-hidden rounded-full bg-[#e5e7eb]"
+                                            class="h-2 w-full overflow-hidden bg-[#e5e7eb]"
                                         >
                                             <div
-                                                class="h-full rounded-full {load.barColor}"
+                                                class="h-full {load.barColor}"
                                                 style="width: {Math.min(
                                                     100,
                                                     load.pct,
@@ -1897,7 +1910,7 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-teacher-title"
-            class="w-full max-w-md overflow-hidden rounded-[6px] border border-[#d1d5db] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+            class="w-full max-w-md overflow-hidden border border-[#d1d5db] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
         >
             <div
                 class="border-b border-[#e5e7eb] bg-[#f8f9fc] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-800/80"
@@ -1923,7 +1936,7 @@
                 <button
                     type="button"
                     onclick={() => (deletingTeacher = null)}
-                    class="rounded-[4px] border border-[#d1d5db] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#374151] hover:bg-[#f3f4f6]"
+                    class="border border-[#d1d5db] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#374151] hover:bg-[#f3f4f6]"
                 >
                     Cancelar
                 </button>
@@ -1931,7 +1944,7 @@
                     type="button"
                     disabled={isDeleting}
                     onclick={confirmDeleteTeacher}
-                    class="rounded-[4px] bg-[#b91c1c] px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+                    class="bg-[#b91c1c] px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
                 >
                     {isDeleting ? 'Eliminando...' : 'Eliminar'}
                 </button>

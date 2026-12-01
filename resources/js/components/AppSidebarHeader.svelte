@@ -51,8 +51,6 @@
 
     const isInstitutionalModule = $derived(currentPath.startsWith('/institutional'));
     const isInstStructureActive = $derived(currentPath.startsWith('/institutional/structure'));
-    const isInstSchoolYearsActive = $derived(currentPath.startsWith('/institutional/school-years'));
-    const isInstCalendarActive = $derived(currentPath.startsWith('/institutional/calendar'));
     const isInstEnrollmentsActive = $derived(currentPath.startsWith('/institutional/enrollments'));
     const isInstStudentsActive = $derived(currentPath.startsWith('/institutional/students'));
     const isInstTeachersActive = $derived(currentPath.startsWith('/institutional/teachers'));
@@ -125,25 +123,18 @@
             icon: Layers,
         },
         {
+            key: 'rooms',
+            title: 'Aulas',
+            description: 'Ambientes físicos, pabellones y aforos',
+            href: toUrl(institutional.structure.rooms()),
+            icon: Building2,
+        },
+        {
             key: 'shifts',
-            title: 'Aulas y Turnos',
+            title: 'Turnos',
             description: 'Horarios escolares y tolerancias',
             href: toUrl(institutional.structure.shifts()),
             icon: Clock,
-        },
-        {
-            key: 'tutors',
-            title: 'Asignaciones de Tutores',
-            description: 'Tutores responsables por aula y sección',
-            href: toUrl(institutional.structure.tutors()),
-            icon: UserCheck,
-        },
-        {
-            key: 'capacity',
-            title: 'Aforos y Capacidad de Infraestructura',
-            description: 'Capacidad normativa y aforo de aulas',
-            href: toUrl(institutional.structure.capacity()),
-            icon: Building2,
         },
         {
             key: 'academicPeriod',
@@ -170,18 +161,6 @@
     ];
 
     const institutionalNavBeforeStudents = $derived([
-        {
-            key: 'schoolYears',
-            title: 'Años Escolares',
-            href: toUrl(institutional.schoolYears.index()),
-            active: isInstSchoolYearsActive,
-        },
-        {
-            key: 'calendar',
-            title: 'Calendario',
-            href: toUrl(institutional.calendar.index()),
-            active: isInstCalendarActive,
-        },
         {
             key: 'enrollments',
             title: 'Matrículas',
@@ -271,7 +250,7 @@
                             {#each structureMenuItems as item (item.key)}
                                 {@const isItemActive =
                                     currentPath === item.href}
-                                {#if item.key === 'shifts' || item.key === 'academicPeriod'}
+                                {#if item.key === 'rooms' || item.key === 'academicPeriod'}
                                     <DropdownMenuSeparator />
                                 {/if}
                                 <DropdownMenuItem asChild>

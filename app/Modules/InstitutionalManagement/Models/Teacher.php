@@ -48,7 +48,7 @@ use Illuminate\Support\Facades\Storage;
  * @property-read string|null $photo_url
  * @property-read EducationalLevel|null $educationalLevel
  * @property-read SchoolShift|null $shift
- * @property-read Classroom|null $tutorClassroom
+ * @property-read Classroom|null $tutorClassroomModel
  */
 class Teacher extends Model
 {
@@ -304,7 +304,7 @@ class Teacher extends Model
     /**
      * @return BelongsTo<Classroom, $this>
      */
-    public function tutorClassroom(): BelongsTo
+    public function tutorClassroomModel(): BelongsTo
     {
         return $this->belongsTo(Classroom::class, 'tutor_classroom_id');
     }

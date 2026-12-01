@@ -150,8 +150,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('structure/classrooms/{classroom}/edit', [AcademicStructureController::class, 'editClassroom'])->name('structure.classrooms.edit');
         Route::get('structure/grades', [AcademicStructureController::class, 'grades'])->name('structure.grades');
         Route::get('structure/levels', [AcademicStructureController::class, 'levels'])->name('structure.levels');
+        Route::get('structure/rooms', [AcademicStructureController::class, 'rooms'])->name('structure.rooms');
         Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])->name('structure.shifts');
-        Route::get('structure/tutors', [AcademicStructureController::class, 'tutors'])->name('structure.tutors');
         Route::get('structure/capacity', [AcademicStructureController::class, 'capacity'])->name('structure.capacity');
         Route::get('structure/academic-period', [AcademicStructureController::class, 'academicPeriod'])->name('structure.academic-period');
 

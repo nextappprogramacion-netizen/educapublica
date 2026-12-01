@@ -178,7 +178,10 @@
             last_name: teacher?.last_name ?? '',
             specialty: teacher?.specialty ?? CNEB_AREAS[0],
             sub_specialty: teacher?.sub_specialty ?? '',
-            tutor_classroom: teacher?.tutor_classroom ?? '',
+            tutor_classroom:
+                typeof teacher?.tutor_classroom === 'string'
+                    ? teacher.tutor_classroom
+                    : (teacher?.tutor_classroom_model?.full_name ?? ''),
             tutor_classroom_id: (teacher?.tutor_classroom_id ?? null) as
                 | number
                 | null,
@@ -646,7 +649,7 @@
                     type="submit"
                     form="teacher-standalone-form"
                     disabled={form.processing}
-                    class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54] disabled:opacity-60"
+                    class="inline-flex items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5d3d54] disabled:opacity-60"
                 >
                     <Save class="h-3.5 w-3.5" />
                     <span>{form.processing ? 'Guardando...' : 'Guardar'}</span>
@@ -654,7 +657,7 @@
 
                 <Link
                     href={toUrl(institutionalRoutes.teachers.index())}
-                    class="rounded-[4px] px-2.5 py-1.5 text-xs font-medium text-[#4b5563] transition hover:bg-[#f3f4f6] hover:text-[#111827] dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    class="px-2.5 py-1.5 text-xs font-medium text-[#4b5563] transition hover:bg-[#f3f4f6] hover:text-[#111827] dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
                     Descartar
                 </Link>
@@ -669,7 +672,7 @@
                         setOperationalStatus(
                             e.currentTarget.value as TeacherStatus,
                         )}
-                    class="rounded-[5px] border border-[#e2e6f0] bg-[#f4f6fb] px-2.5 py-1.5 text-[11px] font-semibold uppercase text-[#374151] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="border border-[#e2e6f0] bg-[#f4f6fb] px-2.5 py-1.5 text-[11px] font-semibold uppercase text-[#374151] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     <option value="ACTIVE">ESTADO: ACTIVO</option>
                     <option value="ON_LEAVE">ESTADO: EN LICENCIA</option>
@@ -677,13 +680,13 @@
                 </select>
 
                 <div
-                    class="inline-flex flex-wrap items-center rounded-[5px] border border-[#e2e6f0] bg-[#f4f6fb] p-0.5 text-[11px] dark:border-neutral-700 dark:bg-neutral-800"
+                    class="inline-flex flex-wrap items-center border border-[#e2e6f0] bg-[#f4f6fb] p-0.5 text-[11px] dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     {#each WORKFLOW_STAGES as stage (stage.value)}
                         <button
                             type="button"
                             onclick={() => setWorkflowStage(stage.value)}
-                            class="rounded-[4px] px-2.5 py-1 font-medium transition {form.workflow_stage ===
+                            class="px-2.5 py-1 font-medium transition {form.workflow_stage ===
                             stage.value
                                 ? 'bg-[#714B67] font-semibold text-white shadow-2xs'
                                 : 'text-[#4b5563] hover:text-[#111827] dark:text-neutral-300 dark:hover:text-white'}"
@@ -697,7 +700,7 @@
 
         {#if Object.keys(form.errors).length > 0}
             <div
-                class="mt-2 rounded-[4px] border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                class="mt-2 border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
             >
                 {#each Object.values(form.errors) as errMsg, idx (idx)}
                     <p>{errMsg}</p>
@@ -710,7 +713,7 @@
                 class="mt-2 border-t border-[#eef0f5] pt-2 dark:border-neutral-800"
             >
                 <span
-                    class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[11px] font-medium text-[#007a78] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                    class="inline-flex items-center gap-1.5 border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[11px] font-medium text-[#007a78] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                 >
                     <CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
                     <span>{validationFeedback}</span>
@@ -738,7 +741,7 @@
                     class="flex items-center gap-2.5 border-l border-[#e2e6f0] bg-white/80 px-3.5 py-2 text-left transition hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/60 dark:hover:bg-neutral-800"
                 >
                     <span
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#efe7ee] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
+                        class="inline-flex h-8 w-8 items-center justify-center bg-[#efe7ee] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
                     >
                         <Hourglass class="h-4 w-4" />
                     </span>
@@ -763,7 +766,7 @@
                     class="flex items-center gap-2.5 border-l border-[#e2e6f0] bg-white/80 px-3.5 py-2 text-left transition hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/60 dark:hover:bg-neutral-800"
                 >
                     <span
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#8be9f5]/70 text-[#0c4a6e] dark:bg-cyan-950/60 dark:text-cyan-300"
+                        class="inline-flex h-8 w-8 items-center justify-center bg-[#8be9f5]/70 text-[#0c4a6e] dark:bg-cyan-950/60 dark:text-cyan-300"
                     >
                         <Users class="h-4 w-4" />
                     </span>
@@ -787,7 +790,7 @@
                     class="flex items-center gap-2.5 border-l border-[#e2e6f0] bg-white/80 px-3.5 py-2 text-left transition hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/60 dark:hover:bg-neutral-800"
                 >
                     <span
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#eef0f7] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                        class="inline-flex h-8 w-8 items-center justify-center bg-[#eef0f7] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <GraduationCap class="h-4 w-4" />
                     </span>
@@ -811,7 +814,7 @@
                     class="flex items-center gap-2.5 border-l border-[#e2e6f0] bg-white/80 px-3.5 py-2 text-left transition hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/60 dark:hover:bg-neutral-800"
                 >
                     <span
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#eef0f7] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                        class="inline-flex h-8 w-8 items-center justify-center bg-[#eef0f7] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <Paperclip class="h-4 w-4" />
                     </span>
@@ -833,7 +836,7 @@
                     class="flex items-center gap-2.5 border-l border-[#e2e6f0] bg-white/80 px-3.5 py-2 text-left transition hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/60 dark:hover:bg-neutral-800"
                 >
                     <span
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#d1f5f0] text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                        class="inline-flex h-8 w-8 items-center justify-center bg-[#d1f5f0] text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                     >
                         <ShieldCheck class="h-4 w-4" />
                     </span>
@@ -842,7 +845,7 @@
                             class="inline-flex items-center gap-1.5 text-xs font-bold {siagieBadge.text}"
                         >
                             <span
-                                class="h-1.5 w-1.5 rounded-full {siagieBadge.dot}"
+                                class="h-1.5 w-1.5 {siagieBadge.dot}"
                             ></span>
                             <span>{siagieBadge.label}</span>
                         </span>
@@ -861,7 +864,7 @@
                         <!-- Escalafón & Pre-Registration Pills -->
                         <div class="flex flex-wrap items-center gap-2">
                             <span
-                                class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#f4e8f0] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#714B67] dark:bg-purple-950/60 dark:text-purple-200"
+                                class="inline-flex items-center gap-1.5 bg-[#f4e8f0] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#714B67] dark:bg-purple-950/60 dark:text-purple-200"
                             >
                                 <IdCard class="h-3.5 w-3.5" />
                                 <span>
@@ -869,7 +872,7 @@
                                 </span>
                             </span>
                             <span
-                                class="inline-flex items-center rounded-[4px] bg-[#eef0f7] px-2.5 py-0.5 text-[11px] font-medium text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                                class="inline-flex items-center bg-[#eef0f7] px-2.5 py-0.5 text-[11px] font-medium text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                             >
                                 {currentStageMeta.badge}
                             </span>
@@ -892,7 +895,7 @@
                                 oninput={(e) =>
                                     handleFullNameChange(e.currentTarget.value)}
                                 placeholder="P. EJ. MAG. CARLOS ALBERTO MENDOZA RAMOS"
-                                class="mt-1.5 w-full rounded-t-[4px] border-0 border-b-2 border-[#714B67] bg-[#eef2f8] px-3 py-2 text-lg font-medium uppercase text-[#111827] placeholder:text-[#9ca3af] focus:bg-[#f6f8fc] focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="mt-1.5 w-full border-0 border-b-2 border-[#714B67] bg-[#eef2f8] px-3 py-2 text-lg font-medium uppercase text-[#111827] placeholder:text-[#9ca3af] focus:bg-[#f6f8fc] focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             {#if form.errors.first_name || form.errors.last_name}
                                 <p class="mt-1 text-xs text-rose-600">
@@ -914,7 +917,7 @@
                                 <select
                                     id="t-doc-type"
                                     bind:value={form.document_type}
-                                    class="mt-1 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 text-xs text-[#1f2937] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1 w-full border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 text-xs text-[#1f2937] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option value="DNI">
                                         DNI (Documento Nacional de Identidad)
@@ -939,13 +942,13 @@
                                         type="text"
                                         bind:value={form.document_number}
                                         placeholder="47892150"
-                                        class="w-full min-w-0 rounded-l-[4px] border border-r-0 border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 font-mono text-xs text-[#1f2937] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="w-full min-w-0 border border-r-0 border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 font-mono text-xs text-[#1f2937] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                     <button
                                         type="button"
                                         onclick={handleValidateDni}
                                         title="Validar DNI con RENIEC"
-                                        class="inline-flex shrink-0 items-center justify-center rounded-r-[4px] border border-[#e2e6f0] bg-[#e2e8f2] px-2.5 text-[#374151] transition hover:bg-[#d5deec] dark:border-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
+                                        class="inline-flex shrink-0 items-center justify-center border border-[#e2e6f0] bg-[#e2e8f2] px-2.5 text-[#374151] transition hover:bg-[#d5deec] dark:border-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
                                     >
                                         <Search class="h-3.5 w-3.5" />
                                     </button>
@@ -972,7 +975,7 @@
                                         (form.email =
                                             e.currentTarget.value.toLowerCase())}
                                     placeholder="docente@santamariadelapaz.edu.pe"
-                                    class="mt-1 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 text-xs lowercase text-[#1f2937] placeholder:lowercase placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1 w-full border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 text-xs lowercase text-[#1f2937] placeholder:lowercase placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                                 {#if form.errors.email}
                                     <p class="mt-1 text-[11px] text-rose-600">
@@ -993,7 +996,7 @@
                                     type="text"
                                     bind:value={form.phone}
                                     placeholder="+51 987 654 321"
-                                    class="mt-1 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 font-mono text-xs text-[#1f2937] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1 w-full border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-2 font-mono text-xs text-[#1f2937] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -1011,7 +1014,7 @@
                         <button
                             type="button"
                             onclick={() => photoInputEl?.click()}
-                            class="group relative flex h-40 w-36 flex-col items-center justify-center overflow-hidden rounded-[6px] border border-dashed border-[#cbd5e1] bg-[#eef2f8] text-center transition hover:border-[#714B67] hover:bg-[#f4eff3] dark:border-neutral-700 dark:bg-neutral-800"
+                            class="group relative flex h-40 w-36 flex-col items-center justify-center overflow-hidden border border-dashed border-[#cbd5e1] bg-[#eef2f8] text-center transition hover:border-[#714B67] hover:bg-[#f4eff3] dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#if photoPreviewUrl}
                                 <img
@@ -1066,7 +1069,7 @@
                                         .value
                                         ? Number(e.currentTarget.value)
                                         : null)}
-                                class="rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-1 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                class="border border-[#e2e6f0] bg-[#eef2f8] px-2.5 py-1 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             >
                                 <option value="">— Seleccionar —</option>
                                 {#each levels as lvl (lvl.id)}
@@ -1129,7 +1132,7 @@
                         <BookOpen class="h-3.5 w-3.5" />
                         <span>Asignación de Carga Lectiva &amp; Secciones</span>
                         <span
-                            class="rounded-full bg-[#eef0f7] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#374151] dark:bg-neutral-800 dark:text-neutral-200"
+                            class="bg-[#eef0f7] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#374151] dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             {teachingAssignments.length > 0
                                 ? totalAssignedHours
@@ -1173,7 +1176,7 @@
                     >
                         <!-- Left Card: Datos Contractuales & Régimen -->
                         <section
-                            class="space-y-4 rounded-[6px] border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="space-y-4 border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <h2
                                 class="flex items-center gap-2 border-b border-[#eef0f5] pb-2.5 text-sm font-bold text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
@@ -1192,7 +1195,7 @@
                                 <select
                                     id="t-contract"
                                     bind:value={form.contract_type}
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     {#each CONTRACT_OPTIONS as opt (opt.value)}
                                         <option value={opt.value}>
@@ -1215,7 +1218,7 @@
                                         type="text"
                                         bind:value={form.plaza_code}
                                         placeholder="PLZ-UGEL03-88912"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -1230,7 +1233,7 @@
                                         id="t-hire-date"
                                         type="date"
                                         bind:value={form.hire_date}
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
                             </div>
@@ -1249,7 +1252,7 @@
                                         {@const isActiveShift =
                                             form.school_shift_id === sh.id}
                                         <label
-                                            class="flex cursor-pointer items-center gap-2 rounded-[5px] border px-2.5 py-2 transition {isActiveShift
+                                            class="flex cursor-pointer items-center gap-2 border px-2.5 py-2 transition {isActiveShift
                                                 ? 'border-[#3b82f6] bg-[#eef5ff] dark:border-sky-600 dark:bg-sky-950/40'
                                                 : 'border-[#e2e6f0] bg-[#f8f9fc] hover:border-[#cbd5e1] dark:border-neutral-700 dark:bg-neutral-800/70'}"
                                         >
@@ -1298,7 +1301,7 @@
                                         type="text"
                                         bind:value={form.cppe_number}
                                         placeholder="CPPe-084512"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -1313,7 +1316,7 @@
                                         onclick={() =>
                                             (form.cppe_enabled =
                                                 !form.cppe_enabled)}
-                                        class="mt-1.5 flex w-full items-center gap-2 rounded-[4px] px-3 py-2 text-left text-xs font-semibold transition {form.cppe_enabled
+                                        class="mt-1.5 flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold transition {form.cppe_enabled
                                             ? 'bg-[#c5f6f0] text-[#0b5c58] dark:bg-teal-950/60 dark:text-teal-200'
                                             : 'bg-[#f1f5f9] text-[#64748b] dark:bg-neutral-800 dark:text-neutral-400'}"
                                     >
@@ -1332,7 +1335,7 @@
 
                         <!-- Right Card: Especialidad & Competencia Curricular -->
                         <section
-                            class="space-y-4 rounded-[6px] border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="space-y-4 border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <h2
                                 class="flex items-center gap-2 border-b border-[#eef0f5] pb-2.5 text-sm font-bold text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
@@ -1353,7 +1356,7 @@
                                 <select
                                     id="t-specialty"
                                     bind:value={form.specialty}
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     {#each CNEB_AREAS as area (area)}
                                         <option value={area}>{area}</option>
@@ -1376,7 +1379,7 @@
                                         (form.sub_specialty =
                                             e.currentTarget.value.toUpperCase())}
                                     placeholder="P. EJ. GEOMETRÍA Y RAZONAMIENTO MATEMÁTICO AVANZADO"
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
 
@@ -1389,7 +1392,7 @@
                                         Meta Horaria Semanal (Pedagógicas)
                                     </label>
                                     <div
-                                        class="mt-1.5 flex items-center rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                                        class="mt-1.5 flex items-center border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800"
                                     >
                                         <input
                                             id="t-max-hours"
@@ -1415,7 +1418,7 @@
                                         Horas No Lectivas (Colegiado/Atención)
                                     </label>
                                     <div
-                                        class="mt-1.5 flex items-center rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                                        class="mt-1.5 flex items-center border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800"
                                     >
                                         <input
                                             id="t-non-teaching"
@@ -1436,7 +1439,7 @@
 
                             <!-- Assign as Tutor Card -->
                             <div
-                                class="rounded-[5px] border border-[#e2e6f0] bg-[#f4f6fb] p-3 dark:border-neutral-700 dark:bg-neutral-800/70"
+                                class="border border-[#e2e6f0] bg-[#f4f6fb] p-3 dark:border-neutral-700 dark:bg-neutral-800/70"
                             >
                                 <label
                                     class="flex cursor-pointer items-center justify-between gap-2"
@@ -1445,7 +1448,7 @@
                                         <input
                                             type="checkbox"
                                             bind:checked={assignAsTutor}
-                                            class="h-4 w-4 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                            class="h-4 w-4 border-[#cbd5e1] accent-[#714B67]"
                                         />
                                         <span
                                             class="text-xs font-bold text-[#111827] dark:text-white"
@@ -1465,7 +1468,7 @@
                                                 handleTutorClassroomChange(
                                                     e.currentTarget.value,
                                                 )}
-                                            class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
+                                            class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
                                         >
                                             <option value="">
                                                 — SELECCIONAR SECCIÓN PARA
@@ -1504,7 +1507,7 @@
                     <!-- Tab 2: Asignación de Carga Lectiva & Secciones (One2many Table) -->
                     <div class="bg-[#f8f9fc] p-5 dark:bg-neutral-950/50">
                         <div
-                            class="overflow-hidden rounded-[6px] border border-[#e5e7eb] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="overflow-hidden border border-[#e5e7eb] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <!-- Card Header + Progress Bar -->
                             <div
@@ -1512,7 +1515,7 @@
                             >
                                 <div class="flex items-center gap-3">
                                     <span
-                                        class="inline-flex h-9 w-9 items-center justify-center rounded-[6px] bg-[#f4eff3] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
+                                        class="inline-flex h-9 w-9 items-center justify-center bg-[#f4eff3] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
                                     >
                                         <ClipboardCheck class="h-4 w-4" />
                                     </span>
@@ -1545,10 +1548,10 @@
                                         </strong>
                                     </div>
                                     <div
-                                        class="h-2 w-full overflow-hidden rounded-full bg-[#e5e7eb] dark:bg-neutral-800"
+                                        class="h-2 w-full overflow-hidden bg-[#e5e7eb] dark:bg-neutral-800"
                                     >
                                         <div
-                                            class="h-full rounded-full transition-all {totalAssignedHours >
+                                            class="h-full transition-all {totalAssignedHours >
                                             form.max_weekly_hours
                                                 ? 'bg-[#b91c1c]'
                                                 : 'bg-[#714B67]'}"
@@ -1614,7 +1617,7 @@
                                                                 e.currentTarget
                                                                     .value,
                                                             )}
-                                                        class="w-full rounded-[4px] border border-[#e2e6f0] bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                                        class="w-full border border-[#e2e6f0] bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                                     >
                                                         <option value="">
                                                             — SELECCIONAR —
@@ -1639,7 +1642,7 @@
                                                             (row.area =
                                                                 e.currentTarget.value.toUpperCase())}
                                                         placeholder="EJ. MATEMÁTICA / ÁLGEBRA"
-                                                        class="w-full rounded-[4px] border border-transparent bg-transparent px-2 py-1.5 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-[#eef2f8] focus:outline-none dark:text-white dark:focus:bg-neutral-800"
+                                                        class="w-full border border-transparent bg-transparent px-2 py-1.5 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-[#eef2f8] focus:outline-none dark:text-white dark:focus:bg-neutral-800"
                                                     />
                                                 </td>
                                                 <td
@@ -1651,14 +1654,14 @@
                                                         max="40"
                                                         aria-label="Horas pedagógicas"
                                                         bind:value={row.hours}
-                                                        class="w-16 rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-2 py-1 text-center font-mono text-xs font-bold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                                        class="w-16 border border-[#e2e6f0] bg-[#eef2f8] px-2 py-1 text-center font-mono text-xs font-bold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                                     />
                                                 </td>
                                                 <td
                                                     class="px-4 py-2.5 text-center"
                                                 >
                                                     <span
-                                                        class="inline-flex rounded-[4px] bg-[#eef0f7] px-2.5 py-1 text-[10.5px] font-semibold text-[#374151] dark:bg-neutral-800 dark:text-neutral-200"
+                                                        class="inline-flex bg-[#eef0f7] px-2.5 py-1 text-[10.5px] font-semibold text-[#374151] dark:bg-neutral-800 dark:text-neutral-200"
                                                     >
                                                         {row.shift || 'MAÑANA'}
                                                     </span>
@@ -1672,7 +1675,7 @@
                                                             (row.room =
                                                                 e.currentTarget.value.toUpperCase())}
                                                         placeholder="PAB. B - AULA 201"
-                                                        class="w-full rounded-[4px] border border-transparent bg-transparent px-2 py-1 text-xs uppercase text-[#4b5563] focus:border-[#714B67] focus:bg-[#eef2f8] focus:outline-none dark:text-neutral-300 dark:focus:bg-neutral-800"
+                                                        class="w-full border border-transparent bg-transparent px-2 py-1 text-xs uppercase text-[#4b5563] focus:border-[#714B67] focus:bg-[#eef2f8] focus:outline-none dark:text-neutral-300 dark:focus:bg-neutral-800"
                                                     />
                                                 </td>
                                                 <td
@@ -1685,7 +1688,7 @@
                                                                 rIdx,
                                                             )}
                                                         title="Quitar línea"
-                                                        class="rounded p-1 text-[#6b7280] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                        class="p-1 text-[#6b7280] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                                     >
                                                         <Trash2
                                                             class="h-3.5 w-3.5"
@@ -1742,7 +1745,7 @@
                     >
                         <!-- Left Card: Filiación y Datos de Nacimiento -->
                         <section
-                            class="space-y-4 rounded-[6px] border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="space-y-4 border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <h2
                                 class="flex items-center gap-2 border-b border-[#eef0f5] pb-2.5 text-sm font-bold text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
@@ -1763,7 +1766,7 @@
                                         id="t-birth-date"
                                         type="date"
                                         bind:value={profileData.birth_date}
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -1777,7 +1780,7 @@
                                     <select
                                         id="t-gender"
                                         bind:value={profileData.gender}
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     >
                                         <option value="MASCULINO">
                                             MASCULINO
@@ -1805,7 +1808,7 @@
                                         (profileData.address =
                                             e.currentTarget.value.toUpperCase())}
                                     placeholder="AV. LOS PRECURSORES 452, URB. SAN JOSÉ"
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
 
@@ -1827,7 +1830,7 @@
                                             (profileData.district_province =
                                                 e.currentTarget.value.toUpperCase())}
                                         placeholder="SAN MIGUEL / LIMA"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -1841,7 +1844,7 @@
                                     <select
                                         id="t-marital"
                                         bind:value={profileData.marital_status}
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     >
                                         <option value="SOLTERO(A)">
                                             SOLTERO(A)
@@ -1865,7 +1868,7 @@
 
                         <!-- Right Card: Formación Profesional & Grados SUNEDU -->
                         <section
-                            class="space-y-4 rounded-[6px] border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="space-y-4 border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <h2
                                 class="flex items-center gap-2 border-b border-[#eef0f5] pb-2.5 text-sm font-bold text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
@@ -1886,7 +1889,7 @@
                                 <select
                                     id="t-degree"
                                     bind:value={profileData.academic_degree}
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option
                                         value="MAESTRÍA (MAGÍSTER EN EDUCACIÓN / GESTIÓN EDUCATIVA)"
@@ -1924,7 +1927,7 @@
                                         (profileData.university =
                                             e.currentTarget.value.toUpperCase())}
                                     placeholder="UNIVERSIDAD NACIONAL MAYOR DE SAN MARCOS (UNMSM)"
-                                    class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
 
@@ -1942,7 +1945,7 @@
                                         maxlength="4"
                                         bind:value={profileData.graduation_year}
                                         placeholder="2012"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -1963,14 +1966,14 @@
                                             (profileData.sunedu_registration =
                                                 e.currentTarget.value.toUpperCase())}
                                         placeholder="SUN-REG-2012-9908"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
                             </div>
 
                             <!-- Expediente Físico en Secretaría -->
                             <div
-                                class="rounded-[5px] border border-[#e2e6f0] bg-[#f4f6fb] p-3.5 dark:border-neutral-700 dark:bg-neutral-800/70"
+                                class="border border-[#e2e6f0] bg-[#f4f6fb] p-3.5 dark:border-neutral-700 dark:bg-neutral-800/70"
                             >
                                 <span
                                     class="block text-[11px] font-bold text-[#374151] dark:text-neutral-200"
@@ -1986,7 +1989,7 @@
                                         <input
                                             type="checkbox"
                                             bind:checked={profileData.docs_dni}
-                                            class="h-3.5 w-3.5 rounded-[2px] accent-[#2563eb]"
+                                            class="h-3.5 w-3.5 accent-[#2563eb]"
                                         />
                                         <span>COPIA DNI AUTENTICADO</span>
                                     </label>
@@ -1998,7 +2001,7 @@
                                             bind:checked={
                                                 profileData.docs_degree
                                             }
-                                            class="h-3.5 w-3.5 rounded-[2px] accent-[#2563eb]"
+                                            class="h-3.5 w-3.5 accent-[#2563eb]"
                                         />
                                         <span>TÍTULO PROFESIONAL FEDATEADO</span>
                                     </label>
@@ -2010,7 +2013,7 @@
                                             bind:checked={
                                                 profileData.docs_police
                                             }
-                                            class="h-3.5 w-3.5 rounded-[2px] accent-[#2563eb]"
+                                            class="h-3.5 w-3.5 accent-[#2563eb]"
                                         />
                                         <span>CERTIFICADO JUDICIAL / POLICIAL</span>
                                     </label>
@@ -2022,7 +2025,7 @@
                                             bind:checked={
                                                 profileData.docs_medical
                                             }
-                                            class="h-3.5 w-3.5 rounded-[2px] accent-[#2563eb]"
+                                            class="h-3.5 w-3.5 accent-[#2563eb]"
                                         />
                                         <span>CERTIFICADO MÉDICO SALUD</span>
                                     </label>
@@ -2034,7 +2037,7 @@
                     <!-- Tab 4: Homologación SIAGIE & MINEDU -->
                     <div class="bg-[#f8f9fc] p-5 dark:bg-neutral-950/50">
                         <section
-                            class="space-y-5 rounded-[6px] border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                            class="space-y-5 border border-[#e5e7eb] bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
                             <div
                                 class="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef0f5] pb-3 dark:border-neutral-800"
@@ -2050,7 +2053,7 @@
                                 </h2>
 
                                 <span
-                                    class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#7af0e5] px-2.5 py-1 text-[11px] font-bold text-[#083344]"
+                                    class="inline-flex items-center gap-1.5 bg-[#7af0e5] px-2.5 py-1 text-[11px] font-bold text-[#083344]"
                                 >
                                     <Cloud class="h-3.5 w-3.5" />
                                     <span>API MINEDU OPERATIVA</span>
@@ -2072,7 +2075,7 @@
                                         oninput={(e) =>
                                             (profileData.modular_code =
                                                 e.currentTarget.value.toUpperCase())}
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs font-bold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs font-bold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                     <p class="mt-1 text-[10.5px] text-[#6b7280]">
                                         {institutionName}
@@ -2094,7 +2097,7 @@
                                             (profileData.drelm_registry =
                                                 e.currentTarget.value.toUpperCase())}
                                         placeholder="PAD-{currentYearName}-LIMA-091"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
 
@@ -2113,14 +2116,14 @@
                                             (profileData.ugel_rd =
                                                 e.currentTarget.value.toUpperCase())}
                                         placeholder="RD N° 00412-{currentYearName}-ED"
-                                        class="mt-1.5 w-full rounded-[4px] border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="mt-1.5 w-full border border-[#e2e6f0] bg-[#eef2f8] px-3 py-2 font-mono text-xs uppercase text-[#111827] placeholder:text-[#9ca3af] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                 </div>
                             </div>
 
                             <!-- Automatic SIAGIE Sync Toggle Banner -->
                             <div
-                                class="flex flex-wrap items-center justify-between gap-4 rounded-[5px] border border-[#e2e6f0] bg-[#eef2f8] px-4 py-3.5 dark:border-neutral-700 dark:bg-neutral-800/70"
+                                class="flex flex-wrap items-center justify-between gap-4 border border-[#e2e6f0] bg-[#eef2f8] px-4 py-3.5 dark:border-neutral-700 dark:bg-neutral-800/70"
                             >
                                 <div>
                                     <div
@@ -2150,12 +2153,12 @@
                                         profileData.siagie_auto_sync =
                                             !profileData.siagie_auto_sync;
                                     }}
-                                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors {profileData.siagie_auto_sync
+                                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center transition-colors {profileData.siagie_auto_sync
                                         ? 'bg-[#0f766e]'
                                         : 'bg-[#cbd5e1] dark:bg-neutral-600'}"
                                 >
                                     <span
-                                        class="inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform {profileData.siagie_auto_sync
+                                        class="inline-block h-4 w-4 transform bg-white shadow-xs transition-transform {profileData.siagie_auto_sync
                                             ? 'translate-x-6'
                                             : 'translate-x-1'}"
                                     ></span>

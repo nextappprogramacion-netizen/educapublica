@@ -196,7 +196,7 @@
                         href={institutionalRoutes.students.edit({
                             student: student.id,
                         })}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54]"
+                        class="inline-flex items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54]"
                     >
                         <Pencil class="h-3.5 w-3.5" />
                         <span>Editar</span>
@@ -205,7 +205,7 @@
                     <button
                         type="button"
                         onclick={openStatusModal}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <RefreshCw class="h-3.5 w-3.5 text-[#714B67]" />
                         <span>Cambiar Estado</span>
@@ -213,7 +213,7 @@
 
                     <Link
                         href={qrRoutes.show({ student: student.id })}
-                        class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <QrCode class="h-3.5 w-3.5 text-[#00A09D]" />
                         <span>Carnet QR</span>
@@ -222,7 +222,7 @@
                     <button
                         type="button"
                         onclick={() => window.print()}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
+                        class="inline-flex cursor-pointer items-center gap-1.5 bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
                     >
                         <Printer class="h-3.5 w-3.5" />
                         <span>Imprimir Ficha de Matrícula</span>
@@ -232,7 +232,7 @@
 
             <!-- Right: 4-Stage Pipeline Statusbar -->
             <div
-                class="inline-flex items-center overflow-hidden rounded-[4px] border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
+                class="inline-flex items-center overflow-hidden border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
             >
                 {#each stages as stage, idx (stage.key)}
                     {#if idx > 0}
@@ -248,7 +248,7 @@
                     >
                         {#if activeStage === stage.key}
                             <span
-                                class="h-1.5 w-1.5 rounded-full bg-[#5eead4]"
+                                class="h-1.5 w-1.5 bg-[#5eead4]"
                             ></span>
                         {/if}
                         <span>{stage.label}</span>
@@ -278,7 +278,7 @@
     <div class="min-h-0 flex-1 overflow-y-auto">
         <div class="w-full p-4 md:px-6">
             <div
-                class="overflow-hidden rounded-[8px] border border-[#e2e6ef] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] md:p-6 dark:border-neutral-800 dark:bg-neutral-900"
+                class="overflow-hidden border border-[#e2e6ef] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] md:p-6 dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <!-- Top Sheet Header: Photo + Identity + 4 Smart Stat Buttons -->
                 <div
@@ -287,7 +287,7 @@
                     <!-- Left: Photo Carnet -->
                     <div class="flex flex-col items-center">
                         <div
-                            class="flex h-36 w-32 items-center justify-center overflow-hidden rounded-[6px] border border-[#e2e8f0] bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800"
+                            class="flex h-36 w-32 items-center justify-center overflow-hidden border border-[#e2e8f0] bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#if student.photo_url}
                                 <img
@@ -309,34 +309,34 @@
                     <div class="min-w-0 space-y-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <span
-                                class="rounded-[4px] bg-[#eef0f7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-200"
+                                class="bg-[#eef0f7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-200"
                             >
                                 {student.code}
                             </span>
                             {#if normalizedStatus === 'ACTIVE' && currentClass}
                                 <span
-                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e]"
+                                    class="inline-flex items-center gap-1.5 bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e]"
                                 >
                                     <span
-                                        class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                        class="h-1.5 w-1.5 bg-[#14b8a6]"
                                     ></span>
                                     <span>Matrícula Oficial Confirmada</span>
                                 </span>
                             {:else if normalizedStatus === 'ACTIVE'}
                                 <span
-                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e]"
+                                    class="inline-flex items-center gap-1.5 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e]"
                                 >
                                     <span
-                                        class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"
+                                        class="h-1.5 w-1.5 bg-[#f59e0b]"
                                     ></span>
                                     <span>Sin Aula Asignada</span>
                                 </span>
                             {:else}
                                 <span
-                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991b1b]"
+                                    class="inline-flex items-center gap-1.5 bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991b1b]"
                                 >
                                     <span
-                                        class="h-1.5 w-1.5 rounded-full bg-[#ef4444]"
+                                        class="h-1.5 w-1.5 bg-[#ef4444]"
                                     ></span>
                                     <span>{normalizedStatus}</span>
                                 </span>
@@ -350,7 +350,7 @@
                                 Nombre Completo del Estudiante
                             </p>
                             <div
-                                class="rounded-[4px] bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                class="bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] dark:bg-neutral-800 dark:text-white"
                             >
                                 {student.last_name}, {student.first_name}
                             </div>
@@ -362,7 +362,7 @@
                                     Tipo Documento
                                 </p>
                                 <div
-                                    class="rounded-[4px] bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                    class="bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
                                 >
                                     {student.document_type || 'DNI'}
                                 </div>
@@ -372,7 +372,7 @@
                                     N° Documento
                                 </p>
                                 <div
-                                    class="flex items-center justify-between rounded-[4px] bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                    class="flex items-center justify-between bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
                                 >
                                     <span>
                                         {student.document_number || '—'}
@@ -389,7 +389,7 @@
                                     Fecha Nacimiento
                                 </p>
                                 <div
-                                    class="rounded-[4px] bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                    class="bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
                                 >
                                     {student.birth_date
                                         ? String(student.birth_date).slice(0, 10)
@@ -404,7 +404,7 @@
                         <button
                             type="button"
                             onclick={() => (activeTab = 'enrollment')}
-                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <div class="flex items-center gap-2.5">
                                 <ShieldCheck class="h-4 w-4 text-[#00A09D]" />
@@ -428,7 +428,7 @@
 
                         <Link
                             href={qrRoutes.show({ student: student.id })}
-                            class="flex items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <div class="flex items-center gap-2.5">
                                 <QrCode class="h-4 w-4 text-[#714B67]" />
@@ -449,7 +449,7 @@
                         <button
                             type="button"
                             onclick={() => (activeTab = 'history')}
-                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <div class="flex items-center gap-2.5">
                                 <CalendarCheck class="h-4 w-4 text-[#00A09D]" />
@@ -471,7 +471,7 @@
                         <button
                             type="button"
                             onclick={() => (activeTab = 'audit')}
-                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <div class="flex items-center gap-2.5">
                                 <History class="h-4 w-4 text-[#64748b]" />
@@ -494,7 +494,7 @@
 
                 <!-- Middle Strip: Género / Nivel / Grado & Sección / Turno -->
                 <div
-                    class="mt-5 grid grid-cols-1 gap-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 sm:grid-cols-2 lg:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                    class="mt-5 grid grid-cols-1 gap-3 border border-[#e5e7eb] bg-[#f8fafc] p-3.5 sm:grid-cols-2 lg:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800/50"
                 >
                     <div>
                         <p class="text-[11px] text-[#64748b]">Sexo / Género</p>
@@ -546,12 +546,12 @@
 
                 <!-- 4-Tab Notebook Header -->
                 <div
-                    class="mt-5 flex items-center gap-1 overflow-x-auto rounded-t-[6px] border-b border-[#e2e6ef] bg-[#f1f5f9] px-1.5 pt-1.5 dark:border-neutral-800 dark:bg-neutral-800/70"
+                    class="mt-5 flex items-center gap-1 overflow-x-auto border-b border-[#e2e6ef] bg-[#f1f5f9] px-1.5 pt-1.5 dark:border-neutral-800 dark:bg-neutral-800/70"
                 >
                     <button
                         type="button"
                         onclick={() => (activeTab = 'general')}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                         'general'
                             ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                             : 'text-[#64748b] hover:text-[#111827]'}"
@@ -563,7 +563,7 @@
                     <button
                         type="button"
                         onclick={() => (activeTab = 'enrollment')}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                         'enrollment'
                             ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                             : 'text-[#64748b] hover:text-[#111827]'}"
@@ -575,7 +575,7 @@
                     <button
                         type="button"
                         onclick={() => (activeTab = 'history')}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                         'history'
                             ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                             : 'text-[#64748b] hover:text-[#111827]'}"
@@ -587,7 +587,7 @@
                     <button
                         type="button"
                         onclick={() => (activeTab = 'audit')}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                         'audit'
                             ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                             : 'text-[#64748b] hover:text-[#111827]'}"
@@ -609,7 +609,7 @@
                             </h3>
                             <div class="space-y-2.5 text-xs">
                                 <div
-                                    class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                 >
                                     <p class="text-[10.5px] text-[#64748b]">
                                         Dirección Domiciliaria
@@ -622,7 +622,7 @@
                                 </div>
                                 <div class="grid grid-cols-2 gap-2.5">
                                     <div
-                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                        class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
                                         <p class="text-[10.5px] text-[#64748b]">
                                             Teléfono
@@ -635,7 +635,7 @@
                                         </p>
                                     </div>
                                     <div
-                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                        class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
                                         <p class="text-[10.5px] text-[#64748b]">
                                             Correo Electrónico
@@ -660,7 +660,7 @@
                             </h3>
                             <div class="space-y-2.5 text-xs">
                                 <div
-                                    class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                 >
                                     <p class="text-[10.5px] text-[#64748b]">
                                         Nombre Completo y Parentesco
@@ -681,7 +681,7 @@
                                 </div>
                                 <div class="grid grid-cols-3 gap-2.5">
                                     <div
-                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                        class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
                                         <p class="text-[10.5px] text-[#64748b]">
                                             DNI Apoderado
@@ -694,7 +694,7 @@
                                         </p>
                                     </div>
                                     <div
-                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                        class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
                                         <p class="text-[10.5px] text-[#64748b]">
                                             Teléfono
@@ -706,7 +706,7 @@
                                         </p>
                                     </div>
                                     <div
-                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                        class="bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
                                         <p class="text-[10.5px] text-[#64748b]">
                                             Correo
@@ -740,7 +740,7 @@
                 {#if activeTab === 'history'}
                     <div class="pt-5">
                         <div
-                            class="overflow-x-auto rounded-[6px] border border-[#e5e7eb] dark:border-neutral-800"
+                            class="overflow-x-auto border border-[#e5e7eb] dark:border-neutral-800"
                         >
                             <table
                                 class="w-full min-w-[600px] border-collapse text-left text-xs"
@@ -780,7 +780,7 @@
                                             </td>
                                             <td class="px-3 py-2">
                                                 <span
-                                                    class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold {enr.status ===
+                                                    class="px-2 py-0.5 text-[10.5px] font-semibold {enr.status ===
                                                     'ACTIVE'
                                                         ? 'bg-[#d1f5f0] text-[#0f766e]'
                                                         : 'bg-slate-100 text-slate-600'}"
@@ -811,7 +811,7 @@
                     <div class="space-y-2.5 pt-5">
                         {#each student.status_logs ?? [] as log (log.id)}
                             <div
-                                class="flex items-start justify-between gap-3 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] p-3 text-xs dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="flex items-start justify-between gap-3 border border-[#e5e7eb] bg-[#f8fafc] p-3 text-xs dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <div>
                                     <p class="font-semibold text-[#111827] dark:text-white">

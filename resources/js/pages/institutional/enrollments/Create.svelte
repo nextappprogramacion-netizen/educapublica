@@ -627,7 +627,7 @@
                     type="submit"
                     form="enrollment-create-form"
                     disabled={isSubmitting}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55] disabled:opacity-60"
+                    class="inline-flex cursor-pointer items-center gap-1.5 bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55] disabled:opacity-60"
                 >
                     <Save class="h-3.5 w-3.5" />
                     <span>
@@ -641,7 +641,7 @@
 
                 <Link
                     href={institutionalRoutes.enrollments.index()}
-                    class="rounded-[4px] border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Descartar
                 </Link>
@@ -649,7 +649,7 @@
                 <button
                     type="button"
                     onclick={validateVacancyAndReniec}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-semibold transition {activeStage ===
+                    class="inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition {activeStage ===
                     'VALIDATED'
                         ? 'border border-[#99f6e4] bg-[#e6f6f5] text-[#0f766e] hover:bg-[#ccf0ec]'
                         : 'bg-[#006D6B] text-white hover:bg-[#005957]'}"
@@ -666,7 +666,7 @@
                     <button
                         type="button"
                         onclick={() => (showActionMenu = !showActionMenu)}
-                        class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1 border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Settings class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Acción</span>
@@ -682,7 +682,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute left-0 z-30 mt-1 w-52 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute left-0 z-30 mt-1 w-52 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <button
                                 type="button"
@@ -713,7 +713,7 @@
                 <button
                     type="button"
                     onclick={() => window.print()}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-[#f1f5f9] dark:text-neutral-300"
+                    class="inline-flex cursor-pointer items-center gap-1.5 border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-[#f1f5f9] dark:text-neutral-300"
                 >
                     <Printer class="h-3.5 w-3.5" />
                     <span>Imprimir Solicitud Preliminar</span>
@@ -722,7 +722,7 @@
 
             <!-- Right: 5-Stage Pipeline Statusbar -->
             <div
-                class="inline-flex items-center overflow-hidden rounded-[4px] border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
+                class="inline-flex items-center overflow-hidden border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
             >
                 {#each stages as st, idx (st.key)}
                     {#if idx > 0}
@@ -751,7 +751,7 @@
             <form
                 id="enrollment-create-form"
                 onsubmit={handleSubmit}
-                class="overflow-hidden rounded-[8px] border border-[#e2e6ef] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] md:p-6 dark:border-neutral-800 dark:bg-neutral-900"
+                class="overflow-hidden border border-[#e2e6ef] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] md:p-6 dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <!-- Sheet Header: Solicitude Code + 4 Smart Stat Pills -->
                 <div
@@ -759,20 +759,20 @@
                 >
                     <div class="flex flex-wrap items-center gap-2">
                         <span
-                            class="rounded-[4px] bg-[#f5d0e6]/70 px-2.5 py-1 font-mono text-xs font-bold text-[#714B67] dark:bg-purple-950/70 dark:text-purple-200"
+                            class="bg-[#f5d0e6]/70 px-2.5 py-1 font-mono text-xs font-bold text-[#714B67] dark:bg-purple-950/70 dark:text-purple-200"
                         >
                             {suggestedSolicitudeCode}
                         </span>
                         {#if activeStage === 'VALIDATED'}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[4px] bg-[#7ceae3]/70 px-2.5 py-1 text-[11px] font-bold text-[#0f766e] uppercase"
+                                class="inline-flex items-center gap-1 bg-[#7ceae3]/70 px-2.5 py-1 text-[11px] font-bold text-[#0f766e] uppercase"
                             >
                                 <CheckCircle2 class="h-3.5 w-3.5" />
                                 <span>Validado Vacante</span>
                             </span>
                         {:else}
                             <span
-                                class="rounded-[4px] bg-[#7ceae3]/60 px-2.5 py-1 text-[11px] font-bold text-[#0f766e] uppercase"
+                                class="bg-[#7ceae3]/60 px-2.5 py-1 text-[11px] font-bold text-[#0f766e] uppercase"
                             >
                                 En Proceso
                             </span>
@@ -782,7 +782,7 @@
                     <!-- 4 Smart Stat Pills -->
                     <div class="flex flex-wrap items-center gap-2">
                         <div
-                            class="flex items-center gap-2 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex items-center gap-2 border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <CheckCircle2
                                 class="h-4 w-4 shrink-0 text-[#00A09D]"
@@ -804,7 +804,7 @@
                         </div>
 
                         <div
-                            class="flex items-center gap-2 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex items-center gap-2 border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <ShieldCheck
                                 class="h-4 w-4 shrink-0 {reniecVerified
@@ -830,7 +830,7 @@
                         </div>
 
                         <div
-                            class="flex items-center gap-2 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex items-center gap-2 border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <FileCheck2
                                 class="h-4 w-4 shrink-0 text-[#00A09D]"
@@ -850,7 +850,7 @@
                         <button
                             type="button"
                             onclick={() => (activeTab = 'docs')}
-                            class="flex cursor-pointer items-center gap-2 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-left text-[11px] hover:border-[#714B67]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
+                            class="flex cursor-pointer items-center gap-2 border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1.5 text-left text-[11px] hover:border-[#714B67]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
                         >
                             <Paperclip
                                 class="h-4 w-4 shrink-0 text-[#64748b]"
@@ -871,7 +871,7 @@
 
                 <!-- Applicant Type + School Year + Campus Strip -->
                 <div
-                    class="mt-4 grid grid-cols-1 gap-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] dark:border-neutral-800 dark:bg-neutral-800/50"
+                    class="mt-4 grid grid-cols-1 gap-3 border border-[#e5e7eb] bg-[#f8fafc] p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] dark:border-neutral-800 dark:bg-neutral-800/50"
                 >
                     <div>
                         <span
@@ -882,7 +882,7 @@
                         <div class="grid grid-cols-3 gap-2">
                             {#each [['NEW', 'Nuevo Ingreso'], ['CONTINUITY', 'Continuidad'], ['REENTRY', 'Reingreso']] as [val, label] (val)}
                                 <label
-                                    class="flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition {applicantType ===
+                                    class="flex cursor-pointer items-center justify-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium transition {applicantType ===
                                     val
                                         ? 'border-[#714B67] bg-white font-semibold text-[#111827] shadow-2xs dark:bg-neutral-900 dark:text-white'
                                         : 'border-transparent bg-transparent text-[#475569] hover:bg-white/60 dark:text-neutral-300'}"
@@ -919,7 +919,7 @@
                             <select
                                 id="enr-school-year"
                                 bind:value={schoolYearId}
-                                class="w-full rounded-[4px] border border-[#e2e8f0] bg-white py-1.5 pr-2.5 pl-8 text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                class="w-full border border-[#e2e8f0] bg-white py-1.5 pr-2.5 pl-8 text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                             >
                                 {#each schoolYears as yr (yr.id)}
                                     <option value={String(yr.id)}>
@@ -937,7 +937,7 @@
                             Sede / Campus Destino
                         </span>
                         <div
-                            class="flex items-center gap-2 rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-semibold text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                            class="flex items-center gap-2 border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-semibold text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                         >
                             <Building2
                                 class="h-3.5 w-3.5 shrink-0 text-[#00A09D]"
@@ -949,7 +949,7 @@
 
                 {#if applicantType !== 'NEW'}
                     <div
-                        class="mt-3 rounded-[6px] border border-[#b3e5e4] bg-[#e6f6f5]/60 p-3 dark:border-teal-900 dark:bg-teal-950/30"
+                        class="mt-3 border border-[#b3e5e4] bg-[#e6f6f5]/60 p-3 dark:border-teal-900 dark:bg-teal-950/30"
                     >
                         <label
                             for="existing-student-select"
@@ -962,7 +962,7 @@
                             id="existing-student-select"
                             bind:value={selectedExistingStudentId}
                             onchange={handleSelectExistingStudent}
-                            class="w-full rounded-[4px] border border-[#99f6e4] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-teal-800 dark:bg-neutral-900 dark:text-white"
+                            class="w-full border border-[#99f6e4] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-teal-800 dark:bg-neutral-900 dark:text-white"
                         >
                             <option value="">
                                 — Seleccione un estudiante registrado —
@@ -980,7 +980,7 @@
 
                 {#if validationNotice}
                     <div
-                        class="mt-3 flex items-center justify-between gap-2 rounded-[5px] border p-3 text-xs {validationNotice.tone ===
+                        class="mt-3 flex items-center justify-between gap-2 border p-3 text-xs {validationNotice.tone ===
                         'success'
                             ? 'border-[#b3e5e4] bg-[#e6f6f5] text-[#0f766e] dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-300'
                             : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'}"
@@ -998,7 +998,7 @@
 
                 {#if Object.keys(errors).length > 0}
                     <div
-                        class="mt-3 flex items-start gap-2 rounded-[5px] border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                        class="mt-3 flex items-start gap-2 border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
                     >
                         <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
                         <ul class="list-inside list-disc space-y-0.5">
@@ -1013,7 +1013,7 @@
                 <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
                     <!-- Left Column: Datos del Estudiante Postulante -->
                     <div
-                        class="space-y-3 rounded-[6px] border border-[#eef0f5] bg-[#fcfdff] p-4 dark:border-neutral-800 dark:bg-neutral-900/50"
+                        class="space-y-3 border border-[#eef0f5] bg-[#fcfdff] p-4 dark:border-neutral-800 dark:bg-neutral-900/50"
                     >
                         <h2
                             class="flex items-center gap-1.5 border-b border-[#e5e7eb] pb-2 text-xs font-bold text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
@@ -1039,14 +1039,14 @@
                                     required
                                     bind:value={firstName}
                                     placeholder="Nombres (ej. Sofía Valentina)"
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                                 <input
                                     type="text"
                                     required
                                     bind:value={lastName}
                                     placeholder="Apellidos (ej. Huamán Benavides)"
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -1064,7 +1064,7 @@
                                 <select
                                     id="enr-doc-type"
                                     bind:value={documentType}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option value="DNI">DNI (Nacional)</option>
                                     <option value="CE">CE</option>
@@ -1096,12 +1096,12 @@
                                         bind:value={documentNumber}
                                         oninput={() => (reniecVerified = false)}
                                         placeholder="72849103"
-                                        class="min-w-0 flex-1 rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                        class="min-w-0 flex-1 border border-[#e2e8f0] bg-white px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                     />
                                     <button
                                         type="button"
                                         onclick={verifyDocumentInline}
-                                        class="shrink-0 cursor-pointer rounded-[4px] px-3 py-2 text-[11px] font-bold text-white transition {reniecVerified
+                                        class="shrink-0 cursor-pointer px-3 py-2 text-[11px] font-bold text-white transition {reniecVerified
                                             ? 'bg-[#006D6B]'
                                             : 'bg-[#714B67] hover:bg-[#5e3d55]'}"
                                     >
@@ -1112,7 +1112,7 @@
                                 </div>
                                 {#if duplicateStudentByDoc}
                                     <div
-                                        class="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+                                        class="mt-1.5 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
                                     >
                                         <span>
                                             Ya existe: {duplicateStudentByDoc.last_name},
@@ -1145,7 +1145,7 @@
                                     id="enr-birth"
                                     type="date"
                                     bind:value={birthDate}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                             <div>
@@ -1155,7 +1155,7 @@
                                     Edad al 31 de Marzo
                                 </span>
                                 <div
-                                    class="flex items-center justify-between rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                                    class="flex items-center justify-between border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
                                 >
                                     <span
                                         class="font-semibold text-[#111827] dark:text-white"
@@ -1164,7 +1164,7 @@
                                     </span>
                                     {#if ageAtMarch31}
                                         <span
-                                            class="rounded-[3px] bg-[#d1f5f0] px-1.5 py-0.5 text-[10px] font-bold text-[#0f766e]"
+                                            class="bg-[#d1f5f0] px-1.5 py-0.5 text-[10px] font-bold text-[#0f766e]"
                                         >
                                             {ageAtMarch31.apt}
                                         </span>
@@ -1182,7 +1182,7 @@
                                 </span>
                                 <div class="grid grid-cols-2 gap-1.5">
                                     <label
-                                        class="flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-1.5 text-xs font-medium {gender ===
+                                        class="flex cursor-pointer items-center justify-center gap-1.5 border px-2 py-1.5 text-xs font-medium {gender ===
                                         'MALE'
                                             ? 'border-[#714B67] bg-white font-semibold text-[#111827]'
                                             : 'border-[#e2e8f0] bg-[#f8fafc] text-[#475569]'}"
@@ -1197,7 +1197,7 @@
                                         <span>Masculino</span>
                                     </label>
                                     <label
-                                        class="flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-1.5 text-xs font-medium {gender ===
+                                        class="flex cursor-pointer items-center justify-center gap-1.5 border px-2 py-1.5 text-xs font-medium {gender ===
                                         'FEMALE'
                                             ? 'border-[#714B67] bg-white font-semibold text-[#111827]'
                                             : 'border-[#e2e8f0] bg-[#f8fafc] text-[#475569]'}"
@@ -1224,7 +1224,7 @@
                                 <select
                                     id="enr-lang"
                                     bind:value={nativeLanguage}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option value="Castellano">
                                         Castellano
@@ -1249,13 +1249,13 @@
                                     type="text"
                                     bind:value={originModularCode}
                                     placeholder="Cód. Modular"
-                                    class="rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="border border-[#e2e8f0] bg-white px-2.5 py-2 font-mono text-xs text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                                 <input
                                     type="text"
                                     bind:value={originSchoolName}
                                     placeholder="Nombre completo de la Institución Educativa de origen"
-                                    class="rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -1263,7 +1263,7 @@
 
                     <!-- Right Column: Destino Académico & Vacante -->
                     <div
-                        class="space-y-3 rounded-[6px] border border-[#eef0f5] bg-[#fcfdff] p-4 dark:border-neutral-800 dark:bg-neutral-900/50"
+                        class="space-y-3 border border-[#eef0f5] bg-[#fcfdff] p-4 dark:border-neutral-800 dark:bg-neutral-900/50"
                     >
                         <h2
                             class="flex items-center gap-1.5 border-b border-[#00A09D]/40 pb-2 text-xs font-bold text-[#006D6B] dark:text-teal-300"
@@ -1282,7 +1282,7 @@
                             <select
                                 id="enr-level"
                                 bind:value={selectedLevelId}
-                                class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             >
                                 {#each levels as lvl (lvl.id)}
                                     <option value={String(lvl.id)}>
@@ -1302,7 +1302,7 @@
                             <select
                                 id="enr-grade"
                                 bind:value={selectedGrade}
-                                class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             >
                                 {#each availableGrades as gr (gr)}
                                     <option value={gr}>{gr}</option>
@@ -1344,7 +1344,7 @@
                                 id="enr-classroom"
                                 required
                                 bind:value={selectedClassroomId}
-                                class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-[#e2e8f0] bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             >
                                 {#each classroomsForGrade as cls (cls.id)}
                                     <option value={String(cls.id)}>
@@ -1369,7 +1369,7 @@
                                     Turno de Clases
                                 </span>
                                 <div
-                                    class="flex items-center gap-1.5 rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="flex items-center gap-1.5 border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <Sun class="h-3.5 w-3.5 text-[#00A09D]" />
                                     <span>
@@ -1390,7 +1390,7 @@
                                     id="enr-date"
                                     type="date"
                                     bind:value={enrolledAt}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#00A09D] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#00A09D] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -1403,7 +1403,7 @@
                                 Estructura Tarifaria Asignada
                             </span>
                             <div
-                                class="rounded-[5px] border border-[#b3e5e4] bg-[#e6f6f5]/80 px-3 py-2.5 text-xs dark:border-teal-900 dark:bg-teal-950/40"
+                                class="border border-[#b3e5e4] bg-[#e6f6f5]/80 px-3 py-2.5 text-xs dark:border-teal-900 dark:bg-teal-950/40"
                             >
                                 <p
                                     class="font-bold text-[#0f766e] dark:text-teal-300"
@@ -1488,7 +1488,7 @@
                     <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
                         <!-- Apoderado Titular / Económico -->
                         <div
-                            class="space-y-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                            class="space-y-3 border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
                         >
                             <div class="flex items-center justify-between">
                                 <h3
@@ -1497,7 +1497,7 @@
                                     Apoderado Titular / Económico *
                                 </h3>
                                 <span
-                                    class="rounded-[3px] bg-[#714B67] px-2 py-0.5 text-[10px] font-bold text-white"
+                                    class="bg-[#714B67] px-2 py-0.5 text-[10px] font-bold text-white"
                                 >
                                     Firma Contrato
                                 </span>
@@ -1514,7 +1514,7 @@
                                     <select
                                         id="g-rel"
                                         bind:value={guardianRelationship}
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     >
                                         <option value="MADRE">Madre</option>
                                         <option value="PADRE">Padre</option>
@@ -1536,7 +1536,7 @@
                                         type="text"
                                         bind:value={guardianDocNumber}
                                         placeholder="42981055"
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     />
                                 </div>
                             </div>
@@ -1553,7 +1553,7 @@
                                     type="text"
                                     bind:value={guardianName}
                                     placeholder="Ej. Rosa Elena Paredes Castillo"
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
 
@@ -1570,7 +1570,7 @@
                                         type="text"
                                         bind:value={guardianPhone}
                                         placeholder="+51 984 123 456"
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -1585,7 +1585,7 @@
                                         type="email"
                                         bind:value={guardianEmail}
                                         placeholder="apoderado@empresa.pe"
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     />
                                 </div>
                             </div>
@@ -1603,7 +1603,7 @@
                                         type="text"
                                         bind:value={guardianOccupation}
                                         placeholder="Contadora Pública"
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -1653,14 +1653,14 @@
                                     type="text"
                                     bind:value={address}
                                     placeholder="Av. Los Fresnos 340, Urb. Residencial Santa Anita, Lima"
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                         </div>
 
                         <!-- Segundo Padre / Apoderado -->
                         <div
-                            class="flex flex-col justify-between space-y-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                            class="flex flex-col justify-between space-y-3 border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
                         >
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
@@ -1670,7 +1670,7 @@
                                         Segundo Padre / Apoderado
                                     </h3>
                                     <span
-                                        class="rounded-[3px] border border-[#d1d5db] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#64748b]"
+                                        class="border border-[#d1d5db] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#64748b]"
                                     >
                                         Contacto Alterno
                                     </span>
@@ -1687,7 +1687,7 @@
                                         <select
                                             id="s-rel"
                                             bind:value={secondRelationship}
-                                            class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                            class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                         >
                                             <option value="PADRE">Padre</option>
                                             <option value="MADRE">Madre</option>
@@ -1708,7 +1708,7 @@
                                             type="text"
                                             bind:value={secondDocNumber}
                                             placeholder="10294857"
-                                            class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                            class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                         />
                                     </div>
                                 </div>
@@ -1725,7 +1725,7 @@
                                         type="text"
                                         bind:value={secondName}
                                         placeholder="Ej. Carlos Mendoza Aguirre"
-                                        class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                        class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                     />
                                 </div>
 
@@ -1742,7 +1742,7 @@
                                             type="text"
                                             bind:value={secondPhone}
                                             placeholder="+51 991 765 432"
-                                            class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                            class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                         />
                                     </div>
                                     <div>
@@ -1757,14 +1757,14 @@
                                             type="text"
                                             bind:value={secondWorkplace}
                                             placeholder="Empresa / Institución"
-                                            class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                            class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             <div
-                                class="rounded-[5px] border border-[#e2e8f0] bg-white p-3 text-[11px] text-[#64748b] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
+                                class="border border-[#e2e8f0] bg-white p-3 text-[11px] text-[#64748b] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
                             >
                                 Ambos padres podrán recibir notificaciones de
                                 asistencia y comunicaciones escolares del
@@ -1778,7 +1778,7 @@
                 {#if activeTab === 'docs'}
                     <div class="mt-4 space-y-3">
                         <div
-                            class="flex flex-wrap items-center justify-between gap-2 rounded-[5px] bg-[#f8fafc] px-3.5 py-2 text-xs dark:bg-neutral-800/60"
+                            class="flex flex-wrap items-center justify-between gap-2 bg-[#f8fafc] px-3.5 py-2 text-xs dark:bg-neutral-800/60"
                         >
                             <span
                                 class="font-bold text-[#111827] dark:text-white"
@@ -1792,7 +1792,7 @@
                         </div>
 
                         <div
-                            class="overflow-x-auto rounded-[6px] border border-[#e5e7eb] dark:border-neutral-800"
+                            class="overflow-x-auto border border-[#e5e7eb] dark:border-neutral-800"
                         >
                             <table
                                 class="w-full min-w-[680px] border-collapse text-left text-xs"
@@ -1835,7 +1835,7 @@
                                             </td>
                                             <td class="px-3 py-2.5">
                                                 <span
-                                                    class="rounded-[3px] px-2 py-0.5 text-[10.5px] font-semibold {doc.priorityTone ===
+                                                    class="px-2 py-0.5 text-[10.5px] font-semibold {doc.priorityTone ===
                                                     'rose'
                                                         ? 'bg-rose-50 text-rose-700'
                                                         : 'bg-slate-100 text-slate-600'}"
@@ -1853,7 +1853,7 @@
                                             </td>
                                             <td class="px-3 py-2.5 text-right">
                                                 <label
-                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                                    class="inline-flex cursor-pointer items-center gap-1 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                                                 >
                                                     <input
                                                         type="file"
@@ -1894,7 +1894,7 @@
                                         </td>
                                         <td class="px-3 py-2.5">
                                             <span
-                                                class="rounded-[3px] bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700"
+                                                class="bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700"
                                             >
                                                 Obligatorio
                                             </span>
@@ -1918,7 +1918,7 @@
                                                 type="button"
                                                 onclick={() =>
                                                     photoFileInput?.click()}
-                                                class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                                class="inline-flex cursor-pointer items-center gap-1 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f8fafc] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                                             >
                                                 <Camera class="h-3 w-3" />
                                                 <span>Subir Imagen</span>
@@ -1945,7 +1945,7 @@
                                 <select
                                     id="enr-blood"
                                     bind:value={bloodGroup}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option value="O Positivo (O+)">
                                         O Positivo (O+)
@@ -1975,7 +1975,7 @@
                                 <select
                                     id="enr-ins"
                                     bind:value={healthInsurance}
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 >
                                     <option value="EsSalud">EsSalud</option>
                                     <option value="SIS Escolar (MINSA)">
@@ -1999,7 +1999,7 @@
                                     type="text"
                                     bind:value={emergencyPhone}
                                     placeholder="+51 984 000 111"
-                                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                    class="w-full border border-[#e2e8f0] bg-[#eef2f6] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -2017,12 +2017,12 @@
                                 rows="3"
                                 bind:value={medicalAllergies}
                                 placeholder="Describa alergias a medicamentos (penicilina, etc.), alimentos, o si requiere medicación preventiva en tópico escolar..."
-                                class="w-full rounded-[4px] border border-[#e2e8f0] bg-[#eef2f6] p-2.5 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-[#e2e8f0] bg-[#eef2f6] p-2.5 text-xs text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                             ></textarea>
                         </div>
 
                         <div
-                            class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
+                            class="flex flex-wrap items-center justify-between gap-3 border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
                         >
                             <div>
                                 <p
@@ -2073,7 +2073,7 @@
                             class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
                         >
                             <div
-                                class="rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <p class="text-[11px] text-[#64748b]">
                                     Cuota de Ingreso
@@ -2088,7 +2088,7 @@
                                 </p>
                             </div>
                             <div
-                                class="rounded-[6px] border border-[#b3e5e4] bg-[#e6f6f5]/70 p-3.5 dark:border-teal-900 dark:bg-teal-950/30"
+                                class="border border-[#b3e5e4] bg-[#e6f6f5]/70 p-3.5 dark:border-teal-900 dark:bg-teal-950/30"
                             >
                                 <p class="text-[11px] text-[#0f766e]">
                                     Matrícula Anual {yearName}
@@ -2101,7 +2101,7 @@
                                 </p>
                             </div>
                             <div
-                                class="rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <p class="text-[11px] text-[#64748b]">
                                     Pensión Mensual (10 cuotas)
@@ -2117,7 +2117,7 @@
                                 </p>
                             </div>
                             <div
-                                class="rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="border border-[#e5e7eb] bg-[#f8fafc] p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <p class="text-[11px] text-[#64748b]">
                                     Beneficio Pronto Pago (10%)
@@ -2136,7 +2136,7 @@
 
                         <!-- Cronograma Oficial -->
                         <div
-                            class="overflow-hidden rounded-[6px] border border-[#e5e7eb] dark:border-neutral-800"
+                            class="overflow-hidden border border-[#e5e7eb] dark:border-neutral-800"
                         >
                             <div
                                 class="flex items-center justify-between border-b border-[#e5e7eb] bg-[#f8fafc] px-3.5 py-2 dark:border-neutral-800 dark:bg-neutral-800/60"
@@ -2150,7 +2150,7 @@
                                 <button
                                     type="button"
                                     onclick={() => window.print()}
-                                    class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f3f4f6]"
+                                    class="inline-flex cursor-pointer items-center gap-1 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f3f4f6]"
                                 >
                                     <Download class="h-3 w-3" />
                                     <span>Descargar Cronograma</span>
@@ -2203,7 +2203,7 @@
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <span
-                                                    class="rounded-full bg-[#006D6B] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                                                    class="bg-[#006D6B] px-2.5 py-0.5 text-[10px] font-semibold text-white"
                                                 >
                                                     ✓ Pagado
                                                 </span>
@@ -2229,7 +2229,7 @@
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <span
-                                                    class="rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700"
+                                                    class="bg-sky-50 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700"
                                                 >
                                                     Programado
                                                 </span>
@@ -2255,7 +2255,7 @@
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <span
-                                                    class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                                                    class="bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
                                                 >
                                                     Pendiente
                                                 </span>
@@ -2285,7 +2285,7 @@
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <span
-                                                    class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                                                    class="bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
                                                 >
                                                     8 Cuotas Pendientes
                                                 </span>
@@ -2299,7 +2299,7 @@
                         <!-- Bottom 2 Cards: Facturación + Compromiso & Firma -->
                         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                             <div
-                                class="space-y-2.5 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="space-y-2.5 border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <div class="flex items-center justify-between">
                                     <h4
@@ -2313,7 +2313,7 @@
                                         </span>
                                     </h4>
                                     <span
-                                        class="rounded-[3px] bg-[#7ceae3]/70 px-2 py-0.5 text-[10px] font-bold text-[#0f766e]"
+                                        class="bg-[#7ceae3]/70 px-2 py-0.5 text-[10px] font-bold text-[#0f766e]"
                                     >
                                         SUNAT OK
                                     </span>
@@ -2348,7 +2348,7 @@
                             </div>
 
                             <div
-                                class="space-y-2.5 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="space-y-2.5 border border-[#e5e7eb] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/50"
                             >
                                 <div class="flex items-center justify-between">
                                     <h4
@@ -2357,7 +2357,7 @@
                                         Compromiso de Pago &amp; Firma Digital
                                     </h4>
                                     <span
-                                        class="rounded-[3px] bg-[#006D6B] px-2 py-0.5 text-[10px] font-bold text-white"
+                                        class="bg-[#006D6B] px-2 py-0.5 text-[10px] font-bold text-white"
                                     >
                                         {contractSigned
                                             ? 'Suscrito'
@@ -2370,7 +2370,7 @@
                                     pensiones y servicios educativos prestados.
                                 </p>
                                 <label
-                                    class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#b3e5e4] bg-white p-2.5 text-xs dark:border-teal-900 dark:bg-neutral-900"
+                                    class="flex cursor-pointer items-center justify-between border border-[#b3e5e4] bg-white p-2.5 text-xs dark:border-teal-900 dark:bg-neutral-900"
                                 >
                                     <span
                                         class="inline-flex items-center gap-2 font-semibold text-[#111827] dark:text-white"

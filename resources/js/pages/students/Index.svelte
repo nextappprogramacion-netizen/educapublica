@@ -449,14 +449,14 @@
                     {#if canManage}
                         <Link
                             href={institutionalRoutes.students.create()}
-                            class="inline-flex items-center gap-1 rounded-[4px] bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55]"
+                            class="inline-flex items-center gap-1 bg-[#714B67] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5e3d55]"
                         >
                             <Plus class="h-3.5 w-3.5" />
                             <span>Crear</span>
                         </Link>
                         <Link
                             href={institutionalRoutes.students.import()}
-                            class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <FileSpreadsheet
                                 class="h-3.5 w-3.5 text-[#714B67]"
@@ -471,7 +471,7 @@
                             type="button"
                             aria-expanded={showActionMenu}
                             onclick={() => (showActionMenu = !showActionMenu)}
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                            class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             <Settings class="h-3.5 w-3.5 text-[#6b7280]" />
                             <span>Acción</span>
@@ -488,7 +488,7 @@
                             ></button>
                             <div
                                 role="menu"
-                                class="absolute left-0 z-30 mt-1 w-56 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                                class="absolute left-0 z-30 mt-1 w-56 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                             >
                                 <button
                                     type="button"
@@ -539,7 +539,7 @@
                 class="flex flex-1 flex-wrap items-center justify-end gap-2.5"
             >
                 <div
-                    class="flex min-w-[260px] max-w-lg flex-1 items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
+                    class="flex min-w-[260px] max-w-lg flex-1 items-center gap-1.5 border border-[#d1d5db] bg-[#f8f9fc] px-2.5 py-1 transition focus-within:border-[#714B67] focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/80"
                 >
                     <Search
                         aria-hidden="true"
@@ -550,7 +550,7 @@
                     <div class="flex flex-wrap items-center gap-1">
                         {#if selectedStatus}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#f5d0e6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#5b2147] dark:bg-purple-950/70 dark:text-purple-200"
+                                class="inline-flex items-center gap-1 bg-[#f5d0e6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#5b2147] dark:bg-purple-950/70 dark:text-purple-200"
                             >
                                 <span>
                                     Estado: {statusLabels[selectedStatus] ??
@@ -572,7 +572,7 @@
 
                         {#if selectedYearName}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#99f6e4] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#115e59] dark:bg-teal-950/70 dark:text-teal-200"
+                                class="inline-flex items-center gap-1 bg-[#99f6e4] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#115e59] dark:bg-teal-950/70 dark:text-teal-200"
                             >
                                 <span>Año: {selectedYearName}</span>
                                 <button
@@ -591,7 +591,7 @@
 
                         {#if selectedLevelName}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#e0e7ff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#3730a3] dark:bg-indigo-950/70 dark:text-indigo-200"
+                                class="inline-flex items-center gap-1 bg-[#e0e7ff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#3730a3] dark:bg-indigo-950/70 dark:text-indigo-200"
                             >
                                 <span>
                                     Nivel: {formatDisplayCase(
@@ -615,7 +615,7 @@
 
                         {#if selectedShiftName}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#e0f2fe] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#0369a1] dark:bg-sky-950/70 dark:text-sky-200"
+                                class="inline-flex items-center gap-1 bg-[#e0f2fe] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#0369a1] dark:bg-sky-950/70 dark:text-sky-200"
                             >
                                 <span>
                                     Turno: {formatDisplayCase(
@@ -639,7 +639,7 @@
 
                         {#if selectedClassroomObj}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#e2e8f0] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
+                                class="inline-flex items-center gap-1 bg-[#e2e8f0] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] dark:bg-neutral-700 dark:text-neutral-200"
                             >
                                 <span>
                                     Aula: {selectedClassroomObj.grade} -
@@ -661,7 +661,7 @@
 
                         {#if onlyObserved}
                             <span
-                                class="inline-flex items-center gap-1 rounded-[3px] bg-[#fee2e2] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#b91c1c] dark:bg-rose-950/70 dark:text-rose-200"
+                                class="inline-flex items-center gap-1 bg-[#fee2e2] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#b91c1c] dark:bg-rose-950/70 dark:text-rose-200"
                             >
                                 <span>Con Observación</span>
                                 <button
@@ -692,7 +692,7 @@
                         type="button"
                         onclick={() => (showAddFilterMenu = !showAddFilterMenu)}
                         title="Opciones de filtro"
-                        class="shrink-0 rounded-[2px] p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
+                        class="shrink-0 p-0.5 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:hover:bg-neutral-700"
                     >
                         <SlidersHorizontal class="h-3.5 w-3.5" />
                     </button>
@@ -706,7 +706,7 @@
                         {students.from || 0}-{students.to || 0} / {students.total}
                     </span>
                     <div
-                        class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                        class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                     >
                         <button
                             type="button"
@@ -743,7 +743,7 @@
 
                 <!-- 3-Icon View Switcher (Lista, Kanban, Resumen) -->
                 <div
-                    class="inline-flex overflow-hidden rounded-[4px] border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
+                    class="inline-flex overflow-hidden border border-[#d1d5db] bg-white dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     <button
                         type="button"
@@ -803,7 +803,7 @@
                         onlyObserved = false;
                         applyFilters();
                     }}
-                    class="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold transition {!selectedLevelId &&
+                    class="px-2.5 py-0.5 text-[11.5px] font-semibold transition {!selectedLevelId &&
                     !selectedStatus &&
                     !onlyObserved
                         ? 'bg-[#714B67] text-white'
@@ -826,7 +826,7 @@
                             onlyObserved = false;
                             applyFilters();
                         }}
-                        class="rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition {selectedLevelId ===
+                        class="border px-2.5 py-0.5 text-[11.5px] font-medium transition {selectedLevelId ===
                         String(lvl.id)
                             ? 'border-[#714B67] bg-[#f4edf2] font-semibold text-[#714B67] dark:border-purple-600 dark:bg-purple-950/50 dark:text-purple-200'
                             : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f3f4f6] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
@@ -843,7 +843,7 @@
                         onlyObserved = false;
                         applyFilters();
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition {selectedStatus ===
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-medium transition {selectedStatus ===
                     'ACTIVE'
                         ? 'border-[#00A09D] bg-[#99f6e4]/70 font-semibold text-[#0f766e] dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
                         : 'border-[#99f6e4] bg-[#e6f6f5] text-[#0f766e] hover:bg-[#ccf0ec] dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300'}"
@@ -860,7 +860,7 @@
                         }
                         applyFilters();
                     }}
-                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold transition {onlyObserved
+                    class="inline-flex items-center gap-1 border px-2.5 py-0.5 text-[11.5px] font-semibold transition {onlyObserved
                         ? 'border-[#b91c1c] bg-[#b91c1c] text-white'
                         : 'border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c] hover:bg-[#fee2e2] dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}"
                 >
@@ -889,7 +889,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute left-0 z-30 mt-1 max-h-96 w-64 overflow-y-auto rounded-[4px] border border-[#d1d5db] bg-white py-1.5 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute left-0 z-30 mt-1 max-h-96 w-64 overflow-y-auto border border-[#d1d5db] bg-white py-1.5 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             <div
                                 class="px-3 py-1 text-[10px] font-bold text-[#9ca3af] uppercase"
@@ -1037,7 +1037,7 @@
                     <button
                         type="button"
                         onclick={() => (showGroupByMenu = !showGroupByMenu)}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <Layers class="h-3.5 w-3.5 text-[#6b7280]" />
                         <span>Agrupar por: {groupByLabels[groupBy]}</span>
@@ -1053,7 +1053,7 @@
                             class="fixed inset-0 z-20 cursor-default"
                         ></button>
                         <div
-                            class="absolute right-0 z-30 mt-1 w-48 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            class="absolute right-0 z-30 mt-1 w-48 border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
                             {#each [['none', 'Sin agrupar'], ['level', 'Nivel / Grado'], ['classroom', 'Aula / Sección'], ['shift', 'Turno'], ['status', 'Condición']] as [val, label] (val)}
                                 <button
@@ -1080,7 +1080,7 @@
                 <button
                     type="button"
                     onclick={() => (onlyFavorites = !onlyFavorites)}
-                    class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
+                    class="inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-[11.5px] font-medium transition {onlyFavorites
                         ? 'border-amber-400 bg-amber-50 font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
                         : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}"
                 >
@@ -1119,7 +1119,7 @@
         <div class="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <!-- Card 1: Total Matriculados -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1144,7 +1144,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#f4edf2] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#f4edf2] text-[#714B67] dark:bg-purple-950/60 dark:text-purple-300"
                     >
                         <GraduationCap class="h-4 w-4" />
                     </span>
@@ -1152,10 +1152,10 @@
 
                 <div class="mt-2.5">
                     <div
-                        class="h-1.5 w-full overflow-hidden rounded-full bg-[#eceef5] dark:bg-neutral-800"
+                        class="h-1.5 w-full overflow-hidden bg-[#eceef5] dark:bg-neutral-800"
                     >
                         <div
-                            class="h-full rounded-full bg-[#714B67] transition-all"
+                            class="h-full bg-[#714B67] transition-all"
                             style="width: {Math.min(
                                 100,
                                 effectiveStats.occupancy_pct,
@@ -1179,7 +1179,7 @@
 
             <!-- Card 2: Ratio de Género -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1212,7 +1212,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <PieChart class="h-4 w-4" />
                     </span>
@@ -1222,11 +1222,11 @@
                     class="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[#4b5563] tabular-nums dark:text-neutral-300"
                 >
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="h-2 w-2 rounded-full bg-[#714B67]"></span>
+                        <span class="h-2 w-2 bg-[#714B67]"></span>
                         <span>{effectiveStats.female_count} Alumnas</span>
                     </span>
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="h-2 w-2 rounded-full bg-[#00A09D]"></span>
+                        <span class="h-2 w-2 bg-[#00A09D]"></span>
                         <span>{effectiveStats.male_count} Alumnos</span>
                     </span>
                 </div>
@@ -1234,7 +1234,7 @@
 
             <!-- Card 3: Validación de Nómina -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1252,7 +1252,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#7ceae3]/60 text-[#0f766e] dark:bg-teal-950/70 dark:text-teal-300"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#7ceae3]/60 text-[#0f766e] dark:bg-teal-950/70 dark:text-teal-300"
                     >
                         <RefreshCw class="h-4 w-4" />
                     </span>
@@ -1266,7 +1266,7 @@
                     </span>
                     {#if effectiveStats.observed_count > 0}
                         <span
-                            class="inline-flex items-center gap-1 rounded-[4px] border border-[#fca5a5] bg-[#fef2f2] px-1.5 py-0.5 font-semibold text-[#b91c1c] dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                            class="inline-flex items-center gap-1 border border-[#fca5a5] bg-[#fef2f2] px-1.5 py-0.5 font-semibold text-[#b91c1c] dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                         >
                             <AlertTriangle class="h-3 w-3" />
                             <span>
@@ -1285,7 +1285,7 @@
 
             <!-- Card 4: Asistencia Promedio -->
             <div
-                class="flex flex-col justify-between rounded-[6px] border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                class="flex flex-col justify-between border border-[#e5e7eb] bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
             >
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -1305,7 +1305,7 @@
                         </div>
                     </div>
                     <span
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
+                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#eef2f6] text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-300"
                     >
                         <Calendar class="h-4 w-4" />
                     </span>
@@ -1342,7 +1342,7 @@
         {:else if viewMode === 'kanban'}
             {#if visibleStudents.length === 0}
                 <div
-                    class="flex flex-1 flex-col items-center justify-center gap-2 rounded-[6px] border border-[#dde1ea] bg-white py-16 text-center text-[#6c757d] dark:border-neutral-800 dark:bg-neutral-900"
+                    class="flex flex-1 flex-col items-center justify-center gap-2 border border-[#dde1ea] bg-white py-16 text-center text-[#6c757d] dark:border-neutral-800 dark:bg-neutral-900"
                 >
                     <UserX class="h-8 w-8 opacity-40" />
                     <p
@@ -1364,7 +1364,7 @@
                             student.current_enrollment?.classroom}
                         {@const currentLevel = currentClass?.educational_level}
                         <article
-                            class="flex flex-col justify-between rounded-[6px] border border-[#dee2e6] border-l-[3px] {getKanbanBorderClass(
+                            class="flex flex-col justify-between border border-[#dee2e6] border-l-[3px] {getKanbanBorderClass(
                                 student.status,
                             )} bg-white p-3.5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                         >
@@ -1447,7 +1447,7 @@
                                         student: student.id,
                                     })}
                                     title="Ver ficha"
-                                    class="inline-flex items-center gap-1 rounded-[4px] border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                    class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                 >
                                     <Eye class="h-3 w-3" />
                                     Ficha
@@ -1479,7 +1479,7 @@
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {#each levelSummary as item (item.level.id)}
                     <div
-                        class="rounded-[6px] border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+                        class="border border-[#dde1ea] bg-white p-4 shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
                     >
                         <div class="flex items-center justify-between">
                             <h3
@@ -1488,7 +1488,7 @@
                                 {formatDisplayCase(item.level.name)}
                             </h3>
                             <span
-                                class="rounded-full bg-[#f4edf2] px-2.5 py-0.5 text-[11px] font-semibold text-[#714B67] dark:bg-purple-950/60 dark:text-purple-200"
+                                class="bg-[#f4edf2] px-2.5 py-0.5 text-[11px] font-semibold text-[#714B67] dark:bg-purple-950/60 dark:text-purple-200"
                             >
                                 {item.classroomsCount} aulas
                             </span>
@@ -1504,10 +1504,10 @@
                             </span>
                         </div>
                         <div
-                            class="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#eceef5] dark:bg-neutral-800"
+                            class="mt-2 h-2 w-full overflow-hidden bg-[#eceef5] dark:bg-neutral-800"
                         >
                             <div
-                                class="h-full rounded-full bg-[#00A09D]"
+                                class="h-full bg-[#00A09D]"
                                 style="width: {Math.min(100, item.pct)}%"
                             ></div>
                         </div>

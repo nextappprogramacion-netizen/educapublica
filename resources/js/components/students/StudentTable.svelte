@@ -254,7 +254,7 @@
 </script>
 
 <div
-    class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[6px] border border-[#dde1ea] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
+    class="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#dde1ea] bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900"
 >
     <div class="min-h-0 flex-1 overflow-auto">
         <table class="w-full min-w-[1060px] border-collapse text-left text-xs">
@@ -268,7 +268,7 @@
                             checked={allVisibleSelected}
                             onchange={() => onToggleSelectAll(sortedRows)}
                             aria-label="Seleccionar todos los estudiantes"
-                            class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                            class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                         />
                     </th>
                     <th
@@ -356,7 +356,7 @@
                                     onchange={() =>
                                         onToggleRowSelect(student.id)}
                                     aria-label="Seleccionar {student.last_name}, {student.first_name}"
-                                    class="h-3.5 w-3.5 rounded-[2px] border-[#cbd5e1] accent-[#714B67]"
+                                    class="h-3.5 w-3.5 border-[#cbd5e1] accent-[#714B67]"
                                 />
                             </td>
 
@@ -381,12 +381,12 @@
                                         <img
                                             src={student.photo_url}
                                             alt={student.full_name}
-                                            class="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#e2e8f0] dark:ring-neutral-700"
+                                            class="h-8 w-8 shrink-0 object-cover ring-1 ring-[#e2e8f0] dark:ring-neutral-700"
                                         />
                                     {:else}
                                         <span
                                             aria-hidden="true"
-                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold {getAvatarPalette(
+                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[11px] font-bold {getAvatarPalette(
                                                 student,
                                             )}"
                                         >
@@ -454,7 +454,7 @@
                             <td class="px-2.5 py-2.5">
                                 {#if lvl}
                                     <span
-                                        class="inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
+                                        class="inline-flex items-center border px-2 py-0.5 text-[11px] font-medium {getLevelPillClass(
                                             lvl.code,
                                             lvl.name,
                                         )}"
@@ -532,7 +532,7 @@
                             <!-- Condición -->
                             <td class="px-2.5 py-2.5">
                                 <span
-                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium {getConditionPillClass(
+                                    class="inline-flex items-center px-2.5 py-0.5 text-[11px] font-medium {getConditionPillClass(
                                         student.status,
                                     )}"
                                 >
@@ -544,19 +544,19 @@
                             <td class="px-2.5 py-2.5">
                                 {#if validated}
                                     <span
-                                        class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                                        class="inline-flex items-center gap-1.5 bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                                     >
                                         <span
-                                            class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                            class="h-1.5 w-1.5 bg-[#14b8a6]"
                                         ></span>
                                         <span>Validado</span>
                                     </span>
                                 {:else}
                                     <span
-                                        class="inline-flex items-center gap-1.5 rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#b91c1c] dark:bg-rose-950/60 dark:text-rose-300"
+                                        class="inline-flex items-center gap-1.5 bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#b91c1c] dark:bg-rose-950/60 dark:text-rose-300"
                                     >
                                         <span
-                                            class="h-1.5 w-1.5 rounded-full bg-[#ef4444]"
+                                            class="h-1.5 w-1.5 bg-[#ef4444]"
                                         ></span>
                                         <span>En Revisión</span>
                                     </span>
@@ -575,7 +575,7 @@
                                                 onChangeStatus?.(student)}
                                             title="Cambiar estado / revisar observación"
                                             aria-label="Revisar {student.last_name}, {student.first_name}"
-                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
                                         >
                                             <Bell class="h-3.5 w-3.5" />
                                         </button>
@@ -586,7 +586,7 @@
                                         })}
                                         title="Ver ficha del estudiante"
                                         aria-label="Ver ficha de {student.last_name}, {student.first_name}"
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-purple-500 dark:hover:text-purple-300"
+                                        class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-purple-500 dark:hover:text-purple-300"
                                     >
                                         <FileText class="h-3.5 w-3.5" />
                                     </Link>
@@ -596,7 +596,7 @@
                                         })}
                                         title="Editar estudiante"
                                         aria-label="Editar {student.last_name}, {student.first_name}"
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#00A09D] hover:bg-[#e6f6f5] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-teal-500 dark:hover:text-teal-300"
+                                        class="inline-flex h-7 w-7 items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#00A09D] hover:bg-[#e6f6f5] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-teal-500 dark:hover:text-teal-300"
                                     >
                                         <Pencil class="h-3.5 w-3.5" />
                                     </Link>
@@ -607,7 +607,7 @@
                                                 onChangeStatus?.(student)}
                                             title="Cambiar estado"
                                             aria-label="Cambiar estado de {student.last_name}, {student.first_name}"
-                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-[#e2e6f0] bg-white text-[#4b5563] transition hover:border-[#714B67] hover:bg-[#f4edf2] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                         >
                                             <RefreshCw class="h-3.5 w-3.5" />
                                         </button>
@@ -642,13 +642,13 @@
             <span
                 class="inline-flex items-center gap-1.5 font-medium text-[#0f766e] dark:text-teal-300"
             >
-                <span class="h-2 w-2 rounded-full bg-[#14b8a6]"></span>
+                <span class="h-2 w-2 bg-[#14b8a6]"></span>
                 <span>{visibleValidatedCount} Validados</span>
             </span>
             <span
                 class="inline-flex items-center gap-1.5 font-medium text-[#b91c1c] dark:text-rose-400"
             >
-                <span class="h-2 w-2 rounded-full bg-[#ef4444]"></span>
+                <span class="h-2 w-2 bg-[#ef4444]"></span>
                 <span>{visibleObservedCount} En Revisión / Faltante</span>
             </span>
         </div>

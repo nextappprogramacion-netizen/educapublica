@@ -102,7 +102,6 @@ test('authorized user can view institutional structure and settings', function (
         ['route' => 'institutional.structure.grades', 'component' => 'institutional/structure/Grades'],
         ['route' => 'institutional.structure.levels', 'component' => 'institutional/structure/Levels'],
         ['route' => 'institutional.structure.shifts', 'component' => 'institutional/structure/Shifts'],
-        ['route' => 'institutional.structure.tutors', 'component' => 'institutional/structure/Tutors'],
         ['route' => 'institutional.structure.capacity', 'component' => 'institutional/structure/Capacity'],
         ['route' => 'institutional.structure.academic-period', 'component' => 'institutional/structure/AcademicPeriod'],
     ];
@@ -2473,6 +2472,26 @@ test('institutional teachers enforce business rules for soft-delete uniqueness, 
         ->and($teacher->profile_data['university'])->toBe('UNMSM')
         ->and($classroomA->fresh()->tutor)->toBe('MAG. CARLOS ALBERTO MENDOZA RAMOS');
 
+    // Eager-loading tutorClassroomModel must preserve string tutor_classroom in Inertia props
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/Teachers')
+            ->where('teachers.0.id', $teacher->id)
+            ->where('teachers.0.tutor_classroom', $teacher->tutor_classroom)
+            ->where('teachers.0.tutor_classroom_model.id', $classroomA->id)
+        );
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.edit', $teacher))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/teachers/Edit')
+            ->where('teacher.tutor_classroom', $teacher->tutor_classroom)
+            ->where('teacher.tutor_classroom_model.id', $classroomA->id)
+        );
+
     // 3. Another teacher cannot claim the same tutor_classroom_id
     $this->actingAs($this->director)
         ->post(route('institutional.teachers.store'), [
@@ -2546,4 +2565,63 @@ test('institutional teachers enforce business rules for soft-delete uniqueness, 
         ->assertRedirect(route('institutional.teachers.index'));
 
     expect(Teacher::where('document_number', '41234567')->count())->toBe(1);
+});
+
+test('educational levels support assigning coordinator from teacher directory or manual fields', function () {
+    $coordinator = Teacher::create([
+        'code' => 'ESC-990001',
+        'document_type' => 'DNI',
+        'document_number' => '46781234',
+        'title' => 'Mg.',
+        'first_name' => 'Patricia',
+        'last_name' => 'Ramos Mendoza',
+        'specialty' => 'Educación Inicial',
+        'email' => 'p.ramos@colegio.edu.pe',
+        'contract_type' => 'NOMBRADO',
+        'status' => 'ACTIVE',
+        'workflow_stage' => 'ACTIVE',
+        'siagie_status' => 'VALIDATED',
+    ]);
+
+    $this->actingAs($this->director)
+        ->post(route('institutional.levels.store'), [
+            'name' => 'Educación Inicial',
+            'code' => 'INI',
+            'description' => 'Cuna-Jardín Escolarizado',
+            'coordinator_teacher_id' => $coordinator->id,
+            'is_active' => true,
+        ])
+        ->assertRedirect();
+
+    $level = EducationalLevel::where('code', 'INI')->firstOrFail();
+
+    expect($level->coordinator_teacher_id)->toBe($coordinator->id)
+        ->and($level->coordinator_name)->toBe('MG. PATRICIA RAMOS MENDOZA')
+        ->and($level->coordinator_email)->toBe('p.ramos@colegio.edu.pe');
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.levels'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/Levels')
+            ->has('teachers')
+        );
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.levels.update', $level), [
+            'name' => 'Educación Inicial',
+            'code' => 'INI',
+            'description' => 'Cuna-Jardín Escolarizado',
+            'coordinator_teacher_id' => null,
+            'coordinator_name' => 'Lic. Andrea Quispe R.',
+            'coordinator_email' => 'A.Quispe@Colegio.edu.pe',
+            'is_active' => true,
+        ])
+        ->assertRedirect();
+
+    $level->refresh();
+
+    expect($level->coordinator_teacher_id)->toBeNull()
+        ->and($level->coordinator_name)->toBe('LIC. ANDREA QUISPE R.')
+        ->and($level->coordinator_email)->toBe('a.quispe@colegio.edu.pe');
 });

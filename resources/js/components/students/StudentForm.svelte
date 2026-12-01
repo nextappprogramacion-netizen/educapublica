@@ -430,7 +430,7 @@
 <form
     id={formId}
     onsubmit={handleSubmit}
-    class="overflow-hidden rounded-[8px] border border-[#e2e6ef] bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:border-neutral-800 dark:bg-neutral-900"
+    class="overflow-hidden border border-[#e2e6ef] bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:border-neutral-800 dark:bg-neutral-900"
 >
     <div class="p-5 md:p-6">
         <!-- Top Sheet Section: Photo + Identity + 4 Smart Stat Buttons -->
@@ -452,7 +452,7 @@
                     onclick={() => photoFileInput?.click()}
                     onkeydown={(e) =>
                         e.key === 'Enter' && photoFileInput?.click()}
-                    class="group relative flex h-36 w-32 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[6px] border border-dashed border-[#cbd5e1] bg-[#eef2f6] text-center transition hover:border-[#714B67] dark:border-neutral-700 dark:bg-neutral-800"
+                    class="group relative flex h-36 w-32 cursor-pointer flex-col items-center justify-center overflow-hidden border border-dashed border-[#cbd5e1] bg-[#eef2f6] text-center transition hover:border-[#714B67] dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     {#if photoPreview}
                         <img
@@ -467,7 +467,7 @@
                                 clearPhoto();
                             }}
                             title="Quitar foto"
-                            class="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white opacity-0 transition group-hover:opacity-100"
+                            class="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center bg-black/65 text-white opacity-0 transition group-hover:opacity-100"
                         >
                             <X class="h-3.5 w-3.5" />
                         </button>
@@ -503,14 +503,14 @@
                             onkeydown={(e) =>
                                 e.key === 'Enter' && (editingCode = false)}
                             placeholder="ALU-2026-00001"
-                            class="w-40 rounded-[4px] border border-[#714B67] bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#334155] uppercase focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-40 border border-[#714B67] bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#334155] uppercase focus:outline-none dark:bg-neutral-800 dark:text-white"
                         />
                     {:else}
                         <button
                             type="button"
                             onclick={() => (editingCode = true)}
                             title="Clic para editar código modular"
-                            class="rounded-[4px] bg-[#eef0f7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4b5563] transition hover:bg-[#e2e6f3] dark:bg-neutral-800 dark:text-neutral-200"
+                            class="bg-[#eef0f7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4b5563] transition hover:bg-[#e2e6f3] dark:bg-neutral-800 dark:text-neutral-200"
                         >
                             {code || suggestedCode || 'AUTO-GENERADO'}
                         </button>
@@ -518,19 +518,19 @@
 
                     {#if selectedClassroomId}
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                            class="inline-flex items-center gap-1.5 bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                         >
                             <span
-                                class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                class="h-1.5 w-1.5 bg-[#14b8a6]"
                             ></span>
                             <span>Matrícula Oficial Confirmada</span>
                         </span>
                     {:else}
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
+                            class="inline-flex items-center gap-1.5 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
                         >
                             <span
-                                class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"
+                                class="h-1.5 w-1.5 bg-[#f59e0b]"
                             ></span>
                             <span>Pre-Registro (Sin Aula Asignada)</span>
                         </span>
@@ -557,7 +557,7 @@
                                 required
                                 bind:value={firstName}
                                 placeholder="Nombres (ej. Sofía Valentina)"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             {#if errors.first_name}
                                 <p class="mt-0.5 text-[11px] text-rose-600">
@@ -572,7 +572,7 @@
                                 required
                                 bind:value={lastName}
                                 placeholder="Apellidos (ej. Huamán Benavides)"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             {#if errors.last_name}
                                 <p class="mt-0.5 text-[11px] text-rose-600">
@@ -595,7 +595,7 @@
                         <select
                             id="student-doc-type"
                             bind:value={documentType}
-                            class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                         >
                             <option value="DNI">
                                 DNI (Nacional de Identidad)
@@ -621,7 +621,7 @@
                                 type="text"
                                 bind:value={documentNumber}
                                 placeholder="72849103"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] py-2 pr-8 pl-2.5 font-mono text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] py-2 pr-8 pl-2.5 font-mono text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             {#if isDocumentValid}
                                 <CheckCircle2
@@ -647,7 +647,7 @@
                             id="student-birth-date"
                             type="date"
                             bind:value={birthDate}
-                            class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                         />
                         {#if errors.birth_date}
                             <p class="mt-0.5 text-[11px] text-rose-600">
@@ -663,7 +663,7 @@
                 <button
                     type="button"
                     onclick={() => (activeTab = 'academic')}
-                    class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div class="flex items-center gap-2.5">
                         <ShieldCheck
@@ -674,7 +674,7 @@
                                 class="flex items-center gap-1 text-[11.5px] font-bold text-[#0f766e] dark:text-teal-300"
                             >
                                 <span
-                                    class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                    class="h-1.5 w-1.5 bg-[#14b8a6]"
                                 ></span>
                                 <span>
                                     {selectedClassroomId
@@ -693,7 +693,7 @@
                 <button
                     type="button"
                     onclick={() => (activeTab = 'academic')}
-                    class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div class="flex items-center gap-2.5">
                         <CalendarCheck
@@ -716,7 +716,7 @@
                 <button
                     type="button"
                     onclick={() => (activeTab = 'payments')}
-                    class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div class="flex items-center gap-2.5">
                         <Wallet class="h-4 w-4 shrink-0 text-[#00A09D]" />
@@ -739,7 +739,7 @@
                 <button
                     type="button"
                     onclick={() => (activeTab = 'academic')}
-                    class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex cursor-pointer items-center justify-between border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 hover:bg-[#f4edf2]/40 dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div class="flex items-center gap-2.5">
                         <Paperclip class="h-4 w-4 shrink-0 text-[#64748b]" />
@@ -761,7 +761,7 @@
 
         <!-- Middle Strip: Sexo / Nivel Académico / Grado & Sección Destino / Condición de Matrícula -->
         <div
-            class="mt-5 grid grid-cols-1 gap-3.5 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 md:grid-cols-2 lg:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+            class="mt-5 grid grid-cols-1 gap-3.5 border border-[#e5e7eb] bg-[#f8fafc] p-3.5 md:grid-cols-2 lg:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800/50"
         >
             <div>
                 <span
@@ -808,7 +808,7 @@
                     id="student-level"
                     bind:value={selectedLevelId}
                     onchange={() => (selectedClassroomId = '')}
-                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                 >
                     <option value="">Todos los niveles</option>
                     {#each formData.educational_levels as lvl (lvl.id)}
@@ -829,7 +829,7 @@
                 <select
                     id="student-classroom"
                     bind:value={selectedClassroomId}
-                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                 >
                     <option value="">Sin asignar (solo registro)</option>
                     {#each availableClassrooms as cls (cls.id)}
@@ -857,7 +857,7 @@
                 <select
                     id="student-condition"
                     bind:value={enrollmentCondition}
-                    class="w-full rounded-[4px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                    class="w-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                 >
                     <option value="REGULAR_INGRESANTE">
                         Regular (Ingresante)
@@ -873,7 +873,7 @@
 
         <!-- 4-Tab Notebook Header -->
         <div
-            class="mt-5 flex items-center gap-1 overflow-x-auto rounded-t-[6px] border-b border-[#e2e6ef] bg-[#f1f5f9] px-1.5 pt-1.5 dark:border-neutral-800 dark:bg-neutral-800/70"
+            class="mt-5 flex items-center gap-1 overflow-x-auto border-b border-[#e2e6ef] bg-[#f1f5f9] px-1.5 pt-1.5 dark:border-neutral-800 dark:bg-neutral-800/70"
             role="tablist"
         >
             <button
@@ -881,7 +881,7 @@
                 role="tab"
                 aria-selected={activeTab === 'personal'}
                 onclick={() => (activeTab = 'personal')}
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                 'personal'
                     ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                     : 'text-[#64748b] hover:text-[#111827] dark:text-neutral-400 dark:hover:text-white'}"
@@ -895,7 +895,7 @@
                 role="tab"
                 aria-selected={activeTab === 'family'}
                 onclick={() => (activeTab = 'family')}
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                 'family'
                     ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                     : 'text-[#64748b] hover:text-[#111827] dark:text-neutral-400 dark:hover:text-white'}"
@@ -903,7 +903,7 @@
                 <Users class="h-3.5 w-3.5" />
                 <span>Apoderados &amp; Padres</span>
                 <span
-                    class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#00A09D] px-1 text-[10px] font-bold text-white"
+                    class="inline-flex h-4 min-w-4 items-center justify-center bg-[#00A09D] px-1 text-[10px] font-bold text-white"
                 >
                     {familyMembers.length}
                 </span>
@@ -914,7 +914,7 @@
                 role="tab"
                 aria-selected={activeTab === 'academic'}
                 onclick={() => (activeTab = 'academic')}
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                 'academic'
                     ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                     : 'text-[#64748b] hover:text-[#111827] dark:text-neutral-400 dark:hover:text-white'}"
@@ -928,7 +928,7 @@
                 role="tab"
                 aria-selected={activeTab === 'payments'}
                 onclick={() => (activeTab = 'payments')}
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition {activeTab ===
                 'payments'
                     ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
                     : 'text-[#64748b] hover:text-[#111827] dark:text-neutral-400 dark:hover:text-white'}"
@@ -962,7 +962,7 @@
                                 id="birth-country"
                                 type="text"
                                 bind:value={birthCountry}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -976,7 +976,7 @@
                                 id="nationality"
                                 type="text"
                                 bind:value={nationality}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                     </div>
@@ -993,7 +993,7 @@
                                 id="department"
                                 type="text"
                                 bind:value={department}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -1007,7 +1007,7 @@
                                 id="province"
                                 type="text"
                                 bind:value={province}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -1022,7 +1022,7 @@
                                 type="text"
                                 bind:value={district}
                                 placeholder="San Juan de Lurigancho"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                     </div>
@@ -1039,7 +1039,7 @@
                             type="text"
                             bind:value={address}
                             placeholder="Av. Las Flores de Primavera 1248, Urb. San Carlos"
-                            class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                         />
                         {#if errors.address}
                             <p class="mt-0.5 text-[11px] text-rose-600">
@@ -1061,7 +1061,7 @@
                                 type="text"
                                 bind:value={phone}
                                 placeholder="984 123 891"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -1076,7 +1076,7 @@
                                 type="email"
                                 bind:value={email}
                                 placeholder="estudiante@colegio.edu.pe"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             {#if errors.email}
                                 <p class="mt-0.5 text-[11px] text-rose-600">
@@ -1097,7 +1097,7 @@
                             <select
                                 id="native-language"
                                 bind:value={nativeLanguage}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             >
                                 <option value="Castellano">Castellano</option>
                                 <option value="Quechua">Quechua</option>
@@ -1116,7 +1116,7 @@
                             <select
                                 id="religion"
                                 bind:value={religion}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             >
                                 <option value="Católica">Católica</option>
                                 <option value="Cristiana / Evangélica">
@@ -1151,7 +1151,7 @@
                             <select
                                 id="blood-group"
                                 bind:value={bloodGroup}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             >
                                 <option value="O Rh (+)">O Rh (+)</option>
                                 <option value="O Rh (-)">O Rh (-)</option>
@@ -1174,7 +1174,7 @@
                             <select
                                 id="health-insurance"
                                 bind:value={healthInsurance}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             >
                                 <option value="SIS Escolar (MINSA)">
                                     SIS Escolar (MINSA)
@@ -1200,7 +1200,7 @@
                             type="text"
                             bind:value={medicalAllergies}
                             placeholder="Ninguna alergia alimentaria ni farmacológica reportada. Apto para Educación Física."
-                            class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                         />
                     </div>
 
@@ -1217,7 +1217,7 @@
                                 type="text"
                                 bind:value={emergencyPhone}
                                 placeholder="+51 984 123 891"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-bold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -1232,13 +1232,13 @@
                                 type="text"
                                 bind:value={clinicalContact}
                                 placeholder="Dr. Morales (Pediatra de Cabecera)"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                     </div>
 
                     <div
-                        class="flex items-start gap-2 rounded-[5px] border border-[#e2e8f0] bg-[#f8fafc] p-3 text-[11px] leading-relaxed text-[#475569] dark:border-neutral-800 dark:bg-neutral-800/60 dark:text-neutral-300"
+                        class="flex items-start gap-2 border border-[#e2e8f0] bg-[#f8fafc] p-3 text-[11px] leading-relaxed text-[#475569] dark:border-neutral-800 dark:bg-neutral-800/60 dark:text-neutral-300"
                     >
                         <Info
                             class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00A09D]"
@@ -1265,7 +1265,7 @@
                     <button
                         type="button"
                         onclick={openAddFamilyForm}
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#334155] transition hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        class="inline-flex cursor-pointer items-center gap-1.5 border border-[#d1d5db] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#334155] transition hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                         <UserPlus class="h-3.5 w-3.5" />
                         <span>Agregar Familiar</span>
@@ -1274,7 +1274,7 @@
 
                 {#if showFamilyForm}
                     <div
-                        class="rounded-[6px] border border-[#d8dce8] bg-[#f8fafc] p-4 dark:border-neutral-700 dark:bg-neutral-800/60"
+                        class="border border-[#d8dce8] bg-[#f8fafc] p-4 dark:border-neutral-700 dark:bg-neutral-800/60"
                     >
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
@@ -1287,7 +1287,7 @@
                                 <select
                                     id="fam-rel"
                                     bind:value={famRelationship}
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 >
                                     <option value="PADRE">Padre</option>
                                     <option value="MADRE">Madre</option>
@@ -1309,7 +1309,7 @@
                                     type="text"
                                     bind:value={famFullName}
                                     placeholder="Juan Carlos Huamán Quispe"
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                             <div>
@@ -1324,7 +1324,7 @@
                                     type="text"
                                     bind:value={famDocNumber}
                                     placeholder="42198034"
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                             <div>
@@ -1339,7 +1339,7 @@
                                     type="text"
                                     bind:value={famPhone}
                                     placeholder="+51 984 123 891"
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                             <div>
@@ -1354,7 +1354,7 @@
                                     type="text"
                                     bind:value={famOccupation}
                                     placeholder="Ingeniero de Sistemas"
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                             <div>
@@ -1369,7 +1369,7 @@
                                     type="email"
                                     bind:value={famEmail}
                                     placeholder="apoderado@correo.com"
-                                    class="w-full rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                    class="w-full border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs text-[#111827] dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
                                 />
                             </div>
                             <div
@@ -1403,7 +1403,7 @@
                                 <button
                                     type="button"
                                     onclick={() => (showFamilyForm = false)}
-                                    class="cursor-pointer rounded-[4px] border border-[#d1d5db] bg-white px-3 py-1 text-xs font-medium text-[#475569] hover:bg-[#f1f5f9]"
+                                    class="cursor-pointer border border-[#d1d5db] bg-white px-3 py-1 text-xs font-medium text-[#475569] hover:bg-[#f1f5f9]"
                                 >
                                     Cancelar
                                 </button>
@@ -1412,7 +1412,7 @@
                                 type="button"
                                 onclick={saveFamilyMember}
                                 disabled={!famFullName.trim()}
-                                class="cursor-pointer rounded-[4px] bg-[#00A09D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#008784] disabled:opacity-50"
+                                class="cursor-pointer bg-[#00A09D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#008784] disabled:opacity-50"
                             >
                                 {editingFamilyId !== null
                                     ? 'Actualizar Familiar'
@@ -1423,7 +1423,7 @@
                 {/if}
 
                 <div
-                    class="overflow-x-auto rounded-[6px] border border-[#e5e7eb] dark:border-neutral-800"
+                    class="overflow-x-auto border border-[#e5e7eb] dark:border-neutral-800"
                 >
                     <table
                         class="w-full min-w-[720px] border-collapse text-left text-xs"
@@ -1549,7 +1549,7 @@
 
                 <!-- Convivencia Estudiantil Banner -->
                 <div
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex flex-wrap items-center justify-between gap-2 border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div class="flex items-center gap-2.5">
                         <Home class="h-4 w-4 text-[#714B67]" />
@@ -1566,7 +1566,7 @@
                         </div>
                     </div>
                     <span
-                        class="rounded-[4px] bg-[#d1f5f0] px-2.5 py-1 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
+                        class="bg-[#d1f5f0] px-2.5 py-1 text-[11px] font-semibold text-[#0f766e] dark:bg-teal-950/60 dark:text-teal-300"
                     >
                         Vínculo Familiar Registrado
                     </span>
@@ -1598,12 +1598,12 @@
                                 type="text"
                                 bind:value={originModularCode}
                                 placeholder="0349281"
-                                class="flex-1 rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="flex-1 border border-transparent bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                             <button
                                 type="button"
                                 onclick={() => (mineduVerified = true)}
-                                class="cursor-pointer rounded-[4px] border border-[#d1d5db] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#334155] transition hover:border-[#00A09D] hover:text-[#0f766e] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                class="cursor-pointer border border-[#d1d5db] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#334155] transition hover:border-[#00A09D] hover:text-[#0f766e] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                             >
                                 {mineduVerified
                                     ? 'Verificado ✓'
@@ -1624,7 +1624,7 @@
                             type="text"
                             bind:value={originSchoolName}
                             placeholder="I.E. 0083 San Juan Bautista"
-                            class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                            class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                         />
                     </div>
 
@@ -1641,7 +1641,7 @@
                                 type="text"
                                 bind:value={lastGradeCompleted}
                                 placeholder="6° Primaria (2025)"
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] placeholder:font-normal placeholder:text-[#94a3b8] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                         <div>
@@ -1654,7 +1654,7 @@
                             <select
                                 id="prev-status"
                                 bind:value={previousFinalStatus}
-                                class="w-full rounded-[4px] border border-transparent bg-[#d1f5f0]/70 px-2.5 py-2 text-xs font-bold text-[#0f766e] focus:border-[#00A09D] focus:outline-none dark:bg-teal-950/60 dark:text-teal-300"
+                                class="w-full border border-transparent bg-[#d1f5f0]/70 px-2.5 py-2 text-xs font-bold text-[#0f766e] focus:border-[#00A09D] focus:outline-none dark:bg-teal-950/60 dark:text-teal-300"
                             >
                                 <option value="PROMOVIDO (AD / A)">
                                     PROMOVIDO (AD / A)
@@ -1678,7 +1678,7 @@
                             <select
                                 id="school-year-id"
                                 bind:value={selectedYearId}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             >
                                 {#each formData.school_years as yr (yr.id)}
                                     <option value={String(yr.id)}>
@@ -1700,7 +1700,7 @@
                                 id="enrolled-at"
                                 type="date"
                                 bind:value={enrolledAt}
-                                class="w-full rounded-[4px] border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
+                                class="w-full border border-transparent bg-[#eef2f7] px-2.5 py-2 text-xs font-medium text-[#111827] focus:border-[#714B67] focus:bg-white focus:outline-none dark:bg-neutral-800 dark:text-white"
                             />
                         </div>
                     </div>
@@ -1717,7 +1717,7 @@
                     <div class="space-y-2.5">
                         {#each requiredDocs as doc (doc.key)}
                             <label
-                                class="flex cursor-pointer items-center justify-between gap-3 rounded-[6px] border px-3.5 py-3 transition {doc.checked
+                                class="flex cursor-pointer items-center justify-between gap-3 border px-3.5 py-3 transition {doc.checked
                                     ? 'border-[#b3e5e4] bg-[#f4fbfa] dark:border-teal-900 dark:bg-teal-950/30'
                                     : 'border-[#e5e7eb] bg-[#f8fafc] dark:border-neutral-800 dark:bg-neutral-800/50'}"
                             >
@@ -1750,7 +1750,7 @@
             <div class="grid grid-cols-1 gap-4 pt-5 md:grid-cols-3">
                 <!-- Card 1: Plan de Pensiones -->
                 <div
-                    class="flex flex-col justify-between rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/60"
+                    class="flex flex-col justify-between border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-neutral-800 dark:bg-neutral-800/60"
                 >
                     <div>
                         <h4
@@ -1790,7 +1790,7 @@
 
                 <!-- Card 2: Servicio de Comedor Escolar -->
                 <div
-                    class="flex flex-col justify-between rounded-[6px] border p-4 transition {canteenEnabled
+                    class="flex flex-col justify-between border p-4 transition {canteenEnabled
                         ? 'border-[#00A09D] bg-[#f4fbfa] dark:border-teal-700 dark:bg-teal-950/30'
                         : 'border-[#e2e8f0] bg-[#f8fafc] dark:border-neutral-800 dark:bg-neutral-800/60'}"
                 >
@@ -1832,7 +1832,7 @@
 
                 <!-- Card 3: Movilidad / Transporte -->
                 <div
-                    class="flex flex-col justify-between rounded-[6px] border p-4 transition {transportEnabled
+                    class="flex flex-col justify-between border p-4 transition {transportEnabled
                         ? 'border-[#00A09D] bg-[#f4fbfa] dark:border-teal-700 dark:bg-teal-950/30'
                         : 'border-[#e2e8f0] bg-[#f8fafc] dark:border-neutral-800 dark:bg-neutral-800/60'}"
                 >

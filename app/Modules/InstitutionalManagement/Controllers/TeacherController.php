@@ -32,7 +32,7 @@ class TeacherController extends Controller
             ->with([
                 'educationalLevel:id,name,code',
                 'shift:id,name,code,start_time,end_time',
-                'tutorClassroom:id,educational_level_id,grade,section,code',
+                'tutorClassroomModel:id,educational_level_id,grade,section,code',
             ])
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -66,7 +66,7 @@ class TeacherController extends Controller
         $teacher->load([
             'educationalLevel:id,name,code',
             'shift:id,name,code,start_time,end_time',
-            'tutorClassroom:id,educational_level_id,grade,section,code',
+            'tutorClassroomModel:id,educational_level_id,grade,section,code',
         ]);
 
         return Inertia::render('institutional/teachers/Edit', [
@@ -159,6 +159,11 @@ class TeacherController extends Controller
                     'tutor_classroom' => null,
                 ])->saveQuietly();
             }
+
+            EducationalLevel::where('coordinator_teacher_id', $teacher->id)
+                ->update([
+                    'coordinator_teacher_id' => null,
+                ]);
 
             $teacher->delete();
         });

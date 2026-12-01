@@ -10,6 +10,7 @@ use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Teacher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -41,6 +42,7 @@ class AcademicStructureService
         };
 
         return EducationalLevel::with([
+            'coordinatorTeacher:id,code,title,first_name,last_name,specialty,email,educational_level_id,status',
             'grades' => function ($q) use ($enrollmentCountConstraint) {
                 $q->orderBy('display_order')->with([
                     'classrooms' => function ($cq) use ($enrollmentCountConstraint) {
@@ -62,6 +64,32 @@ class AcademicStructureService
     }
 
     /**
+     * Normalize coordinator fields when a teacher ID or manual name/email is provided.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function resolveLevelCoordinatorData(array $data): array
+    {
+        if (array_key_exists('coordinator_teacher_id', $data)) {
+            $teacherId = ! empty($data['coordinator_teacher_id']) ? (int) $data['coordinator_teacher_id'] : null;
+            $data['coordinator_teacher_id'] = $teacherId;
+
+            if ($teacherId !== null) {
+                $teacher = Teacher::find($teacherId);
+                if ($teacher !== null) {
+                    $data['coordinator_name'] = $teacher->full_name;
+                    if (empty($data['coordinator_email'])) {
+                        $data['coordinator_email'] = $teacher->email;
+                    }
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /**
      * Create a new Educational Level.
      *
      * @param  array<string, mixed>  $data
@@ -71,6 +99,7 @@ class AcademicStructureService
         return DB::transaction(function () use ($data, $user) {
             $data['code'] = mb_strtoupper(trim((string) $data['code']), 'UTF-8');
             $data['is_active'] = $data['is_active'] ?? true;
+            $data = $this->resolveLevelCoordinatorData($data);
 
             $level = EducationalLevel::create($data);
 
@@ -107,6 +136,8 @@ class AcademicStructureService
                 $data['code'] = mb_strtoupper(trim((string) $data['code']), 'UTF-8');
             }
 
+            $data = $this->resolveLevelCoordinatorData($data);
+
             $oldValues = $level->toArray();
             $level->update($data);
 
@@ -130,6 +161,10 @@ class AcademicStructureService
     {
         if ($level->grades()->exists() || $level->classrooms()->exists()) {
             throw new InvalidArgumentException('No se puede eliminar el nivel educativo porque tiene grados o aulas asociadas.');
+        }
+
+        if (Teacher::query()->where('educational_level_id', $level->id)->exists()) {
+            throw new InvalidArgumentException('No se puede eliminar el nivel educativo porque tiene docentes asociados.');
         }
 
         DB::transaction(function () use ($level, $user) {
