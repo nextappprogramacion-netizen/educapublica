@@ -10,6 +10,8 @@
     import ExternalLink from '@lucide/svelte/icons/external-link';
     import Eye from '@lucide/svelte/icons/eye';
     import FileText from '@lucide/svelte/icons/file-text';
+    import Info from '@lucide/svelte/icons/info';
+    import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import Save from '@lucide/svelte/icons/save';
     import Search from '@lucide/svelte/icons/search';
     import Sun from '@lucide/svelte/icons/sun';
@@ -24,6 +26,9 @@
         AvailableClassroomStudent,
         Classroom,
         ClassroomEnrolledStudent,
+        ClassroomScheduleCell,
+        ClassroomScheduleColor,
+        ClassroomScheduleSlot,
         EducationalLevel,
         Grade,
         SchoolShift,
@@ -76,9 +81,11 @@
         initialDefaults?: ClassroomInitialDefaults;
     } = $props();
 
-    type ModalTab = 'students' | 'schedule' | 'notes';
+    type ModalTab = 'general' | 'students' | 'schedule' | 'notes';
     type ClassroomStatusValue = 'ACTIVE' | 'ENROLLING' | 'CLOSED';
-    let activeTab = $state<ModalTab>('students');
+    let activeTab = $state<ModalTab>(
+        untrack(() => (mode === 'create' ? 'general' : 'students')),
+    );
     let sectionTouched = $state<boolean>(false);
     let studentSortDirection = $state<'ascending' | 'descending'>('ascending');
     let studentSearchQuery = $state<string>('');
@@ -279,9 +286,14 @@
     }
 
     function handleModalKeydown(e: KeyboardEvent) {
-        if (e.key === 'Escape' && addStudentModalOpen) {
-            e.preventDefault();
-            closeAddStudentModal();
+        if (e.key === 'Escape') {
+            if (editingCell !== null) {
+                e.preventDefault();
+                closeCellEditor();
+            } else if (addStudentModalOpen) {
+                e.preventDefault();
+                closeAddStudentModal();
+            }
         }
     }
 
@@ -551,21 +563,36 @@
             15,
     );
 
-    type ScheduleSlot =
-        | {
-              kind: 'break';
-              timeLabel: string;
-              title: string;
-          }
-        | {
-              kind: 'class';
-              timeLabel: string;
-              cells: Array<{
-                  area: string;
-                  subtitle: string;
-                  style: string;
-              }>;
-          };
+    const SCHEDULE_DAY_NAMES = [
+        'LUNES',
+        'MARTES',
+        'MIÉRCOLES',
+        'JUEVES',
+        'VIERNES',
+    ] as const;
+
+    const SCHEDULE_COLOR_STYLES: Record<ClassroomScheduleColor, string> = {
+        plum: 'border-l-[#714B67] bg-[#f4eff3] text-[#4a2e43] dark:bg-purple-950/40 dark:text-purple-200',
+        amber: 'border-l-[#d97706] bg-[#fef7e6] text-[#78350f] dark:bg-amber-950/40 dark:text-amber-200',
+        emerald:
+            'border-l-[#16a34a] bg-[#eafaf1] text-[#065f46] dark:bg-emerald-950/40 dark:text-emerald-200',
+        sky: 'border-l-[#0284c7] bg-[#edf6fc] text-[#0c4a6e] dark:bg-sky-950/40 dark:text-sky-200',
+        rose: 'border-l-[#e11d48] bg-[#fdf0f3] text-[#881337] dark:bg-rose-950/40 dark:text-rose-200',
+        slate: 'border-l-[#64748b] bg-[#f1f5f9] text-[#334155] dark:bg-neutral-800 dark:text-neutral-200',
+    };
+
+    const SCHEDULE_COLOR_OPTIONS: Array<{
+        value: ClassroomScheduleColor;
+        label: string;
+        swatch: string;
+    }> = [
+        { value: 'plum', label: 'MORADO', swatch: 'bg-[#714B67]' },
+        { value: 'amber', label: 'ÁMBAR', swatch: 'bg-[#d97706]' },
+        { value: 'emerald', label: 'VERDE', swatch: 'bg-[#16a34a]' },
+        { value: 'sky', label: 'AZUL', swatch: 'bg-[#0284c7]' },
+        { value: 'rose', label: 'ROSA', swatch: 'bg-[#e11d48]' },
+        { value: 'slate', label: 'GRIS', swatch: 'bg-[#64748b]' },
+    ];
 
     function parseMinutes(hhmm?: string | null, fallback = 465): number {
         if (!hhmm) return fallback;
@@ -583,148 +610,145 @@
         return `${h}:${m}`;
     }
 
-    const weeklyScheduleData = $derived.by((): {
-        slots: ScheduleSlot[];
-        weeklyHours: number;
-    } => {
-        if (!selectedShift) {
-            return { slots: [], weeklyHours: 0 };
+    function getCnebAreasForLevel(
+        lvlCode: string,
+    ): Array<{ area: string; teacher: string; color: ClassroomScheduleColor }> {
+        if (lvlCode.includes('INI')) {
+            return [
+                {
+                    area: 'COMUNICACIÓN INTEGRAL',
+                    teacher: 'CNEB CICLO II',
+                    color: 'plum',
+                },
+                {
+                    area: 'PSICOMOTRICIDAD',
+                    teacher: 'DESARROLLO CORPORAL',
+                    color: 'emerald',
+                },
+                {
+                    area: 'DESCUBRIMIENTO DEL MUNDO',
+                    teacher: 'INDAGACIÓN INICIAL',
+                    color: 'amber',
+                },
+                {
+                    area: 'PERSONAL SOCIAL',
+                    teacher: 'IDENTIDAD Y CONVIVENCIA',
+                    color: 'sky',
+                },
+                {
+                    area: 'JUEGO EN SECTORES',
+                    teacher: 'ACTIVIDAD AUTÓNOMA',
+                    color: 'rose',
+                },
+                {
+                    area: 'TALLER GRÁFICO-PLÁSTICO',
+                    teacher: 'EXPRESIÓN ARTÍSTICA',
+                    color: 'slate',
+                },
+            ];
         }
-        const startMin = parseMinutes(selectedShift.start_time, 465);
-        const rawEndMin = parseMinutes(selectedShift.end_time, 795);
+
+        if (lvlCode.includes('SEC')) {
+            return [
+                {
+                    area: 'MATEMÁTICA',
+                    teacher: 'COMPETENCIAS CNEB',
+                    color: 'amber',
+                },
+                {
+                    area: 'COMUNICACIÓN',
+                    teacher: 'LECTURA Y ESCRITURA',
+                    color: 'plum',
+                },
+                {
+                    area: 'CIENCIA Y TECNOL.',
+                    teacher: 'INDAGACIÓN CIENTÍFICA',
+                    color: 'emerald',
+                },
+                {
+                    area: 'CIENCIAS SOCIALES',
+                    teacher: 'HISTORIA Y GEOGRAFÍA',
+                    color: 'sky',
+                },
+                {
+                    area: 'INGLÉS',
+                    teacher: 'LENGUA EXTRANJERA',
+                    color: 'slate',
+                },
+                {
+                    area: 'EDUCACIÓN FÍSICA',
+                    teacher: 'VIDA SALUDABLE',
+                    color: 'rose',
+                },
+                {
+                    area: 'EDUC. PARA EL TRABAJO',
+                    teacher: 'GESTIÓN DE PROYECTOS',
+                    color: 'emerald',
+                },
+                {
+                    area: 'TUTORÍA Y DPCC',
+                    teacher: 'ORIENTACIÓN EDUCATIVA',
+                    color: 'plum',
+                },
+            ];
+        }
+
+        return [
+            {
+                area: 'COMUNICACIÓN',
+                teacher: 'CNEB REGULAR',
+                color: 'plum',
+            },
+            {
+                area: 'MATEMÁTICA',
+                teacher: 'RESOLUCIÓN PROBLEMAS',
+                color: 'amber',
+            },
+            {
+                area: 'CIENCIA Y TECNOL.',
+                teacher: 'INDAGACIÓN Y AMBIENTE',
+                color: 'emerald',
+            },
+            {
+                area: 'PERSONAL SOCIAL',
+                teacher: 'CIUDADANÍA ACTIVA',
+                color: 'amber',
+            },
+            {
+                area: 'INGLÉS',
+                teacher: 'COMUNICACIÓN ORAL',
+                color: 'sky',
+            },
+            {
+                area: 'EDUCACIÓN FÍSICA',
+                teacher: 'CORPOREIDAD',
+                color: 'rose',
+            },
+            {
+                area: 'ARTE Y CULTURA',
+                teacher: 'LENGUAJES ARTÍSTICOS',
+                color: 'slate',
+            },
+            {
+                area: 'TUTORÍA Y O.E.',
+                teacher: 'ACOMPAÑAMIENTO',
+                color: 'plum',
+            },
+        ];
+    }
+
+    function buildCnebTemplate(
+        shift: SchoolShift | null,
+        level: EducationalLevel | null,
+    ): ClassroomScheduleSlot[] {
+        const startMin = parseMinutes(shift?.start_time, 465);
+        const rawEndMin = parseMinutes(shift?.end_time, 795);
         const endMin = rawEndMin > startMin ? rawEndMin : startMin + 300;
-        const lvlCode = (selectedLevel?.code ?? '').toUpperCase();
+        const areasPool = getCnebAreasForLevel(
+            (level?.code ?? '').toUpperCase(),
+        );
 
-        const palette = {
-            plum: 'border-l-[#714B67] bg-[#f4eff3] text-[#4a2e43] dark:bg-purple-950/40 dark:text-purple-200',
-            amber: 'border-l-[#d97706] bg-[#fef7e6] text-[#78350f] dark:bg-amber-950/40 dark:text-amber-200',
-            emerald:
-                'border-l-[#16a34a] bg-[#eafaf1] text-[#065f46] dark:bg-emerald-950/40 dark:text-emerald-200',
-            sky: 'border-l-[#0284c7] bg-[#edf6fc] text-[#0c4a6e] dark:bg-sky-950/40 dark:text-sky-200',
-            rose: 'border-l-[#e11d48] bg-[#fdf0f3] text-[#881337] dark:bg-rose-950/40 dark:text-rose-200',
-            slate: 'border-l-[#64748b] bg-[#f1f5f9] text-[#334155] dark:bg-neutral-800 dark:text-neutral-200',
-        };
-
-        const areasPool = lvlCode.includes('INI')
-            ? [
-                  {
-                      area: 'COMUNICACIÓN INTEGRAL',
-                      subtitle: 'CNEB CICLO II',
-                      style: palette.plum,
-                  },
-                  {
-                      area: 'PSICOMOTRICIDAD',
-                      subtitle: 'DESARROLLO CORPORAL',
-                      style: palette.emerald,
-                  },
-                  {
-                      area: 'DESCUBRIMIENTO DEL MUNDO',
-                      subtitle: 'INDAGACIÓN INICIAL',
-                      style: palette.amber,
-                  },
-                  {
-                      area: 'PERSONAL SOCIAL',
-                      subtitle: 'IDENTIDAD Y CONVIVENCIA',
-                      style: palette.sky,
-                  },
-                  {
-                      area: 'JUEGO EN SECTORES',
-                      subtitle: 'ACTIVIDAD AUTÓNOMA',
-                      style: palette.rose,
-                  },
-                  {
-                      area: 'TALLER GRÁFICO-PLÁSTICO',
-                      subtitle: 'EXPRESIÓN ARTÍSTICA',
-                      style: palette.slate,
-                  },
-              ]
-            : lvlCode.includes('SEC')
-              ? [
-                    {
-                        area: 'MATEMÁTICA',
-                        subtitle: 'COMPETENCIAS CNEB',
-                        style: palette.amber,
-                    },
-                    {
-                        area: 'COMUNICACIÓN',
-                        subtitle: 'LECTURA Y ESCRITURA',
-                        style: palette.plum,
-                    },
-                    {
-                        area: 'CIENCIA Y TECNOL.',
-                        subtitle: 'INDAGACIÓN CIENTÍFICA',
-                        style: palette.emerald,
-                    },
-                    {
-                        area: 'CIENCIAS SOCIALES',
-                        subtitle: 'HISTORIA Y GEOGRAFÍA',
-                        style: palette.sky,
-                    },
-                    {
-                        area: 'INGLÉS',
-                        subtitle: 'LENGUA EXTRANJERA',
-                        style: palette.slate,
-                    },
-                    {
-                        area: 'EDUCACIÓN FÍSICA',
-                        subtitle: 'VIDA SALUDABLE',
-                        style: palette.rose,
-                    },
-                    {
-                        area: 'EDUC. PARA EL TRABAJO',
-                        subtitle: 'GESTIÓN DE PROYECTOS',
-                        style: palette.emerald,
-                    },
-                    {
-                        area: 'TUTORÍA Y DPCC',
-                        subtitle: 'ORIENTACIÓN EDUCATIVA',
-                        style: palette.plum,
-                    },
-                ]
-              : [
-                    {
-                        area: 'COMUNICACIÓN',
-                        subtitle: 'CNEB REGULAR',
-                        style: palette.plum,
-                    },
-                    {
-                        area: 'MATEMÁTICA',
-                        subtitle: 'RESOLUCIÓN PROBLEMAS',
-                        style: palette.amber,
-                    },
-                    {
-                        area: 'CIENCIA Y TECNOL.',
-                        subtitle: 'INDAGACIÓN Y AMBIENTE',
-                        style: palette.emerald,
-                    },
-                    {
-                        area: 'PERSONAL SOCIAL',
-                        subtitle: 'CIUDADANÍA ACTIVA',
-                        style: palette.amber,
-                    },
-                    {
-                        area: 'INGLÉS',
-                        subtitle: 'COMUNICACIÓN ORAL',
-                        style: palette.sky,
-                    },
-                    {
-                        area: 'EDUCACIÓN FÍSICA',
-                        subtitle: 'CORPOREIDAD',
-                        style: palette.rose,
-                    },
-                    {
-                        area: 'ARTE Y CULTURA',
-                        subtitle: 'LENGUAJES ARTÍSTICOS',
-                        style: palette.slate,
-                    },
-                    {
-                        area: 'TUTORÍA Y O.E.',
-                        subtitle: 'ACOMPAÑAMIENTO',
-                        style: palette.plum,
-                    },
-                ];
-
-        const slots: ScheduleSlot[] = [];
+        const slots: ClassroomScheduleSlot[] = [];
         let cursor = startMin;
         let classBlocksCount = 0;
 
@@ -733,7 +757,8 @@
                 const brkEnd = cursor + 15;
                 slots.push({
                     kind: 'break',
-                    timeLabel: `${minutesToTime(cursor)} - ${minutesToTime(brkEnd)}`,
+                    start_time: minutesToTime(cursor),
+                    end_time: minutesToTime(brkEnd),
                     title: 'RECREO / LONCHERA NUTRITIVA',
                 });
                 cursor = brkEnd;
@@ -741,7 +766,8 @@
                 const brkEnd = cursor + 15;
                 slots.push({
                     kind: 'break',
-                    timeLabel: `${minutesToTime(cursor)} - ${minutesToTime(brkEnd)}`,
+                    start_time: minutesToTime(cursor),
+                    end_time: minutesToTime(brkEnd),
                     title: 'RECREO / PAUSA ACTIVA',
                 });
                 cursor = brkEnd;
@@ -750,13 +776,22 @@
             if (cursor + 40 > endMin) break;
             const blockEnd = Math.min(endMin, cursor + 45);
             const rowIdx = Math.floor(classBlocksCount / 2);
-            const cells = [0, 1, 2, 3, 4].map((dayIdx) => {
-                return areasPool[(rowIdx * 2 + dayIdx) % areasPool.length];
-            });
+            const cells: ClassroomScheduleCell[] = [0, 1, 2, 3, 4].map(
+                (dayIdx) => {
+                    const preset =
+                        areasPool[(rowIdx * 2 + dayIdx) % areasPool.length];
+                    return {
+                        area: preset.area,
+                        teacher: preset.teacher,
+                        color: preset.color,
+                    };
+                },
+            );
 
             slots.push({
                 kind: 'class',
-                timeLabel: `${minutesToTime(cursor)} - ${minutesToTime(blockEnd)}`,
+                start_time: minutesToTime(cursor),
+                end_time: minutesToTime(blockEnd),
                 cells,
             });
 
@@ -764,11 +799,223 @@
             classBlocksCount += 1;
         }
 
-        return {
-            slots,
-            weeklyHours: classBlocksCount * 5,
-        };
+        return slots;
+    }
+
+    function cloneScheduleSlots(
+        raw?: ClassroomScheduleSlot[] | null,
+    ): ClassroomScheduleSlot[] {
+        if (!Array.isArray(raw)) return [];
+        return raw.map((slot) => {
+            if (slot.kind === 'break') {
+                return {
+                    kind: 'break',
+                    start_time: slot.start_time || '10:00',
+                    end_time: slot.end_time || '10:15',
+                    title: (slot.title || 'RECREO').toUpperCase(),
+                };
+            }
+            const cells = [0, 1, 2, 3, 4].map((idx) => {
+                const c = slot.cells?.[idx];
+                return {
+                    area: (c?.area ?? '').toUpperCase(),
+                    teacher: (c?.teacher ?? '').toUpperCase(),
+                    color: (c?.color ?? 'plum') as ClassroomScheduleColor,
+                };
+            });
+            return {
+                kind: 'class',
+                start_time: slot.start_time || '08:00',
+                end_time: slot.end_time || '08:45',
+                cells,
+            };
+        });
+    }
+
+    let scheduleSlots = $state<ClassroomScheduleSlot[]>(
+        untrack(() => {
+            if (
+                isEditing &&
+                classroom?.schedule &&
+                Array.isArray(classroom.schedule) &&
+                classroom.schedule.length > 0
+            ) {
+                return cloneScheduleSlots(classroom.schedule);
+            }
+            return selectedShift
+                ? buildCnebTemplate(selectedShift, selectedLevel)
+                : [];
+        }),
+    );
+
+    const cnebPresetAreas = $derived(
+        getCnebAreasForLevel((selectedLevel?.code ?? '').toUpperCase()),
+    );
+
+    const totalWeeklyHours = $derived.by(() => {
+        let count = 0;
+        for (const slot of scheduleSlots) {
+            if (slot.kind === 'class') {
+                for (const cell of slot.cells) {
+                    if (cell.area.trim() !== '') {
+                        count += 1;
+                    }
+                }
+            }
+        }
+        return count;
     });
+
+    const areaHoursSummary = $derived.by(() => {
+        const map = new Map<
+            string,
+            { area: string; hours: number; color: ClassroomScheduleColor }
+        >();
+        for (const slot of scheduleSlots) {
+            if (slot.kind !== 'class') continue;
+            for (const cell of slot.cells) {
+                const key = cell.area.trim().toUpperCase();
+                if (!key) continue;
+                const existing = map.get(key);
+                if (existing) {
+                    existing.hours += 1;
+                } else {
+                    map.set(key, {
+                        area: key,
+                        hours: 1,
+                        color: cell.color,
+                    });
+                }
+            }
+        }
+        return [...map.values()].sort((a, b) => b.hours - a.hours);
+    });
+
+    function nextSlotStartMinutes(): number {
+        if (scheduleSlots.length > 0) {
+            const last = scheduleSlots[scheduleSlots.length - 1];
+            return parseMinutes(last.end_time, 465);
+        }
+        return parseMinutes(selectedShift?.start_time, 465);
+    }
+
+    function addClassBlock() {
+        const startMin = nextSlotStartMinutes();
+        const endMin = startMin + 45;
+        scheduleSlots = [
+            ...scheduleSlots,
+            {
+                kind: 'class',
+                start_time: minutesToTime(startMin),
+                end_time: minutesToTime(endMin),
+                cells: [0, 1, 2, 3, 4].map(() => ({
+                    area: '',
+                    teacher: '',
+                    color: 'plum' as ClassroomScheduleColor,
+                })),
+            },
+        ];
+    }
+
+    function addBreakBlock() {
+        const startMin = nextSlotStartMinutes();
+        const endMin = startMin + 15;
+        scheduleSlots = [
+            ...scheduleSlots,
+            {
+                kind: 'break',
+                start_time: minutesToTime(startMin),
+                end_time: minutesToTime(endMin),
+                title: 'RECREO / PAUSA ACTIVA',
+            },
+        ];
+    }
+
+    function regenerateCnebSchedule() {
+        scheduleSlots = buildCnebTemplate(selectedShift, selectedLevel);
+    }
+
+    function clearSchedule() {
+        scheduleSlots = [];
+    }
+
+    function removeScheduleSlot(slotIdx: number) {
+        scheduleSlots = scheduleSlots.filter((_, idx) => idx !== slotIdx);
+    }
+
+    function updateSlotTime(
+        slotIdx: number,
+        field: 'start_time' | 'end_time',
+        value: string,
+    ) {
+        scheduleSlots = scheduleSlots.map((slot, idx) =>
+            idx === slotIdx ? { ...slot, [field]: value } : slot,
+        );
+    }
+
+    function updateBreakTitle(slotIdx: number, value: string) {
+        scheduleSlots = scheduleSlots.map((slot, idx) =>
+            idx === slotIdx && slot.kind === 'break'
+                ? { ...slot, title: value.toUpperCase() }
+                : slot,
+        );
+    }
+
+    let editingCell = $state<{ slotIdx: number; dayIdx: number } | null>(null);
+    let cellDraftArea = $state<string>('');
+    let cellDraftTeacher = $state<string>('');
+    let cellDraftColor = $state<ClassroomScheduleColor>('plum');
+    let cellApplyEntireRow = $state<boolean>(false);
+
+    function openCellEditor(slotIdx: number, dayIdx: number) {
+        const slot = scheduleSlots[slotIdx];
+        if (!slot || slot.kind !== 'class') return;
+        const cell = slot.cells[dayIdx];
+        editingCell = { slotIdx, dayIdx };
+        cellDraftArea = cell?.area ?? '';
+        cellDraftTeacher = cell?.teacher || form.tutor.trim().toUpperCase();
+        cellDraftColor = cell?.color ?? 'plum';
+        cellApplyEntireRow = false;
+    }
+
+    function closeCellEditor() {
+        editingCell = null;
+    }
+
+    function saveCellEditor() {
+        if (!editingCell) return;
+        const { slotIdx, dayIdx } = editingCell;
+        const updatedCell: ClassroomScheduleCell = {
+            area: cellDraftArea.trim().toUpperCase(),
+            teacher: cellDraftTeacher.trim().toUpperCase(),
+            color: cellDraftColor,
+        };
+
+        scheduleSlots = scheduleSlots.map((slot, idx) => {
+            if (idx !== slotIdx || slot.kind !== 'class') return slot;
+            const nextCells = slot.cells.map((c, dIdx) =>
+                cellApplyEntireRow || dIdx === dayIdx ? { ...updatedCell } : c,
+            );
+            return { ...slot, cells: nextCells };
+        });
+
+        closeCellEditor();
+    }
+
+    function clearEditingCell() {
+        if (!editingCell) return;
+        const { slotIdx, dayIdx } = editingCell;
+        scheduleSlots = scheduleSlots.map((slot, idx) => {
+            if (idx !== slotIdx || slot.kind !== 'class') return slot;
+            const nextCells = slot.cells.map((c, dIdx) =>
+                cellApplyEntireRow || dIdx === dayIdx
+                    ? { area: '', teacher: '', color: 'slate' as ClassroomScheduleColor }
+                    : c,
+            );
+            return { ...slot, cells: nextCells };
+        });
+        closeCellEditor();
+    }
 
     function handleLevelChange(newLevelId: number) {
         form.educational_level_id = newLevelId;
@@ -819,7 +1066,7 @@
     }
 
     function handleTabKeydown(e: KeyboardEvent) {
-        const order: ModalTab[] = ['students', 'schedule', 'notes'];
+        const order: ModalTab[] = ['general', 'students', 'schedule', 'notes'];
         const idx = order.indexOf(activeTab);
         let nextIdx = idx;
         if (e.key === 'ArrowRight') nextIdx = (idx + 1) % order.length;
@@ -851,6 +1098,7 @@
             tutor: data.tutor.trim().toUpperCase(),
             co_tutor: data.co_tutor.trim().toUpperCase(),
             is_active: data.status !== 'CLOSED',
+            schedule: scheduleSlots,
             student_ids: assignedStudents.map((st) => st.id),
             save_and_new: false,
         }));
@@ -1055,8 +1303,10 @@
                         </div>
                     </button>
 
-                    <div
-                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs dark:border-neutral-700 dark:bg-neutral-800"
+                    <button
+                        type="button"
+                        onclick={() => (activeTab = 'general')}
+                        class="flex min-w-[168px] items-center gap-2.5 rounded-[4px] border border-[#dee2e6] bg-white px-3 py-2 text-left shadow-2xs transition hover:border-[#adb5bd] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-750"
                     >
                         <Building2
                             aria-hidden="true"
@@ -1076,7 +1326,7 @@
                                     : 'SIN CÓD. DE AULA'}
                             </div>
                         </div>
-                    </div>
+                    </button>
                 </div>
             </div>
 
@@ -1557,6 +1807,19 @@
                     <button
                         type="button"
                         role="tab"
+                        id="classroom-tab-general"
+                        aria-selected={activeTab === 'general'}
+                        tabindex={activeTab === 'general' ? 0 : -1}
+                        onclick={() => (activeTab = 'general')}
+                        class="notebook-tab inline-flex flex-none items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap uppercase text-[#6c757d] transition hover:text-[#212529] dark:text-neutral-400 dark:hover:text-white"
+                    >
+                        <Info aria-hidden="true" class="h-3.5 w-3.5" />
+                        <span>INFORMACIÓN GENERAL</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        role="tab"
                         id="classroom-tab-students"
                         aria-selected={activeTab === 'students'}
                         tabindex={activeTab === 'students' ? 0 : -1}
@@ -1596,6 +1859,288 @@
 
                 <!-- Tab Panels Container -->
                 <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <!-- Panel 0: Información General -->
+                    <div
+                        role="tabpanel"
+                        aria-labelledby="classroom-tab-general"
+                        {...(activeTab === 'general'
+                            ? {}
+                            : { hidden: 'until-found' }) as Record<
+                            string,
+                            string
+                        >}
+                        onbeforematch={() => (activeTab = 'general')}
+                        class={activeTab === 'general'
+                            ? 'min-h-0 flex-1 overflow-y-auto'
+                            : ''}
+                    >
+                        <div class="space-y-4 px-6 py-4">
+                            <div
+                                class="grid grid-cols-1 gap-4 lg:grid-cols-2"
+                            >
+                                <!-- Identificación & Espacio Físico -->
+                                <div
+                                    class="space-y-3 rounded-[4px] border border-[#dee2e6] bg-[#fafbfc] p-4 dark:border-neutral-800 dark:bg-neutral-800/40"
+                                >
+                                    <div
+                                        class="flex items-center justify-between border-b border-[#e9ecef] pb-2 dark:border-neutral-700"
+                                    >
+                                        <span
+                                            class="text-[11px] font-bold tracking-wide text-[#714B67] dark:text-purple-300"
+                                        >
+                                            IDENTIFICACIÓN &amp; AULA FÍSICA
+                                        </span>
+                                        <span
+                                            class="rounded bg-[#edf2f7] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#495057] dark:bg-neutral-700 dark:text-neutral-200"
+                                        >
+                                            {computedInternalCode}
+                                        </span>
+                                    </div>
+
+                                    <div
+                                        class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                        <label
+                                            for="m-general-code"
+                                            class="w-40 shrink-0 text-[11px] font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            CÓDIGO DE AULA:
+                                        </label>
+                                        <div class="min-w-0 flex-1">
+                                            <input
+                                                id="m-general-code"
+                                                name="code"
+                                                type="text"
+                                                maxlength="50"
+                                                autocorrect="off"
+                                                autocapitalize="characters"
+                                                spellcheck="false"
+                                                placeholder={`EJ. A-201 (${computedInternalCode})`}
+                                                bind:value={form.code}
+                                                oninput={(e) => {
+                                                    form.code =
+                                                        e.currentTarget.value.toUpperCase();
+                                                    if (form.errors.code) {
+                                                        form.clearErrors(
+                                                            'code',
+                                                        );
+                                                    }
+                                                }}
+                                                class="w-full rounded-[4px] border bg-white px-2.5 py-1.5 font-mono text-xs font-semibold uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:bg-neutral-800 dark:text-white {form
+                                                    .errors.code
+                                                    ? 'border-rose-500'
+                                                    : 'border-[#ced4da] dark:border-neutral-700'}"
+                                            />
+                                            {#if form.errors.code}
+                                                <p
+                                                    role="alert"
+                                                    class="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400"
+                                                >
+                                                    {form.errors.code.toUpperCase()}
+                                                </p>
+                                            {/if}
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        class="grid grid-cols-1 gap-2.5 pt-1 text-[11px] sm:grid-cols-2"
+                                    >
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                ESTRUCTURA ACADÉMICA
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                {(
+                                                    selectedLevel?.name ?? '—'
+                                                ).toUpperCase()} · {(
+                                                    selectedGradeObj?.name ??
+                                                    (form.grade || '—')
+                                                ).toUpperCase()}
+                                            </strong>
+                                        </div>
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                SECCIÓN &amp; PERÍODO
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                SECCIÓN {form.section.trim() ||
+                                                    '—'} · {currentSchoolYear?.name ??
+                                                    'GENERAL'}
+                                            </strong>
+                                        </div>
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                UBICACIÓN / ESPACIO FÍSICO
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                {form.description.trim() ||
+                                                    'SIN ESPACIO FÍSICO REGISTRADO'}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Jornada, Tutoría & Aforo -->
+                                <div
+                                    class="space-y-3 rounded-[4px] border border-[#dee2e6] bg-[#fafbfc] p-4 dark:border-neutral-800 dark:bg-neutral-800/40"
+                                >
+                                    <div
+                                        class="flex items-center justify-between border-b border-[#e9ecef] pb-2 dark:border-neutral-700"
+                                    >
+                                        <span
+                                            class="text-[11px] font-bold tracking-wide text-[#008784] dark:text-teal-300"
+                                        >
+                                            JORNADA, TUTORÍA &amp; AFORO
+                                        </span>
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold {form.status ===
+                                            'ACTIVE'
+                                                ? 'bg-[#e6f6f0] text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                : form.status === 'ENROLLING'
+                                                  ? 'bg-[#fef7e6] text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300'
+                                                  : 'bg-[#f1f3f5] text-[#6c757d] dark:bg-neutral-700 dark:text-neutral-300'}"
+                                        >
+                                            {form.status === 'ACTIVE'
+                                                ? 'ACTIVA'
+                                                : form.status === 'ENROLLING'
+                                                  ? 'EN MATRÍCULA'
+                                                  : 'CLAUSURADA'}
+                                        </span>
+                                    </div>
+
+                                    <div
+                                        class="grid grid-cols-1 gap-2.5 text-[11px] sm:grid-cols-2"
+                                    >
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                TURNO &amp; HORARIO BASE
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                {#if selectedShift}
+                                                    {(
+                                                        selectedShift.name ?? ''
+                                                    ).toUpperCase()} ({formatTimeShort(
+                                                        selectedShift.start_time,
+                                                    )} - {formatTimeShort(
+                                                        selectedShift.end_time,
+                                                    )})
+                                                {:else}
+                                                    SIN TURNO ASIGNADO
+                                                {/if}
+                                            </strong>
+                                        </div>
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                TOLERANCIAS DE ASISTENCIA
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block font-mono text-xs text-[#212529] dark:text-white"
+                                            >
+                                                INGRESO {effectiveEntryTolerance}M
+                                                · SALIDA {effectiveExitTolerance}M
+                                            </strong>
+                                        </div>
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                TUTOR DE AULA
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                {form.tutor.trim() ||
+                                                    'POR ASIGNAR'}
+                                            </strong>
+                                        </div>
+                                        <div
+                                            class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                        >
+                                            <span
+                                                class="block text-[10px] font-semibold text-[#6c757d] dark:text-neutral-400"
+                                            >
+                                                CO-TUTOR / ASISTENTE
+                                            </span>
+                                            <strong
+                                                class="mt-0.5 block truncate text-xs text-[#212529] dark:text-white"
+                                            >
+                                                {form.co_tutor.trim() ||
+                                                    'NO ASIGNADO'}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    <!-- Occupancy bar -->
+                                    <div
+                                        class="rounded-[3px] border border-[#e9ecef] bg-white px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-900/60"
+                                    >
+                                        <div
+                                            class="flex items-center justify-between text-[11px]"
+                                        >
+                                            <span
+                                                class="font-semibold text-[#495057] dark:text-neutral-300"
+                                            >
+                                                AFORO &amp; OCUPACIÓN
+                                            </span>
+                                            <span
+                                                class="font-mono font-bold tabular-nums text-[#212529] dark:text-white"
+                                            >
+                                                {enrolledCount} / {capacityNum} ({occupancyPct}%)
+                                                · {vacancies}
+                                                {vacancies === 1
+                                                    ? 'VACANTE'
+                                                    : 'VACANTES'}
+                                            </span>
+                                        </div>
+                                        <div
+                                            class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#e9ecef] dark:bg-neutral-700"
+                                        >
+                                            <div
+                                                class="h-full rounded-full transition-all {occupancyPct >=
+                                                100
+                                                    ? 'bg-[#dc3545]'
+                                                    : occupancyPct >= 80
+                                                      ? 'bg-[#d97706]'
+                                                      : 'bg-[#00A09D]'}"
+                                                style="width: {occupancyPct}%"
+                                            ></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Panel 1: Alumnos Asignados (Odoo 13 One2many List View) -->
                     <div
                         role="tabpanel"
@@ -1835,7 +2380,7 @@
                                                     >
                                                         <Link
                                                             href={toUrl(
-                                                                studentsRoutes.show(
+                                                                institutionalRoutes.students.show(
                                                                     {
                                                                         student:
                                                                             st.id,
@@ -1973,16 +2518,18 @@
                         >}
                         onbeforematch={() => (activeTab = 'schedule')}
                         class={activeTab === 'schedule'
-                            ? 'min-h-0 flex-1 overflow-y-auto'
+                            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                             : ''}
                     >
-                        <div class="space-y-3 px-6 py-4">
-                            <!-- Schedule KPI Strip -->
+                        <!-- Schedule KPI & Action Toolbar -->
+                        <div
+                            class="shrink-0 space-y-2 border-b border-[#dee2e6] bg-[#fafbfc] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900/70"
+                        >
                             <div
-                                class="rounded-[4px] border border-[#dee2e6] bg-[#f8f9fb] p-3 dark:border-neutral-800 dark:bg-neutral-800/50"
+                                class="flex flex-wrap items-center justify-between gap-2"
                             >
                                 <div
-                                    class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]"
+                                    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"
                                 >
                                     <span
                                         class="inline-flex items-center gap-1.5 text-[#495057] dark:text-neutral-200"
@@ -1992,12 +2539,11 @@
                                             class="h-3.5 w-3.5 text-[#714B67]"
                                         />
                                         <span>
-                                            TOTAL HORAS SEMANALES:
+                                            CARGA SEMANAL:
                                             <strong
-                                                class="text-[#212529] dark:text-white"
+                                                class="font-mono text-[#212529] dark:text-white"
                                             >
-                                                {weeklyScheduleData.weeklyHours}
-                                                HRS PEDAGÓGICAS
+                                                {totalWeeklyHours} HRS
                                             </strong>
                                         </span>
                                     </span>
@@ -2010,20 +2556,20 @@
                                     </span>
 
                                     <span
-                                        class="inline-flex items-center gap-1.5 text-[#046c4e] dark:text-emerald-400"
+                                        class="inline-flex items-center gap-1 text-[#046c4e] dark:text-emerald-400"
                                     >
                                         <CheckCircle2
                                             aria-hidden="true"
                                             class="h-3.5 w-3.5"
                                         />
                                         <span>
-                                            TOLERANCIA INGRESO:
+                                            TOLERANCIA:
                                             <strong>
-                                                {effectiveEntryTolerance} MIN
+                                                {effectiveEntryTolerance}M
                                             </strong>
-                                            · SALIDA:
+                                            /
                                             <strong>
-                                                {effectiveExitTolerance} MIN
+                                                {effectiveExitTolerance}M
                                             </strong>
                                         </span>
                                     </span>
@@ -2036,136 +2582,287 @@
                                     </span>
 
                                     <span
-                                        class="inline-flex items-center gap-1.5 text-[#495057] dark:text-neutral-200"
+                                        class="inline-flex items-center gap-1 text-[#495057] dark:text-neutral-200"
                                     >
                                         <Sun
                                             aria-hidden="true"
                                             class="h-3.5 w-3.5 text-amber-500"
                                         />
                                         <span>
-                                            PERÍODO:
-                                            <strong
-                                                class="text-[#212529] dark:text-white"
-                                            >
-                                                {#if selectedShift}
+                                            {#if selectedShift}
+                                                <strong>
                                                     {selectedShift.name.toUpperCase()}
-                                                    ({formatTimeShort(
-                                                        selectedShift.start_time,
-                                                    )} - {formatTimeShort(
-                                                        selectedShift.end_time,
-                                                    )})
-                                                {:else}
-                                                    SIN TURNO ASIGNADO
-                                                {/if}
-                                            </strong>
+                                                </strong>
+                                                ({formatTimeShort(
+                                                    selectedShift.start_time,
+                                                )}–{formatTimeShort(
+                                                    selectedShift.end_time,
+                                                )})
+                                            {:else}
+                                                SIN TURNO
+                                            {/if}
                                         </span>
                                     </span>
                                 </div>
 
                                 <div
-                                    class="mt-2.5 flex flex-wrap items-center gap-2"
+                                    class="flex flex-wrap items-center gap-1.5"
                                 >
+                                    <button
+                                        type="button"
+                                        onclick={addClassBlock}
+                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#007a78] transition hover:bg-[#d2efee] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                    >
+                                        <CirclePlus class="h-3 w-3" />
+                                        <span>+ BLOQUE CLASE</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onclick={addBreakBlock}
+                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                    >
+                                        <span>+ RECREO</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onclick={regenerateCnebSchedule}
+                                        title="Generar plantilla CNEB según nivel y turno"
+                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase text-[#714B67] transition hover:bg-[#f4eff3] dark:border-neutral-700 dark:bg-neutral-800 dark:text-purple-300 dark:hover:bg-neutral-700"
+                                    >
+                                        <RotateCcw class="h-3 w-3" />
+                                        <span>PLANTILLA CNEB</span>
+                                    </button>
+
+                                    {#if scheduleSlots.length > 0}
+                                        <button
+                                            type="button"
+                                            onclick={clearSchedule}
+                                            class="inline-flex items-center gap-1 rounded-[3px] border border-rose-200 bg-rose-50 px-2 py-1 text-[10.5px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                                        >
+                                            <Trash2 class="h-3 w-3" />
+                                            <span>LIMPIAR</span>
+                                        </button>
+                                    {/if}
+
                                     <Link
                                         href={toUrl(
                                             institutionalRoutes.structure.shifts(),
                                         )}
-                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#b3e5e4] bg-[#e6f6f5] px-2.5 py-1 text-[11px] font-semibold text-[#007a78] transition hover:bg-[#d2efee] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                        class="inline-flex items-center gap-1 rounded-[3px] border border-[#ced4da] bg-white px-2 py-1 text-[10.5px] font-semibold uppercase text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                     >
-                                        <CirclePlus class="h-3 w-3" />
-                                        <span>CONFIGURAR TURNOS</span>
+                                        <ExternalLink class="h-3 w-3" />
+                                        <span>TURNOS</span>
                                     </Link>
-                                    <span
-                                        class="text-[10.5px] text-[#6c757d] dark:text-neutral-400"
-                                    >
-                                        DISTRIBUCIÓN REFERENCIAL DE BLOQUES CNEB
-                                        SEGÚN JORNADA DEL TURNO SELECCIONADO
-                                    </span>
                                 </div>
                             </div>
 
-                            {#if selectedShift && weeklyScheduleData.slots.length > 0}
+                            {#if areaHoursSummary.length > 0}
                                 <div
-                                    class="max-h-72 overflow-auto rounded-[4px] border border-[#dee2e6] dark:border-neutral-800"
+                                    class="flex flex-wrap items-center gap-1.5 pt-0.5"
                                 >
-                                    <table
-                                        class="w-full min-w-[640px] border-collapse text-left text-[11px]"
+                                    <span
+                                        class="text-[10px] font-bold text-[#6c757d] dark:text-neutral-400"
                                     >
-                                        <thead
-                                            class="sticky top-0 z-10 border-b border-[#dee2e6] bg-[#f8f9fa] font-bold text-[#495057] dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-200"
+                                        DISTRIBUCIÓN:
+                                    </span>
+                                    {#each areaHoursSummary as item (item.area)}
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-[3px] border-l-2 px-2 py-0.5 text-[10px] font-semibold {SCHEDULE_COLOR_STYLES[
+                                                item.color
+                                            ]}"
                                         >
-                                            <tr>
+                                            <span>{item.area}</span>
+                                            <strong class="font-mono">
+                                                {item.hours}H
+                                            </strong>
+                                        </span>
+                                    {/each}
+                                </div>
+                            {/if}
+                        </div>
+
+                        <!-- Interactive Weekly Schedule Grid -->
+                        <div class="min-h-0 flex-1 overflow-auto bg-white dark:bg-neutral-900">
+                            {#if scheduleSlots.length > 0}
+                                <table
+                                    class="w-full min-w-[780px] border-collapse text-left text-[11px]"
+                                >
+                                    <thead
+                                        class="sticky top-0 z-10 border-b border-[#dee2e6] bg-[#f8f9fa] font-bold text-[#495057] dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-200"
+                                    >
+                                        <tr>
+                                            <th
+                                                scope="col"
+                                                class="w-44 border-r border-[#dee2e6] px-2.5 py-2 dark:border-neutral-800"
+                                            >
+                                                BLOQUE HORARIO
+                                            </th>
+                                            {#each SCHEDULE_DAY_NAMES as dayName (dayName)}
                                                 <th
                                                     scope="col"
-                                                    class="w-24 border-r border-[#dee2e6] px-2.5 py-2 dark:border-neutral-800"
+                                                    class="border-r border-[#e9ecef] px-2 py-2 text-center dark:border-neutral-800"
                                                 >
-                                                    HORA
+                                                    {dayName}
                                                 </th>
-                                                <th
-                                                    scope="col"
-                                                    class="px-2 py-2 text-center"
+                                            {/each}
+                                            <th
+                                                scope="col"
+                                                class="w-10 px-2 py-2 text-center"
+                                            >
+                                                <span class="sr-only">
+                                                    ELIMINAR
+                                                </span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody
+                                        class="divide-y divide-[#eceef0] bg-white dark:divide-neutral-800 dark:bg-neutral-900"
+                                    >
+                                        {#each scheduleSlots as slot, sIdx (sIdx)}
+                                            {#if slot.kind === 'break'}
+                                                <tr
+                                                    class="bg-[#f8fafc] dark:bg-neutral-800/70"
                                                 >
-                                                    LUNES
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    class="px-2 py-2 text-center"
-                                                >
-                                                    MARTES
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    class="px-2 py-2 text-center"
-                                                >
-                                                    MIÉRCOLES
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    class="px-2 py-2 text-center"
-                                                >
-                                                    JUEVES
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    class="px-2 py-2 text-center"
-                                                >
-                                                    VIERNES
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody
-                                            class="divide-y divide-[#eceef0] bg-white dark:divide-neutral-800 dark:bg-neutral-900"
-                                        >
-                                            {#each weeklyScheduleData.slots as slot, sIdx (sIdx)}
-                                                {#if slot.kind === 'break'}
-                                                    <tr
-                                                        class="bg-[#f8fafc] dark:bg-neutral-800/70"
+                                                    <td
+                                                        class="border-r border-[#eceef0] px-2 py-1.5 dark:border-neutral-800"
                                                     >
-                                                        <td
-                                                            class="border-r border-[#eceef0] px-2.5 py-1.5 font-mono text-[10.5px] text-[#6c757d] dark:border-neutral-800"
+                                                        <div
+                                                            class="flex items-center gap-1 font-mono text-[10.5px]"
                                                         >
-                                                            {slot.timeLabel}
-                                                        </td>
-                                                        <td
-                                                            colspan="5"
-                                                            class="px-3 py-1.5 text-center text-[10.5px] font-semibold italic text-[#008784] dark:text-teal-400"
-                                                        >
-                                                            ● {slot.title}
-                                                        </td>
-                                                    </tr>
-                                                {:else}
-                                                    <tr>
-                                                        <td
-                                                            class="border-r border-[#eceef0] px-2.5 py-2 font-mono text-[10.5px] text-[#6c757d] dark:border-neutral-800"
-                                                        >
-                                                            {slot.timeLabel}
-                                                        </td>
-                                                        {#each slot.cells as cell, cIdx (cIdx)}
-                                                            <td
-                                                                class="p-1.5 align-top"
+                                                            <input
+                                                                type="time"
+                                                                aria-label="Hora inicio recreo"
+                                                                value={slot.start_time}
+                                                                oninput={(e) =>
+                                                                    updateSlotTime(
+                                                                        sIdx,
+                                                                        'start_time',
+                                                                        e
+                                                                            .currentTarget
+                                                                            .value,
+                                                                    )}
+                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                            />
+                                                            <span
+                                                                class="text-[#6c757d]"
                                                             >
-                                                                <div
-                                                                    class="rounded-[3px] border-l-[3px] px-2 py-1.5 {cell.style}"
-                                                                >
+                                                                -
+                                                            </span>
+                                                            <input
+                                                                type="time"
+                                                                aria-label="Hora fin recreo"
+                                                                value={slot.end_time}
+                                                                oninput={(e) =>
+                                                                    updateSlotTime(
+                                                                        sIdx,
+                                                                        'end_time',
+                                                                        e
+                                                                            .currentTarget
+                                                                            .value,
+                                                                    )}
+                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        colspan="5"
+                                                        class="border-r border-[#eceef0] px-3 py-1.5 dark:border-neutral-800"
+                                                    >
+                                                        <input
+                                                            type="text"
+                                                            aria-label="Título del recreo o pausa"
+                                                            value={slot.title}
+                                                            oninput={(e) =>
+                                                                updateBreakTitle(
+                                                                    sIdx,
+                                                                    e
+                                                                        .currentTarget
+                                                                        .value,
+                                                                )}
+                                                            class="w-full rounded-[2px] border border-transparent bg-transparent px-2 py-0.5 text-center text-[10.5px] font-semibold italic uppercase text-[#008784] focus:border-[#00A09D] focus:bg-white focus:outline-none dark:text-teal-400 dark:focus:bg-neutral-900"
+                                                        />
+                                                    </td>
+                                                    <td
+                                                        class="px-2 py-1.5 text-center"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                removeScheduleSlot(
+                                                                    sIdx,
+                                                                )}
+                                                            title="Eliminar bloque"
+                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                        >
+                                                            <Trash2
+                                                                class="h-3.5 w-3.5"
+                                                            />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            {:else}
+                                                <tr>
+                                                    <td
+                                                        class="border-r border-[#eceef0] px-2 py-1.5 align-middle dark:border-neutral-800"
+                                                    >
+                                                        <div
+                                                            class="flex items-center gap-1 font-mono text-[10.5px]"
+                                                        >
+                                                            <input
+                                                                type="time"
+                                                                aria-label="Hora inicio bloque"
+                                                                value={slot.start_time}
+                                                                oninput={(e) =>
+                                                                    updateSlotTime(
+                                                                        sIdx,
+                                                                        'start_time',
+                                                                        e
+                                                                            .currentTarget
+                                                                            .value,
+                                                                    )}
+                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                            />
+                                                            <span
+                                                                class="text-[#6c757d]"
+                                                            >
+                                                                -
+                                                            </span>
+                                                            <input
+                                                                type="time"
+                                                                aria-label="Hora fin bloque"
+                                                                value={slot.end_time}
+                                                                oninput={(e) =>
+                                                                    updateSlotTime(
+                                                                        sIdx,
+                                                                        'end_time',
+                                                                        e
+                                                                            .currentTarget
+                                                                            .value,
+                                                                    )}
+                                                                class="w-[72px] rounded-[2px] border border-[#ced4da] bg-white px-1 py-0.5 text-[10.5px] text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                    {#each slot.cells as cell, cIdx (cIdx)}
+                                                        <td
+                                                            class="border-r border-[#f1f3f5] p-1 align-top dark:border-neutral-800/70"
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                onclick={() =>
+                                                                    openCellEditor(
+                                                                        sIdx,
+                                                                        cIdx,
+                                                                    )}
+                                                                title="Clic para editar curso y docente"
+                                                                class="block w-full rounded-[3px] px-2 py-1.5 text-left transition {cell.area.trim() !==
+                                                                ''
+                                                                    ? `border-l-[3px] hover:brightness-95 ${SCHEDULE_COLOR_STYLES[cell.color]}`
+                                                                    : 'border border-dashed border-[#dee2e6] bg-[#fafbfc] text-[#868e96] hover:border-[#00A09D] hover:text-[#007a78] dark:border-neutral-700 dark:bg-neutral-800/40 dark:hover:border-teal-600'}"
+                                                            >
+                                                                {#if cell.area.trim() !== ''}
                                                                     <div
                                                                         class="truncate text-[10.5px] font-bold"
                                                                     >
@@ -2174,28 +2871,55 @@
                                                                     <div
                                                                         class="truncate text-[9.5px] opacity-80"
                                                                     >
-                                                                        {cell.subtitle}
+                                                                        {cell.teacher ||
+                                                                            'SIN DOCENTE'}
                                                                     </div>
-                                                                </div>
-                                                            </td>
-                                                        {/each}
-                                                    </tr>
-                                                {/if}
-                                            {/each}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                                                {:else}
+                                                                    <div
+                                                                        class="py-1 text-center text-[10px] font-medium"
+                                                                    >
+                                                                        + ASIGNAR
+                                                                    </div>
+                                                                {/if}
+                                                            </button>
+                                                        </td>
+                                                    {/each}
+                                                    <td
+                                                        class="px-2 py-1.5 text-center align-middle"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                removeScheduleSlot(
+                                                                    sIdx,
+                                                                )}
+                                                            title="Eliminar fila de horario"
+                                                            class="inline-flex items-center justify-center rounded-[3px] p-1 text-[#6c757d] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                        >
+                                                            <Trash2
+                                                                class="h-3.5 w-3.5"
+                                                            />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            {/if}
+                                        {/each}
+                                    </tbody>
+                                </table>
                             {:else}
-                                <div
-                                    class="rounded-[4px] border border-dashed border-[#ced4da] bg-[#f8f9fa] px-4 py-7 text-center dark:border-neutral-700 dark:bg-neutral-800/40"
-                                >
-                                    <p
-                                        class="text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                <div class="p-6">
+                                    <div
+                                        class="rounded-[4px] border border-dashed border-[#ced4da] bg-[#f8f9fa] px-4 py-8 text-center dark:border-neutral-700 dark:bg-neutral-800/40"
                                     >
-                                        SELECCIONE UN TURNO DE CLASES PARA
-                                        VISUALIZAR LA JORNADA ESCOLAR DE LUNES A
-                                        VIERNES.
-                                    </p>
+                                        <p
+                                            class="text-xs font-semibold text-[#495057] dark:text-neutral-300"
+                                        >
+                                            NO HAY BLOQUES EN EL HORARIO
+                                            ESCOLAR. USE "+ BLOQUE CLASE" O
+                                            "PLANTILLA CNEB" PARA CONFIGURAR LA
+                                            CARGA LECTIVA DE LUNES A VIERNES.
+                                        </p>
+                                    </div>
                                 </div>
                             {/if}
                         </div>
@@ -2385,7 +3109,7 @@
                 </div>
 
                 <Link
-                    href={toUrl(studentsRoutes.create())}
+                    href={toUrl(institutionalRoutes.students.create())}
                     class="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[#ced4da] bg-[#f8f9fa] px-2.5 py-1 text-[11px] font-semibold text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                 >
                     <ExternalLink class="h-3 w-3" />
@@ -2628,6 +3352,207 @@
                         <span>
                             AGREGAR ({modalSelectedIds.length})
                         </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+{/if}
+
+{#if editingCell !== null}
+    {@const activeSlot = scheduleSlots[editingCell.slotIdx]}
+    <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 uppercase backdrop-blur-[1px]"
+        role="presentation"
+        onclick={(e) => {
+            if (e.target === e.currentTarget) closeCellEditor();
+        }}
+    >
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-cell-modal-title"
+            class="flex w-full max-w-lg flex-col overflow-hidden rounded-[4px] border border-[#ced4da] bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        >
+            <div
+                class="flex items-center justify-between gap-2 border-b border-[#dee2e6] bg-[#f8f9fa] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-800/80"
+            >
+                <div class="flex items-center gap-2">
+                    <CalendarDays
+                        class="h-4 w-4 text-[#714B67] dark:text-purple-400"
+                    />
+                    <h2
+                        id="schedule-cell-modal-title"
+                        class="text-xs font-bold tracking-wide text-[#212529] dark:text-white"
+                    >
+                        EDITAR BLOQUE · {SCHEDULE_DAY_NAMES[
+                            editingCell.dayIdx
+                        ]}
+                        {#if activeSlot}
+                            ({activeSlot.start_time} - {activeSlot.end_time})
+                        {/if}
+                    </h2>
+                </div>
+                <button
+                    type="button"
+                    onclick={closeCellEditor}
+                    title="Cerrar"
+                    class="rounded-[3px] p-1 text-[#6c757d] transition hover:bg-[#e9ecef] hover:text-[#212529] dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                >
+                    <X class="h-4 w-4" />
+                </button>
+            </div>
+
+            <div class="space-y-3.5 p-4">
+                <!-- Quick CNEB Presets -->
+                <div>
+                    <span
+                        class="block text-[10.5px] font-bold text-[#6c757d] dark:text-neutral-400"
+                    >
+                        ÁREAS CNEB SUGERIDAS (CLIC PARA COMPLETAR):
+                    </span>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                        {#each cnebPresetAreas as preset (preset.area)}
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    cellDraftArea = preset.area;
+                                    if (!cellDraftTeacher.trim()) {
+                                        cellDraftTeacher = preset.teacher;
+                                    }
+                                    cellDraftColor = preset.color;
+                                }}
+                                class="rounded-[3px] border-l-2 px-2 py-1 text-[10px] font-semibold transition hover:brightness-95 {SCHEDULE_COLOR_STYLES[
+                                    preset.color
+                                ]}"
+                            >
+                                {preset.area}
+                            </button>
+                        {/each}
+                    </div>
+                </div>
+
+                <!-- Area / Course Input -->
+                <div>
+                    <label
+                        for="schedule-cell-area"
+                        class="block text-[11px] font-bold text-[#495057] dark:text-neutral-300"
+                    >
+                        ÁREA CURRICULAR / CURSO:
+                    </label>
+                    <input
+                        id="schedule-cell-area"
+                        type="text"
+                        maxlength="100"
+                        placeholder="EJ. MATEMÁTICA, COMUNICACIÓN..."
+                        bind:value={cellDraftArea}
+                        oninput={(e) =>
+                            (cellDraftArea =
+                                e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                    />
+                </div>
+
+                <!-- Teacher / Subtitle Input -->
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <label
+                            for="schedule-cell-teacher"
+                            class="block text-[11px] font-bold text-[#495057] dark:text-neutral-300"
+                        >
+                            DOCENTE / SUBTÍTULO:
+                        </label>
+                        {#if form.tutor.trim() !== ''}
+                            <button
+                                type="button"
+                                onclick={() =>
+                                    (cellDraftTeacher = form.tutor
+                                        .trim()
+                                        .toUpperCase())}
+                                class="text-[10px] font-semibold text-[#007a78] underline hover:text-[#005f5d] dark:text-teal-400"
+                            >
+                                USAR TUTOR ({form.tutor.trim().toUpperCase()})
+                            </button>
+                        {/if}
+                    </div>
+                    <input
+                        id="schedule-cell-teacher"
+                        type="text"
+                        maxlength="120"
+                        placeholder="EJ. PROF. JUAN PÉREZ O CNEB REGULAR"
+                        bind:value={cellDraftTeacher}
+                        oninput={(e) =>
+                            (cellDraftTeacher =
+                                e.currentTarget.value.toUpperCase())}
+                        class="mt-1 w-full rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs uppercase text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                    />
+                </div>
+
+                <!-- Color Picker -->
+                <div>
+                    <span
+                        class="block text-[11px] font-bold text-[#495057] dark:text-neutral-300"
+                    >
+                        COLOR DEL BLOQUE:
+                    </span>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                        {#each SCHEDULE_COLOR_OPTIONS as opt (opt.value)}
+                            <button
+                                type="button"
+                                onclick={() => (cellDraftColor = opt.value)}
+                                class="inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-1 text-[10px] font-semibold transition {cellDraftColor ===
+                                opt.value
+                                    ? 'border-[#714B67] bg-[#f4eff3] text-[#4a2e43] ring-1 ring-[#714B67] dark:border-purple-400 dark:bg-purple-950/50 dark:text-purple-200'
+                                    : 'border-[#ced4da] bg-white text-[#495057] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}"
+                            >
+                                <span
+                                    class="h-2.5 w-2.5 rounded-full {opt.swatch}"
+                                ></span>
+                                <span>{opt.label}</span>
+                            </button>
+                        {/each}
+                    </div>
+                </div>
+
+                <label
+                    class="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-[#495057] dark:text-neutral-300"
+                >
+                    <input
+                        type="checkbox"
+                        bind:checked={cellApplyEntireRow}
+                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                    />
+                    <span>APLICAR A TODA LA FILA (LUNES A VIERNES)</span>
+                </label>
+            </div>
+
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 border-t border-[#dee2e6] bg-[#f8f9fa] px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-800/80"
+            >
+                <button
+                    type="button"
+                    onclick={clearEditingCell}
+                    class="inline-flex items-center gap-1 rounded-[4px] border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold uppercase text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                    <Trash2 class="h-3.5 w-3.5" />
+                    <span>VACIAR</span>
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick={closeCellEditor}
+                        class="rounded-[4px] border border-[#ced4da] bg-white px-3 py-1.5 text-[11px] font-semibold uppercase text-[#495057] transition hover:bg-[#e9ecef] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    >
+                        CANCELAR
+                    </button>
+                    <button
+                        type="button"
+                        onclick={saveCellEditor}
+                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-[11px] font-bold uppercase text-white transition hover:bg-[#5d3d54]"
+                    >
+                        <Save class="h-3.5 w-3.5" />
+                        <span>APLICAR</span>
                     </button>
                 </div>
             </div>

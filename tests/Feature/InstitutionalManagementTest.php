@@ -15,6 +15,7 @@ use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\InstitutionalManagement\Models\Teacher;
 use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
 use App\Modules\QrIdentification\Services\StudentCardService;
 use App\Modules\Students\Enums\EnrollmentStatus;
@@ -2208,4 +2209,341 @@ test('classroom create and edit assign, sync, and transfer students via student_
             'student_ids' => [$studentA->id, $studentB->id],
         ])
         ->assertSessionHasErrors(['error']);
+});
+
+test('classroom persists and updates weekly schedule blocks', function () {
+    $schedule = [
+        [
+            'kind' => 'class',
+            'start_time' => '08:00',
+            'end_time' => '08:45',
+            'cells' => [
+                ['area' => 'MATEMÁTICA', 'teacher' => 'PROF. JUAN', 'color' => 'amber'],
+                ['area' => 'COMUNICACIÓN', 'teacher' => 'PROF. ANA', 'color' => 'plum'],
+                ['area' => 'MATEMÁTICA', 'teacher' => 'PROF. JUAN', 'color' => 'amber'],
+                ['area' => 'CIENCIA Y TECNOL.', 'teacher' => 'PROF. LUIS', 'color' => 'emerald'],
+                ['area' => 'INGLÉS', 'teacher' => 'PROF. ROSA', 'color' => 'sky'],
+            ],
+        ],
+        [
+            'kind' => 'break',
+            'start_time' => '08:45',
+            'end_time' => '09:00',
+            'title' => 'RECREO ESCOLAR',
+        ],
+    ];
+
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO HORARIO',
+            'section' => 'H',
+            'capacity' => 25,
+            'schedule' => $schedule,
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    $classroom = Classroom::where('grade', 'GRADO HORARIO')->where('section', 'H')->firstOrFail();
+
+    expect($classroom->schedule)->toBeArray()
+        ->and($classroom->schedule)->toHaveCount(2)
+        ->and($classroom->schedule[0]['cells'][0]['area'])->toBe('MATEMÁTICA')
+        ->and($classroom->schedule[1]['title'])->toBe('RECREO ESCOLAR');
+
+    $updatedSchedule = [
+        [
+            'kind' => 'class',
+            'start_time' => '08:00',
+            'end_time' => '08:45',
+            'cells' => [
+                ['area' => 'ARTE Y CULTURA', 'teacher' => 'PROF. CARLOS', 'color' => 'slate'],
+                ['area' => '', 'teacher' => '', 'color' => 'slate'],
+                ['area' => '', 'teacher' => '', 'color' => 'slate'],
+                ['area' => '', 'teacher' => '', 'color' => 'slate'],
+                ['area' => '', 'teacher' => '', 'color' => 'slate'],
+            ],
+        ],
+    ];
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO HORARIO',
+            'section' => 'H',
+            'capacity' => 25,
+            'schedule' => $updatedSchedule,
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    expect($classroom->fresh()->schedule)->toHaveCount(1)
+        ->and($classroom->fresh()->schedule[0]['cells'][0]['area'])->toBe('ARTE Y CULTURA');
+});
+
+test('institutional teachers directory supports listing, creation, update, and deletion', function () {
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/Teachers')
+            ->has('teachers')
+            ->has('levels')
+            ->has('shifts')
+        );
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/teachers/Create')
+            ->has('levels')
+            ->has('shifts')
+            ->has('classrooms')
+            ->has('suggestedCode')
+        );
+
+    $this->actingAs($this->director)
+        ->post(route('institutional.teachers.store'), [
+            'document_type' => 'DNI',
+            'document_number' => '45678901',
+            'plaza_code' => 'PLZ-UGEL03-88912',
+            'title' => 'Lic.',
+            'first_name' => 'María Elena',
+            'last_name' => 'Quispe Ramos',
+            'specialty' => 'Matemática',
+            'sub_specialty' => 'Geometría y Razonamiento',
+            'tutor_classroom' => '3° Sec "A"',
+            'assigned_sections' => ['1°A', '2°B'],
+            'weekly_hours' => 30,
+            'max_weekly_hours' => 30,
+            'non_teaching_hours' => 6,
+            'cppe_number' => 'CPPe-084512',
+            'cppe_enabled' => true,
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'contract_type' => 'NOMBRADO',
+            'phone' => '987654321',
+            'email' => 'Maria.Quispe@Colegio.edu.pe',
+            'status' => 'ACTIVE',
+            'workflow_stage' => 'DRAFT',
+            'siagie_status' => 'VALIDATED',
+        ])
+        ->assertRedirect(route('institutional.teachers.index'));
+
+    $teacher = Teacher::where('document_number', '45678901')->firstOrFail();
+
+    expect($teacher->code)->toStartWith('ESC-')
+        ->and($teacher->plaza_code)->toBe('PLZ-UGEL03-88912')
+        ->and($teacher->cppe_number)->toBe('CPPE-084512')
+        ->and($teacher->workflow_stage)->toBe('DRAFT')
+        ->and($teacher->last_name)->toBe('QUISPE RAMOS')
+        ->and($teacher->first_name)->toBe('MARÍA ELENA')
+        ->and($teacher->tutor_classroom)->toBe('3° SEC "A"')
+        ->and($teacher->assigned_sections)->toBe(['1°A', '2°B'])
+        ->and($teacher->weekly_hours)->toBe(30)
+        ->and($teacher->email)->toBe('maria.quispe@colegio.edu.pe')
+        ->and($teacher->contract_type)->toBe('NOMBRADO');
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.edit', $teacher))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/teachers/Edit')
+            ->where('teacher.id', $teacher->id)
+        );
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.teachers.update', $teacher), [
+            'code' => $teacher->code,
+            'document_type' => 'DNI',
+            'document_number' => '45678901',
+            'title' => 'Mag.',
+            'first_name' => 'María Elena',
+            'last_name' => 'Quispe Ramos',
+            'specialty' => 'Comunicación',
+            'weekly_hours' => 32,
+            'max_weekly_hours' => 30,
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'contract_type' => 'CONTRATADO',
+            'status' => 'ON_LEAVE',
+            'siagie_status' => 'SYNCING',
+        ])
+        ->assertRedirect(route('institutional.teachers.index'));
+
+    expect($teacher->fresh()->specialty)->toBe('COMUNICACIÓN')
+        ->and($teacher->fresh()->weekly_hours)->toBe(32)
+        ->and($teacher->fresh()->siagie_status)->toBe('SYNCING')
+        ->and($teacher->fresh()->status)->toBe('ON_LEAVE')
+        ->and($teacher->fresh()->contract_type)->toBe('CONTRATADO');
+
+    $this->actingAs($this->director)
+        ->delete(route('institutional.teachers.destroy', $teacher))
+        ->assertRedirect();
+
+    expect($teacher->fresh()->trashed())->toBeTrue();
+});
+
+test('institutional teachers enforce business rules for soft-delete uniqueness, tutoría sync, document format, and load recalculation', function () {
+    $classroomA = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '3RO',
+        'section' => 'A',
+        'capacity' => 30,
+        'is_active' => true,
+        'status' => 'ACTIVE',
+    ]);
+
+    $classroomB = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '4TO',
+        'section' => 'B',
+        'capacity' => 30,
+        'is_active' => true,
+        'status' => 'ACTIVE',
+    ]);
+
+    // 1. Invalid DNI format is rejected
+    $this->actingAs($this->director)
+        ->post(route('institutional.teachers.store'), [
+            'document_type' => 'DNI',
+            'document_number' => '1234',
+            'first_name' => 'Carlos',
+            'last_name' => 'Mendoza',
+            'contract_type' => 'CONTRATADO',
+            'status' => 'ACTIVE',
+        ])
+        ->assertSessionHasErrors('document_number');
+
+    // 2. Create teacher with tutor_classroom_id, teaching_assignments, and profile_data
+    $this->actingAs($this->director)
+        ->post(route('institutional.teachers.store'), [
+            'document_type' => 'DNI',
+            'document_number' => '41234567',
+            'title' => 'Mag.',
+            'first_name' => 'Carlos Alberto',
+            'last_name' => 'Mendoza Ramos',
+            'specialty' => 'Matemática',
+            'tutor_classroom_id' => $classroomA->id,
+            'teaching_assignments' => [
+                [
+                    'classroom_id' => $classroomA->id,
+                    'section_label' => '3RO SEC - SECCIÓN A',
+                    'area' => 'álgebra',
+                    'hours' => 6,
+                    'shift' => 'mañana',
+                    'room' => 'pab. b - 201',
+                ],
+                [
+                    'classroom_id' => $classroomB->id,
+                    'section_label' => '4TO SEC - SECCIÓN B',
+                    'area' => 'geometría',
+                    'hours' => 8,
+                    'shift' => 'mañana',
+                    'room' => 'pab. b - 202',
+                ],
+            ],
+            'weekly_hours' => 50, // Must be recalculated to 14 by backend
+            'max_weekly_hours' => 30,
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'contract_type' => 'CONTRATADO',
+            'email' => 'Carlos.Mendoza@Colegio.edu.pe',
+            'status' => 'ACTIVE',
+            'workflow_stage' => 'ACTIVE',
+            'siagie_status' => 'PENDING',
+            'profile_data' => [
+                'address' => 'av. los precursores 452',
+                'university' => 'unmsm',
+                'graduation_year' => '2015',
+                'docs_dni' => true,
+            ],
+        ])
+        ->assertRedirect(route('institutional.teachers.index'));
+
+    $teacher = Teacher::where('document_number', '41234567')->firstOrFail();
+
+    expect($teacher->weekly_hours)->toBe(14)
+        ->and($teacher->assigned_sections)->toBe(['3RO A', '4TO B'])
+        ->and($teacher->tutor_classroom_id)->toBe($classroomA->id)
+        ->and($teacher->profile_data['address'])->toBe('AV. LOS PRECURSORES 452')
+        ->and($teacher->profile_data['university'])->toBe('UNMSM')
+        ->and($classroomA->fresh()->tutor)->toBe('MAG. CARLOS ALBERTO MENDOZA RAMOS');
+
+    // 3. Another teacher cannot claim the same tutor_classroom_id
+    $this->actingAs($this->director)
+        ->post(route('institutional.teachers.store'), [
+            'document_type' => 'DNI',
+            'document_number' => '49876543',
+            'first_name' => 'Elena',
+            'last_name' => 'Vargas',
+            'tutor_classroom_id' => $classroomA->id,
+            'contract_type' => 'NOMBRADO',
+            'status' => 'ACTIVE',
+        ])
+        ->assertSessionHasErrors('tutor_classroom_id');
+
+    // 4. Duplicate (classroom_id, area) in teaching_assignments is rejected
+    $this->actingAs($this->director)
+        ->put(route('institutional.teachers.update', $teacher), [
+            'code' => $teacher->code,
+            'document_type' => 'DNI',
+            'document_number' => '41234567',
+            'first_name' => 'Carlos Alberto',
+            'last_name' => 'Mendoza Ramos',
+            'contract_type' => 'CONTRATADO',
+            'status' => 'ACTIVE',
+            'teaching_assignments' => [
+                ['classroom_id' => $classroomA->id, 'area' => 'ÁLGEBRA', 'hours' => 4],
+                ['classroom_id' => $classroomA->id, 'area' => 'álgebra', 'hours' => 4],
+            ],
+        ])
+        ->assertSessionHasErrors('teaching_assignments.1.area');
+
+    // 5. Clearing teaching_assignments resets weekly_hours to 0 and assigned_sections to []
+    $this->actingAs($this->director)
+        ->put(route('institutional.teachers.update', $teacher), [
+            'code' => $teacher->code,
+            'document_type' => 'DNI',
+            'document_number' => '41234567',
+            'first_name' => 'Carlos Alberto',
+            'last_name' => 'Mendoza Ramos',
+            'tutor_classroom_id' => $classroomB->id,
+            'teaching_assignments' => [],
+            'weekly_hours' => 14,
+            'contract_type' => 'CONTRATADO',
+            'status' => 'ACTIVE',
+        ])
+        ->assertRedirect(route('institutional.teachers.index'));
+
+    expect($teacher->fresh()->weekly_hours)->toBe(0)
+        ->and($teacher->fresh()->assigned_sections)->toBe([])
+        ->and($classroomA->fresh()->tutor)->toBeNull()
+        ->and($classroomB->fresh()->tutor)->toBe('MAG. CARLOS ALBERTO MENDOZA RAMOS');
+
+    // 6. Soft-delete frees classroom tutoría and allows re-registering the same DNI & code
+    $oldCode = $teacher->code;
+    $this->actingAs($this->director)
+        ->delete(route('institutional.teachers.destroy', $teacher))
+        ->assertRedirect();
+
+    expect($classroomB->fresh()->tutor)->toBeNull();
+
+    $this->actingAs($this->director)
+        ->post(route('institutional.teachers.store'), [
+            'code' => $oldCode,
+            'document_type' => 'DNI',
+            'document_number' => '41234567',
+            'first_name' => 'Carlos Alberto',
+            'last_name' => 'Mendoza Ramos',
+            'tutor_classroom_id' => $classroomB->id,
+            'contract_type' => 'CONTRATADO',
+            'status' => 'ACTIVE',
+        ])
+        ->assertRedirect(route('institutional.teachers.index'));
+
+    expect(Teacher::where('document_number', '41234567')->count())->toBe(1);
 });

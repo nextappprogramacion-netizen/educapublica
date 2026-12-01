@@ -1,11 +1,11 @@
 <script module lang="ts">
-    import studentsRoutes from '@/routes/students';
+    import institutionalRoutes from '@/routes/institutional';
 
     export const layout = {
         breadcrumbs: [
             {
-                title: 'Gestión de Alumnos',
-                href: studentsRoutes.index(),
+                title: 'Gestión Institucional',
+                href: institutionalRoutes.students.index(),
             },
         ],
     };
@@ -13,8 +13,15 @@
 
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
+    import ChevronDown from '@lucide/svelte/icons/chevron-down';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Printer from '@lucide/svelte/icons/printer';
+    import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+    import Save from '@lucide/svelte/icons/save';
+    import Settings from '@lucide/svelte/icons/settings';
     import AppHead from '@/components/AppHead.svelte';
     import StudentForm from '@/components/students/StudentForm.svelte';
+    import studentsRoutes from '@/routes/students';
     import type { StudentFormData } from '@/types';
 
     let {
@@ -27,6 +34,15 @@
 
     let errors = $state<Record<string, string>>({});
     let isSubmitting = $state(false);
+    let showActionMenu = $state(false);
+    let activeStage = $state<string>('OFFICIAL');
+
+    const stages = [
+        { key: 'DRAFT', label: 'Borrador' },
+        { key: 'PRE_ENROLLED', label: 'Pre-Matriculado' },
+        { key: 'OFFICIAL', label: 'Matriculado Oficial' },
+        { key: 'WITHDRAWN', label: 'Trasladado / Retirado' },
+    ];
 
     function handleSubmit(data: any) {
         isSubmitting = true;
@@ -56,62 +72,156 @@
     }
 </script>
 
-<AppHead title="Registrar Alumno" />
+<AppHead title="Registrar Estudiante" />
 
 <div
-    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f0f2f5] dark:bg-neutral-950"
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f6f9] dark:bg-neutral-950"
 >
-    <!-- Odoo 13 Form Control Panel + Statusbar -->
+    <!-- Odoo 13 / EduGestión Form Control Panel + 4-Stage Pipeline -->
     <div
-        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
+        class="shrink-0 border-b border-[#e2e6ef] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
     >
-        <div class="flex items-center gap-2 text-[15px]">
-            <Link
-                href={studentsRoutes.index()}
-                class="text-[#00A09D] hover:underline"
-            >
-                Alumnos
-            </Link>
-            <span class="text-[#adb5bd]">/</span>
-            <h1 class="font-medium text-[#4c4c4c] dark:text-white">Nuevo</h1>
-        </div>
-
         <div
-            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5"
+            class="flex flex-wrap items-center justify-between gap-3"
         >
-            <div class="flex items-center gap-2">
-                <button
-                    type="submit"
-                    form="student-form"
-                    disabled={isSubmitting}
-                    class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-60 cursor-pointer"
-                >
-                    {isSubmitting ? 'Guardando...' : 'Guardar'}
-                </button>
-                <Link
-                    href={studentsRoutes.index()}
-                    class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
-                >
-                    Descartar
-                </Link>
+            <!-- Left: Breadcrumb + Action Buttons -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5 text-[14px]">
+                    <span
+                        class="font-semibold text-[#334155] dark:text-neutral-300"
+                    >
+                        Gestión Académica
+                    </span>
+                    <span class="text-[#94a3b8]">/</span>
+                    <Link
+                        href={institutionalRoutes.students.index()}
+                        class="font-semibold text-[#111827] hover:text-[#714B67] dark:text-white dark:hover:text-purple-300"
+                    >
+                        Estudiantes
+                    </Link>
+                    <span class="text-[#94a3b8]">/</span>
+                    <h1 class="font-bold text-[#111827] dark:text-white">
+                        Nuevo
+                    </h1>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button
+                        type="submit"
+                        form="student-form"
+                        disabled={isSubmitting}
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54] disabled:opacity-60"
+                    >
+                        <Save class="h-3.5 w-3.5" />
+                        <span>{isSubmitting ? 'Guardando...' : 'Guardar'}</span>
+                    </button>
+
+                    <Link
+                        href={institutionalRoutes.students.index()}
+                        class="rounded-[4px] border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#111827] dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    >
+                        Descartar
+                    </Link>
+
+                    <div class="relative">
+                        <button
+                            type="button"
+                            onclick={() => (showActionMenu = !showActionMenu)}
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-[#eef2f6] px-2.5 py-1.5 text-xs font-medium text-[#334155] transition hover:bg-[#e2e8f0] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        >
+                            <Settings class="h-3.5 w-3.5 text-[#64748b]" />
+                            <span>Acción</span>
+                            <ChevronDown class="h-3 w-3 text-[#64748b]" />
+                        </button>
+
+                        {#if showActionMenu}
+                            <button
+                                type="button"
+                                tabindex="-1"
+                                aria-label="Cerrar menú acción"
+                                onclick={() => (showActionMenu = false)}
+                                class="fixed inset-0 z-20 cursor-default"
+                            ></button>
+                            <div
+                                role="menu"
+                                class="absolute left-0 z-30 mt-1 w-52 rounded-[4px] border border-[#d1d5db] bg-white py-1 text-xs shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
+                            >
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onclick={() => {
+                                        showActionMenu = false;
+                                        window.print();
+                                    }}
+                                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#374151] hover:bg-[#f3f4f6] dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                >
+                                    <Printer
+                                        class="h-3.5 w-3.5 text-[#00A09D]"
+                                    />
+                                    <span>Imprimir Ficha de Matrícula</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onclick={() => {
+                                        showActionMenu = false;
+                                        router.reload();
+                                    }}
+                                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#374151] hover:bg-[#f3f4f6] dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                >
+                                    <RotateCcw
+                                        class="h-3.5 w-3.5 text-[#64748b]"
+                                    />
+                                    <span>Restablecer formulario</span>
+                                </button>
+                            </div>
+                        {/if}
+                    </div>
+
+                    <button
+                        type="button"
+                        onclick={() => window.print()}
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
+                    >
+                        <Printer class="h-3.5 w-3.5" />
+                        <span>Imprimir Ficha de Matrícula</span>
+                    </button>
+                </div>
             </div>
 
+            <!-- Right: 4-Stage Pipeline Statusbar -->
             <div
-                class="inline-flex items-center overflow-hidden border border-[#dee2e6] text-[11px] font-semibold uppercase dark:border-neutral-700"
+                class="inline-flex items-center overflow-hidden rounded-[4px] border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
             >
-                <span class="bg-[#714B67] px-3 py-1 text-white">Nuevo</span>
-                <span
-                    class="border-l border-[#dee2e6] bg-[#f8f9fa] px-3 py-1 text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400"
-                >
-                    Activo
-                </span>
+                {#each stages as stage, idx (stage.key)}
+                    {#if idx > 0}
+                        <ChevronRight
+                            class="h-3.5 w-3.5 shrink-0 text-[#cbd5e1] dark:text-neutral-600"
+                        />
+                    {/if}
+                    <button
+                        type="button"
+                        onclick={() => (activeStage = stage.key)}
+                        class="inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 transition {activeStage ===
+                        stage.key
+                            ? 'bg-[#714B67] text-white'
+                            : 'text-[#64748b] hover:text-[#111827] dark:text-neutral-400 dark:hover:text-white'}"
+                    >
+                        {#if activeStage === stage.key}
+                            <span
+                                class="h-1.5 w-1.5 rounded-full bg-[#5eead4]"
+                            ></span>
+                        {/if}
+                        <span>{stage.label}</span>
+                    </button>
+                {/each}
             </div>
         </div>
     </div>
 
     <!-- Scrollable Odoo Paper Sheet -->
     <div class="min-h-0 flex-1 overflow-y-auto">
-        <div class="mx-auto my-5 w-full max-w-5xl px-3 md:px-6">
+        <div class="w-full p-4 md:px-6">
             <StudentForm
                 {formData}
                 {suggestedCode}
@@ -119,6 +229,7 @@
                 {isSubmitting}
                 showBottomActions={false}
                 formId="student-form"
+                onStageChange={(stage) => (activeStage = stage)}
                 onSubmit={handleSubmit}
             />
         </div>

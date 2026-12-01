@@ -12,6 +12,8 @@ use App\Modules\InstitutionalManagement\Controllers\AcademicStructureController;
 use App\Modules\InstitutionalManagement\Controllers\InstitutionController;
 use App\Modules\InstitutionalManagement\Controllers\SchoolCalendarController;
 use App\Modules\InstitutionalManagement\Controllers\SchoolYearController as InstitutionalSchoolYearController;
+use App\Modules\InstitutionalManagement\Controllers\TeacherController;
+use App\Modules\InstitutionalManagement\Controllers\TeacherImportController;
 use App\Modules\QrIdentification\Controllers\StudentQrController;
 use App\Modules\QrIdentification\Controllers\StudentQrIssuanceController;
 use App\Modules\QrIdentification\Controllers\StudentQrPrintController;
@@ -35,7 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
 
         Route::get('', [StudentController::class, 'index'])->name('index');
-        Route::get('create', [StudentController::class, 'create'])->name('create');
+        Route::redirect('create', '/institutional/students/create')->name('create');
         Route::post('', [StudentController::class, 'store'])->name('store');
         Route::get('{student}', [StudentController::class, 'show'])->name('show');
         Route::get('{student}/edit', [StudentController::class, 'edit'])->name('edit');
@@ -177,8 +179,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Matrículas, Estudiantes y Docentes
         Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->name('enrollments.index');
+        Route::get('enrollments/create', [AcademicStructureController::class, 'createEnrollment'])->name('enrollments.create');
+        Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->name('enrollments.store');
         Route::get('students', [StudentController::class, 'index'])->name('students.index');
-        Route::get('teachers', [AcademicStructureController::class, 'teachers'])->name('teachers.index');
+        Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
+        Route::get('students/import', [StudentImportController::class, 'index'])->name('students.import');
+        Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::get('students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
+        Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
+        Route::get('teachers/import', [TeacherImportController::class, 'index'])->name('teachers.import');
+        Route::get('teachers/import/template', [TeacherImportController::class, 'template'])->name('teachers.import.template');
+        Route::post('teachers/import/preview', [TeacherImportController::class, 'preview'])->name('teachers.import.preview');
+        Route::post('teachers/import/confirm', [TeacherImportController::class, 'confirm'])->name('teachers.import.confirm');
+        Route::get('teachers/import/{batch}/errors', [TeacherImportController::class, 'errors'])->name('teachers.import.errors');
+        Route::get('teachers/create', [TeacherController::class, 'create'])->name('teachers.create');
+        Route::get('teachers/{teacher}/edit', [TeacherController::class, 'edit'])->name('teachers.edit');
+        Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
+        Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->name('teachers.update');
+        Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->name('teachers.destroy');
     });
 });
 

@@ -1,7 +1,6 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
     import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
-    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Landmark from '@lucide/svelte/icons/landmark';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import QrCode from '@lucide/svelte/icons/qr-code';
@@ -26,7 +25,6 @@
     import attendanceRegister from '@/routes/attendance-register';
     import institutional from '@/routes/institutional';
     import qr from '@/routes/qr';
-    import students from '@/routes/students';
     import type { NavItem } from '@/types';
 
     let {
@@ -52,11 +50,6 @@
                     title: 'Gestión Institucional',
                     href: institutional.structure.classrooms(),
                     icon: Landmark,
-                },
-                {
-                    title: 'Gestión de Alumnos',
-                    href: students.index(),
-                    icon: GraduationCap,
                 },
                 {
                     title: 'Identificación QR',

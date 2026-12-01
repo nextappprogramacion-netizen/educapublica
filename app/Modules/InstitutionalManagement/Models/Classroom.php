@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $description
  * @property string|null $tutor
  * @property string|null $co_tutor
+ * @property array<int, array<string, mixed>>|null $schedule
  * @property bool $is_active
  * @property string $status
  * @property Carbon|null $created_at
@@ -49,6 +50,7 @@ class Classroom extends Model
         'description',
         'tutor',
         'co_tutor',
+        'schedule',
         'is_active',
         'status',
     ];
@@ -87,6 +89,7 @@ class Classroom extends Model
             'grade_id' => 'integer',
             'school_shift_id' => 'integer',
             'capacity' => 'integer',
+            'schedule' => 'array',
         ];
     }
 

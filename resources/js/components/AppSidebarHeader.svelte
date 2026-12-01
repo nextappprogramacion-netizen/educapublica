@@ -13,6 +13,7 @@
     import Layers from '@lucide/svelte/icons/layers';
     import Settings from '@lucide/svelte/icons/settings';
     import UserCheck from '@lucide/svelte/icons/user-check';
+    import Users from '@lucide/svelte/icons/users';
     import Breadcrumbs from '@/components/Breadcrumbs.svelte';
     import {
         DropdownMenu,
@@ -37,6 +38,8 @@
     } = $props();
 
     let structureMenuOpen = $state(false);
+    let studentsMenuOpen = $state(false);
+    let teachersMenuOpen = $state(false);
 
     const currentPath = $derived(page.url.split('?')[0]);
 
@@ -151,7 +154,22 @@
         },
     ];
 
-    const institutionalNavItems = $derived([
+    const institutionalStudentsMenuItems = [
+        {
+            key: 'students-register',
+            title: 'Registro de Estudiantes',
+            href: toUrl(institutional.students.index()),
+            icon: GraduationCap,
+        },
+        {
+            key: 'students-import',
+            title: 'Importación',
+            href: toUrl(institutional.students.import()),
+            icon: FileSpreadsheet,
+        },
+    ];
+
+    const institutionalNavBeforeStudents = $derived([
         {
             key: 'schoolYears',
             title: 'Años Escolares',
@@ -170,18 +188,24 @@
             href: toUrl(institutional.enrollments.index()),
             active: isInstEnrollmentsActive,
         },
+    ]);
+
+    const institutionalTeachersMenuItems = [
         {
-            key: 'students',
-            title: 'Estudiantes',
-            href: toUrl(institutional.students.index()),
-            active: isInstStudentsActive,
-        },
-        {
-            key: 'teachers',
-            title: 'Docentes',
+            key: 'teachers-register',
+            title: 'Registro de Docentes',
             href: toUrl(institutional.teachers.index()),
-            active: isInstTeachersActive,
+            icon: Users,
         },
+        {
+            key: 'teachers-import',
+            title: 'Importación',
+            href: toUrl(institutional.teachers.import()),
+            icon: FileSpreadsheet,
+        },
+    ];
+
+    const institutionalNavAfterStudents = $derived([
         {
             key: 'settings',
             title: 'Configuración',
@@ -194,7 +218,7 @@
 {#if isInstitutionalModule}
     <!-- Odoo 13 Main Navbar (sin fondo de color) -->
     <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
     >
         <div class="flex min-w-0 items-center gap-1.5">
             <SidebarTrigger class="-ml-0.5 shrink-0" />
@@ -220,7 +244,7 @@
                             <button
                                 {...triggerProps}
                                 type="button"
-                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isInstStructureActive ||
+                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstStructureActive ||
                                 structureMenuOpen
                                     ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
                                     : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
@@ -241,7 +265,7 @@
                     <DropdownMenuContent
                         align="start"
                         sideOffset={0}
-                        class="w-80 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                        class="w-max min-w-80 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                     >
                         <div class="flex flex-col">
                             {#each structureMenuItems as item (item.key)}
@@ -273,7 +297,130 @@
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                {#each institutionalNavItems as navItem (navItem.key)}
+                {#each institutionalNavBeforeStudents as navItem (navItem.key)}
+                    <Link
+                        href={navItem.href}
+                        class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {navItem.active
+                            ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                            : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    >
+                        <span>{navItem.title}</span>
+                    </Link>
+                {/each}
+
+                <DropdownMenu bind:open={studentsMenuOpen}>
+                    <DropdownMenuTrigger asChild>
+                        {#snippet children(triggerProps)}
+                            <button
+                                {...triggerProps}
+                                type="button"
+                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstStudentsActive ||
+                                studentsMenuOpen
+                                    ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                                    : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                            >
+                                <span>Estudiantes</span>
+                                <ChevronDown
+                                    class="size-3.5 shrink-0 transition-transform duration-150 {studentsMenuOpen
+                                        ? 'rotate-180'
+                                        : ''} {isInstStudentsActive ||
+                                    studentsMenuOpen
+                                        ? 'text-[#00A09D] dark:text-teal-400'
+                                        : 'text-[#6c757d]'}"
+                                />
+                            </button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+
+                    <DropdownMenuContent
+                        align="start"
+                        sideOffset={0}
+                        class="w-max min-w-60 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                    >
+                        <div class="flex flex-col">
+                            {#each institutionalStudentsMenuItems as item (item.key)}
+                                {@const isItemActive =
+                                    currentPath === item.href}
+                                <DropdownMenuItem asChild>
+                                    {#snippet children({ onClick })}
+                                        <Link
+                                            href={item.href}
+                                            onclick={onClick}
+                                            class="flex items-center gap-2.5 rounded-none px-3 py-2 text-[13px] transition-colors {isItemActive
+                                                ? 'bg-[#e6f6f5] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300'
+                                                : 'text-[#4c4c4c] hover:bg-[#f8f9fa] hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white'}"
+                                        >
+                                            <item.icon
+                                                class="size-3.5 shrink-0 {isItemActive
+                                                    ? 'text-[#00A09D]'
+                                                    : 'text-[#714B67] dark:text-purple-400'}"
+                                            />
+                                            <span>{item.title}</span>
+                                        </Link>
+                                    {/snippet}
+                                </DropdownMenuItem>
+                            {/each}
+                        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                <DropdownMenu bind:open={teachersMenuOpen}>
+                    <DropdownMenuTrigger asChild>
+                        {#snippet children(triggerProps)}
+                            <button
+                                {...triggerProps}
+                                type="button"
+                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstTeachersActive ||
+                                teachersMenuOpen
+                                    ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                                    : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                            >
+                                <span>Docentes</span>
+                                <ChevronDown
+                                    class="size-3.5 shrink-0 transition-transform duration-150 {teachersMenuOpen
+                                        ? 'rotate-180'
+                                        : ''} {isInstTeachersActive ||
+                                    teachersMenuOpen
+                                        ? 'text-[#00A09D] dark:text-teal-400'
+                                        : 'text-[#6c757d]'}"
+                                />
+                            </button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+
+                    <DropdownMenuContent
+                        align="start"
+                        sideOffset={0}
+                        class="w-max min-w-60 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                    >
+                        <div class="flex flex-col">
+                            {#each institutionalTeachersMenuItems as item (item.key)}
+                                {@const isItemActive =
+                                    currentPath === item.href}
+                                <DropdownMenuItem asChild>
+                                    {#snippet children({ onClick })}
+                                        <Link
+                                            href={item.href}
+                                            onclick={onClick}
+                                            class="flex items-center gap-2.5 rounded-none px-3 py-2 text-[13px] transition-colors {isItemActive
+                                                ? 'bg-[#e6f6f5] font-semibold text-[#007a78] dark:bg-teal-950/60 dark:text-teal-300'
+                                                : 'text-[#4c4c4c] hover:bg-[#f8f9fa] hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white'}"
+                                        >
+                                            <item.icon
+                                                class="size-3.5 shrink-0 {isItemActive
+                                                    ? 'text-[#00A09D]'
+                                                    : 'text-[#714B67] dark:text-purple-400'}"
+                                            />
+                                            <span>{item.title}</span>
+                                        </Link>
+                                    {/snippet}
+                                </DropdownMenuItem>
+                            {/each}
+                        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                {#each institutionalNavAfterStudents as navItem (navItem.key)}
                     <Link
                         href={navItem.href}
                         class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {navItem.active
@@ -289,7 +436,7 @@
 {:else if isStudentsModule}
     <!-- Odoo 13 Main Navbar para Alumnos (sin fondo de color) -->
     <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
     >
         <div class="flex min-w-0 items-center gap-1.5">
             <SidebarTrigger class="-ml-0.5 shrink-0" />
@@ -332,7 +479,7 @@
 {:else if isQrModule}
     <!-- Odoo 13 Main Navbar para Identificación QR (sin fondo de color) -->
     <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 print:hidden dark:border-neutral-800 dark:text-neutral-200"
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 print:hidden dark:border-neutral-800 dark:text-neutral-200"
     >
         <div class="flex min-w-0 items-center gap-1.5">
             <SidebarTrigger class="-ml-0.5 shrink-0" />
@@ -393,7 +540,7 @@
 {:else if isAttendanceModule}
     <!-- Odoo 13 Main Navbar para Control de Asistencia (sin fondo de color) -->
     <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
     >
         <div class="flex min-w-0 items-center gap-1.5">
             <SidebarTrigger class="-ml-0.5 shrink-0" />
@@ -454,7 +601,7 @@
 {:else if isAttendanceRegisterModule}
     <!-- Odoo 13 Main Navbar para Registro de Asistencia Escolar (sin fondo de color) -->
     <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
+        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
     >
         <div class="flex min-w-0 items-center gap-1.5">
             <SidebarTrigger class="-ml-0.5 shrink-0" />
@@ -523,7 +670,7 @@
     </header>
 {:else}
     <header
-        class="flex h-16 shrink-0 items-center justify-between gap-3.5 border-b border-sidebar-border/70 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
+        class="flex h-16 shrink-0 items-center justify-between gap-3.5 border-b border-sidebar-border/70 px-4 uppercase transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
     >
         <div class="flex min-w-0 items-center gap-3.5">
             <div class="flex shrink-0 items-center gap-2">

@@ -104,6 +104,34 @@ export interface AvailableClassroomStudent {
     current_classroom_label?: string | null;
 }
 
+export type ClassroomScheduleColor =
+    | 'plum'
+    | 'amber'
+    | 'emerald'
+    | 'sky'
+    | 'rose'
+    | 'slate';
+
+export interface ClassroomScheduleCell {
+    area: string;
+    teacher: string;
+    color: ClassroomScheduleColor;
+}
+
+export type ClassroomScheduleSlot =
+    | {
+          kind: 'break';
+          start_time: string;
+          end_time: string;
+          title: string;
+      }
+    | {
+          kind: 'class';
+          start_time: string;
+          end_time: string;
+          cells: ClassroomScheduleCell[];
+      };
+
 export interface Classroom {
     id: number;
     educational_level_id: number;
@@ -117,12 +145,91 @@ export interface Classroom {
     description?: string | null;
     tutor?: string | null;
     co_tutor?: string | null;
+    schedule?: ClassroomScheduleSlot[] | null;
     is_active: boolean;
     status?: 'ACTIVE' | 'ENROLLING' | 'CLOSED';
     full_name?: string;
     educational_level?: EducationalLevel;
     grade_model?: Grade;
     shift?: SchoolShift | null;
+}
+
+export type TeacherStatus = 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
+export type TeacherContractType = 'NOMBRADO' | 'CONTRATADO' | 'DESTACADO';
+export type TeacherSiagieStatus = 'VALIDATED' | 'SYNCING' | 'PENDING';
+export type TeacherWorkflowStage =
+    | 'DRAFT'
+    | 'UGEL_VALIDATION'
+    | 'ACTIVE'
+    | 'INACTIVE';
+
+export interface TeacherTeachingAssignment {
+    classroom_id?: number | null;
+    section_label: string;
+    area: string;
+    hours: number;
+    shift: string;
+    room: string;
+}
+
+export interface TeacherProfileData {
+    birth_date?: string;
+    gender?: string;
+    address?: string;
+    district_province?: string;
+    marital_status?: string;
+    academic_degree?: string;
+    university?: string;
+    graduation_year?: string;
+    sunedu_registration?: string;
+    docs_dni?: boolean;
+    docs_degree?: boolean;
+    docs_police?: boolean;
+    docs_medical?: boolean;
+    modular_code?: string;
+    drelm_registry?: string;
+    ugel_rd?: string;
+    siagie_auto_sync?: boolean;
+}
+
+export interface Teacher {
+    id: number;
+    code: string;
+    plaza_code?: string | null;
+    document_type: 'DNI' | 'CE' | 'PASAPORTE';
+    document_number?: string | null;
+    title?: string | null;
+    first_name: string;
+    last_name: string;
+    full_name?: string;
+    specialty?: string | null;
+    sub_specialty?: string | null;
+    tutor_classroom?: string | null;
+    tutor_classroom_id?: number | null;
+    assigned_sections?: string[] | null;
+    teaching_assignments?: TeacherTeachingAssignment[] | null;
+    weekly_hours: number;
+    max_weekly_hours: number;
+    non_teaching_hours?: number;
+    educational_level_id?: number | null;
+    school_shift_id?: number | null;
+    contract_type: TeacherContractType;
+    cppe_number?: string | null;
+    cppe_enabled?: boolean;
+    phone?: string | null;
+    email?: string | null;
+    photo_url?: string | null;
+    hire_date?: string | null;
+    status: TeacherStatus;
+    workflow_stage?: TeacherWorkflowStage;
+    siagie_status: TeacherSiagieStatus;
+    notes?: string | null;
+    profile_data?: TeacherProfileData | null;
+    educational_level?: Pick<EducationalLevel, 'id' | 'name' | 'code'> | null;
+    shift?: Pick<
+        SchoolShift,
+        'id' | 'name' | 'code' | 'start_time' | 'end_time'
+    > | null;
 }
 
 export interface SchoolCalendar {
@@ -163,4 +270,15 @@ export interface SchoolCalendarEvent {
     status: string;
     created_by?: number | null;
     calendar?: SchoolCalendar;
+}
+
+export interface TeacherImportBatch {
+    id: number;
+    original_filename: string;
+    total_rows: number;
+    imported_rows: number;
+    rejected_rows: number;
+    status: string;
+    imported_by?: { id: number; name: string } | null;
+    created_at: string;
 }

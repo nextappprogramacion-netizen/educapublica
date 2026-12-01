@@ -115,7 +115,7 @@
                         <div
                             class="flex h-full flex-1 flex-col justify-between space-y-4 pt-6 pb-10"
                         >
-                            <nav class="-mx-3 space-y-1">
+                            <nav class="-mx-3 space-y-1 uppercase">
                                 {#each mainNavItems as item (toUrl(item.href))}
                                     <Link
                                         href={toUrl(item.href)}
@@ -159,7 +159,7 @@
 
             <!-- Desktop Menu -->
             <div class="hidden h-full lg:flex lg:flex-1">
-                <NavigationMenu class="ml-10 flex h-full items-stretch">
+                <NavigationMenu class="ml-10 flex h-full items-stretch uppercase">
                     <NavigationMenuList
                         class="flex h-full items-stretch space-x-2"
                     >

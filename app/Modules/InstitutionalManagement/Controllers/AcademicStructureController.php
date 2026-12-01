@@ -15,6 +15,8 @@ use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Requests\StoreGradeRequest;
 use App\Modules\InstitutionalManagement\Services\AcademicStructureService;
+use App\Modules\Students\Actions\AssignStudentClassroom;
+use App\Modules\Students\Actions\CreateStudent;
 use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
@@ -173,11 +175,303 @@ class AcademicStructureController extends Controller
     /**
      * Institutional enrollments independent view.
      */
-    public function enrollments(): Response
+    public function enrollments(Request $request): Response
     {
         Gate::authorize('view', Institution::class);
 
-        return Inertia::render('institutional/Enrollments');
+        $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'starts_at', 'ends_at', 'is_active', 'is_current', 'status']);
+        $requestedYearId = $request->integer('school_year_id');
+        $selectedYear = $requestedYearId > 0
+            ? $schoolYears->firstWhere('id', $requestedYearId)
+            : $this->resolveTargetSchoolYear();
+
+        $targetYearId = $selectedYear?->id;
+
+        $enrollments = StudentEnrollment::query()
+            ->with([
+                'student:id,code,document_type,document_number,first_name,last_name,photo_path,status,guardian_name,guardian_relationship,guardian_phone,created_at',
+                'classroom:id,educational_level_id,school_shift_id,grade,section,code,capacity',
+                'classroom.educationalLevel:id,name,code',
+                'classroom.shift:id,name,code',
+                'schoolYear:id,name,is_active,is_current',
+            ])
+            ->whereHas('student')
+            ->when($targetYearId !== null, fn ($q) => $q->where('school_year_id', $targetYearId))
+            ->orderByDesc('id')
+            ->get();
+
+        $levels = EducationalLevel::active()->orderBy('id')->get(['id', 'name', 'code']);
+        $shifts = SchoolShift::active()->orderBy('start_time')->get(['id', 'name', 'code']);
+        $activeClassrooms = Classroom::query()
+            ->where('is_active', true)
+            ->get(['id', 'educational_level_id', 'school_shift_id', 'grade', 'section', 'capacity']);
+
+        $totalCapacity = (int) $activeClassrooms->sum('capacity');
+        $activeEnrollments = $enrollments->filter(fn (StudentEnrollment $e): bool => $e->status === EnrollmentStatus::Active);
+        $totalEnrolled = $activeEnrollments->count();
+        $occupancyPct = $totalCapacity > 0 ? round(($totalEnrolled / $totalCapacity) * 100, 1) : 0.0;
+        $freeVacancies = max(0, $totalCapacity - $totalEnrolled);
+
+        $officialCount = $activeEnrollments->filter(
+            fn (StudentEnrollment $e): bool => ! empty($e->student?->document_number)
+        )->count();
+        $pendingDocsCount = $activeEnrollments->count() - $officialCount;
+        $otherCount = $enrollments->count() - $activeEnrollments->count();
+        $validatedPct = $totalEnrolled > 0 ? round(($officialCount / $totalEnrolled) * 100, 1) : 0.0;
+
+        $occupiedClassroomIds = $activeEnrollments->pluck('classroom_id')->filter()->unique()->count();
+
+        $byLevel = [];
+        foreach ($levels as $lvl) {
+            $lvlEnrolled = $activeEnrollments->filter(
+                fn (StudentEnrollment $e): bool => $e->classroom?->educational_level_id === $lvl->id
+            )->count();
+            $lvlCapacity = (int) $activeClassrooms
+                ->where('educational_level_id', $lvl->id)
+                ->sum('capacity');
+            $byLevel[(string) $lvl->id] = [
+                'enrolled' => $lvlEnrolled,
+                'capacity' => $lvlCapacity,
+            ];
+        }
+
+        $institution = Institution::current();
+
+        return Inertia::render('institutional/Enrollments', [
+            'enrollments' => $enrollments,
+            'levels' => $levels,
+            'shifts' => $shifts,
+            'schoolYears' => $schoolYears,
+            'selectedYearId' => $targetYearId,
+            'institutionName' => $institution?->trade_name ?: ($institution?->name ?: 'Institución Educativa'),
+            'canManage' => $request->user()?->can('manageStructure', Institution::class) ?? false,
+            'stats' => [
+                'total_enrollments' => $enrollments->count(),
+                'total_enrolled' => $totalEnrolled,
+                'total_capacity' => $totalCapacity,
+                'occupancy_pct' => $occupancyPct,
+                'free_vacancies' => $freeVacancies,
+                'official_count' => $officialCount,
+                'pending_docs_count' => $pendingDocsCount,
+                'other_count' => $otherCount,
+                'validated_pct' => $validatedPct,
+                'occupied_classrooms' => $occupiedClassroomIds,
+                'total_classrooms' => $activeClassrooms->count(),
+                'by_level' => $byLevel,
+            ],
+        ]);
+    }
+
+    /**
+     * Display the standalone enrollment creation view.
+     */
+    public function createEnrollment(Request $request): Response
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $schoolYears = SchoolYear::orderByDesc('name')
+            ->get(['id', 'name', 'starts_at', 'ends_at', 'is_active', 'is_current', 'status']);
+        $targetYear = $this->resolveTargetSchoolYear();
+        $targetYearId = $targetYear?->id;
+
+        $levels = EducationalLevel::active()->orderBy('id')->get(['id', 'name', 'code']);
+
+        $countsRaw = StudentEnrollment::query()
+            ->where('status', EnrollmentStatus::Active->value)
+            ->selectRaw('school_year_id, classroom_id, COUNT(*) as total')
+            ->groupBy('school_year_id', 'classroom_id')
+            ->get();
+
+        $enrollmentsByYearClassroom = [];
+        $activeCountsByClassroom = [];
+        foreach ($countsRaw as $row) {
+            $enrollmentsByYearClassroom["{$row->school_year_id}:{$row->classroom_id}"] = (int) $row->total;
+            if ($targetYearId !== null && (int) $row->school_year_id === (int) $targetYearId) {
+                $activeCountsByClassroom[(int) $row->classroom_id] = (int) $row->total;
+            }
+        }
+
+        $classrooms = Classroom::query()
+            ->with([
+                'educationalLevel:id,name,code',
+                'shift:id,name,code,start_time,end_time',
+            ])
+            ->where('is_active', true)
+            ->orderBy('educational_level_id')
+            ->orderBy('grade')
+            ->orderBy('section')
+            ->get(['id', 'educational_level_id', 'school_shift_id', 'grade', 'section', 'code', 'capacity'])
+            ->map(function (Classroom $classroom) use ($activeCountsByClassroom): array {
+                $enrolled = (int) ($activeCountsByClassroom[$classroom->id] ?? 0);
+                $capacity = (int) ($classroom->capacity ?? 0);
+
+                return [
+                    'id' => $classroom->id,
+                    'educational_level_id' => $classroom->educational_level_id,
+                    'school_shift_id' => $classroom->school_shift_id,
+                    'grade' => $classroom->grade,
+                    'section' => $classroom->section,
+                    'code' => $classroom->code,
+                    'capacity' => $capacity,
+                    'enrolled_count' => $enrolled,
+                    'free_vacancies' => $capacity > 0 ? max(0, $capacity - $enrolled) : 0,
+                    'educational_level' => $classroom->educationalLevel,
+                    'shift' => $classroom->shift,
+                ];
+            })
+            ->values();
+
+        $existingStudents = Student::query()
+            ->where('status', StudentStatus::Active->value)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get([
+                'id',
+                'code',
+                'document_type',
+                'document_number',
+                'first_name',
+                'last_name',
+                'birth_date',
+                'gender',
+                'address',
+                'phone',
+                'email',
+                'guardian_name',
+                'guardian_relationship',
+                'guardian_phone',
+                'guardian_document_number',
+                'guardian_email',
+            ]);
+
+        $institution = Institution::current();
+        $nextEnrollmentSeq = ((int) StudentEnrollment::max('id')) + 1;
+        $yearName = $targetYear?->name ?? now()->format('Y');
+
+        return Inertia::render('institutional/enrollments/Create', [
+            'levels' => $levels,
+            'classrooms' => $classrooms,
+            'enrollmentsByYearClassroom' => $enrollmentsByYearClassroom,
+            'schoolYears' => $schoolYears,
+            'selectedYearId' => $targetYearId,
+            'existingStudents' => $existingStudents,
+            'institutionName' => $institution?->trade_name ?: ($institution?->name ?: 'Institución Educativa'),
+            'suggestedSolicitudeCode' => sprintf('SOL-MAT-%s-%05d', $yearName, $nextEnrollmentSeq),
+        ]);
+    }
+
+    /**
+     * Store a new enrollment (creating a new student or enrolling an existing student).
+     */
+    public function storeEnrollment(
+        Request $request,
+        CreateStudent $createStudent,
+        AssignStudentClassroom $assignStudentClassroom,
+    ): RedirectResponse {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $studentId = $request->filled('student_id') ? (int) $request->input('student_id') : null;
+
+        if ($studentId !== null) {
+            $validated = $request->validate([
+                'student_id' => ['required', 'integer', 'exists:students,id'],
+                'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
+                'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
+                'enrolled_at' => ['nullable', 'date'],
+                'address' => ['nullable', 'string', 'max:255'],
+                'phone' => ['nullable', 'string', 'max:30'],
+                'guardian_name' => ['nullable', 'string', 'max:150'],
+                'guardian_relationship' => ['nullable', 'string', 'max:50'],
+                'guardian_phone' => ['nullable', 'string', 'max:30'],
+                'guardian_document_number' => ['nullable', 'string', 'max:20'],
+                'guardian_email' => ['nullable', 'email', 'max:150'],
+                'photo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            ], [
+                'classroom_id.required' => 'Debe seleccionar una sección / aula destino.',
+                'school_year_id.required' => 'Debe seleccionar el año lectivo.',
+            ]);
+
+            $student = Student::findOrFail($validated['student_id']);
+
+            $updates = array_filter([
+                'address' => $validated['address'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'guardian_name' => $validated['guardian_name'] ?? null,
+                'guardian_relationship' => $validated['guardian_relationship'] ?? null,
+                'guardian_phone' => $validated['guardian_phone'] ?? null,
+                'guardian_document_number' => $validated['guardian_document_number'] ?? null,
+                'guardian_email' => $validated['guardian_email'] ?? null,
+            ], fn (mixed $v): bool => $v !== null && $v !== '');
+
+            if ($request->hasFile('photo')) {
+                $updates['photo_path'] = $request->file('photo')->store('students', 'public');
+            }
+
+            if ($updates !== []) {
+                $student->update($updates);
+            }
+
+            $assignStudentClassroom->execute(
+                student: $student,
+                classroomId: (int) $validated['classroom_id'],
+                schoolYearId: (int) $validated['school_year_id'],
+                enrolledAt: $validated['enrolled_at'] ?? null,
+            );
+
+            return redirect()
+                ->route('institutional.enrollments.index')
+                ->with('success', "Matrícula registrada correctamente para {$student->full_name}.");
+        }
+
+        $docType = mb_strtoupper((string) $request->input('document_type', 'DNI'), 'UTF-8');
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:150'],
+            'document_type' => ['nullable', 'string', 'max:20'],
+            'document_number' => [
+                'nullable',
+                'string',
+                'max:20',
+                Rule::unique('students', 'document_number')->whereNull('deleted_at'),
+                function (string $attribute, mixed $value, \Closure $fail) use ($docType): void {
+                    if ($value === null || trim((string) $value) === '') {
+                        return;
+                    }
+                    $doc = mb_strtoupper(trim((string) $value), 'UTF-8');
+                    if ($docType === 'DNI' && preg_match('/^\d{8}$/', $doc) !== 1) {
+                        $fail('El DNI debe contener exactamente 8 dígitos numéricos.');
+                    }
+                },
+            ],
+            'birth_date' => ['nullable', 'date', 'before:today'],
+            'gender' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'photo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
+            'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
+            'enrolled_at' => ['nullable', 'date'],
+            'guardian_name' => ['nullable', 'string', 'max:150'],
+            'guardian_relationship' => ['nullable', 'string', 'max:50'],
+            'guardian_phone' => ['nullable', 'string', 'max:30'],
+            'guardian_document_number' => ['nullable', 'string', 'max:20'],
+            'guardian_email' => ['nullable', 'email', 'max:150'],
+        ], [
+            'first_name.required' => 'Los nombres del estudiante son obligatorios.',
+            'last_name.required' => 'Los apellidos del estudiante son obligatorios.',
+            'classroom_id.required' => 'Debe seleccionar una sección / aula destino.',
+            'school_year_id.required' => 'Debe seleccionar el año lectivo.',
+            'document_number.unique' => 'El número de documento ya está registrado para otro estudiante.',
+            'birth_date.before' => 'La fecha de nacimiento debe ser anterior a hoy.',
+        ]);
+
+        $student = $createStudent->execute($validated, $request->file('photo'));
+
+        return redirect()
+            ->route('institutional.enrollments.index')
+            ->with('success', "Estudiante {$student->full_name} inscrito y matriculado correctamente.");
     }
 
     /**
@@ -568,6 +862,15 @@ class AcademicStructureController extends Controller
             'co_tutor' => ['nullable', 'string', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
             'status' => ['nullable', Rule::enum(ClassroomStatus::class)],
+            'schedule' => ['nullable', 'array', 'max:20'],
+            'schedule.*.kind' => ['required', 'string', Rule::in(['class', 'break'])],
+            'schedule.*.start_time' => ['required', 'date_format:H:i'],
+            'schedule.*.end_time' => ['required', 'date_format:H:i'],
+            'schedule.*.title' => ['nullable', 'string', 'max:120'],
+            'schedule.*.cells' => ['nullable', 'array', 'size:5'],
+            'schedule.*.cells.*.area' => ['nullable', 'string', 'max:100'],
+            'schedule.*.cells.*.teacher' => ['nullable', 'string', 'max:120'],
+            'schedule.*.cells.*.color' => ['nullable', 'string', Rule::in(['plum', 'amber', 'emerald', 'sky', 'rose', 'slate'])],
             'student_ids' => ['nullable', 'array'],
             'student_ids.*' => ['integer', 'exists:students,id'],
         ]);
@@ -630,6 +933,15 @@ class AcademicStructureController extends Controller
             'co_tutor' => ['nullable', 'string', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
             'status' => ['nullable', Rule::enum(ClassroomStatus::class)],
+            'schedule' => ['nullable', 'array', 'max:20'],
+            'schedule.*.kind' => ['required', 'string', Rule::in(['class', 'break'])],
+            'schedule.*.start_time' => ['required', 'date_format:H:i'],
+            'schedule.*.end_time' => ['required', 'date_format:H:i'],
+            'schedule.*.title' => ['nullable', 'string', 'max:120'],
+            'schedule.*.cells' => ['nullable', 'array', 'size:5'],
+            'schedule.*.cells.*.area' => ['nullable', 'string', 'max:100'],
+            'schedule.*.cells.*.teacher' => ['nullable', 'string', 'max:120'],
+            'schedule.*.cells.*.color' => ['nullable', 'string', Rule::in(['plum', 'amber', 'emerald', 'sky', 'rose', 'slate'])],
             'student_ids' => ['nullable', 'array'],
             'student_ids.*' => ['integer', 'exists:students,id'],
         ]);

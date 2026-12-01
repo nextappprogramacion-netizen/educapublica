@@ -1,37 +1,41 @@
 <script module lang="ts">
-    import studentsRoutes from '@/routes/students';
+    import institutionalRoutes from '@/routes/institutional';
 
     export const layout = {
         breadcrumbs: [
             {
-                title: 'Gestión de Alumnos',
-                href: studentsRoutes.index(),
+                title: 'Gestión Institucional',
+                href: institutionalRoutes.students.index(),
             },
         ],
     };
 </script>
 
+<!-- svelte-ignore state_referenced_locally -->
 <script lang="ts">
     import { Link, page, router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
-    import Calendar from '@lucide/svelte/icons/calendar';
-    import Clock from '@lucide/svelte/icons/clock';
+    import CalendarCheck from '@lucide/svelte/icons/calendar-check';
+    import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import FileCheck2 from '@lucide/svelte/icons/file-check-2';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import History from '@lucide/svelte/icons/history';
+    import IdCard from '@lucide/svelte/icons/id-card';
     import Mail from '@lucide/svelte/icons/mail';
     import MapPin from '@lucide/svelte/icons/map-pin';
+    import Pencil from '@lucide/svelte/icons/pencil';
     import Phone from '@lucide/svelte/icons/phone';
+    import Printer from '@lucide/svelte/icons/printer';
     import QrCode from '@lucide/svelte/icons/qr-code';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import ShieldCheck from '@lucide/svelte/icons/shield-check';
-    import User from '@lucide/svelte/icons/user';
     import Users from '@lucide/svelte/icons/users';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
-    import StudentAvatar from '@/components/students/StudentAvatar.svelte';
     import StudentEnrollmentForm from '@/components/students/StudentEnrollmentForm.svelte';
-    import StudentStatusBadge from '@/components/students/StudentStatusBadge.svelte';
     import qrRoutes from '@/routes/qr';
+    import studentsRoutes from '@/routes/students';
     import type { Student, StudentFormData } from '@/types';
 
     let {
@@ -49,16 +53,47 @@
     type SheetTab = 'general' | 'enrollment' | 'history' | 'audit';
     let activeTab = $state<SheetTab>('general');
 
-    // Status change modal
     let statusModalOpen = $state(false);
     let newStatus = $state<'ACTIVE' | 'INACTIVE' | 'WITHDRAWN'>('ACTIVE');
     let statusReason = $state('');
     let statusSubmitting = $state(false);
     let statusError = $state<string | null>(null);
 
-    // Enrollment form state
     let enrollmentSubmitting = $state(false);
     let enrollmentErrors = $state<Record<string, string>>({});
+
+    const currentEnrollment = $derived(student.current_enrollment);
+    const currentClass = $derived(currentEnrollment?.classroom);
+    const currentLevel = $derived(currentClass?.educational_level);
+    const normalizedStatus = $derived(String(student.status).toUpperCase());
+
+    const activeStage = $derived(
+        normalizedStatus === 'WITHDRAWN'
+            ? 'WITHDRAWN'
+            : currentClass
+              ? 'OFFICIAL'
+              : 'PRE_ENROLLED',
+    );
+
+    const stages = [
+        { key: 'DRAFT', label: 'Borrador' },
+        { key: 'PRE_ENROLLED', label: 'Pre-Matriculado' },
+        { key: 'OFFICIAL', label: 'Matriculado Oficial' },
+        { key: 'WITHDRAWN', label: 'Trasladado / Retirado' },
+    ];
+
+    function getInitials(s: Student): string {
+        const a = (s.last_name || '').trim().charAt(0);
+        const b = (s.first_name || '').trim().charAt(0);
+        return (a + b || 'AL').toUpperCase();
+    }
+
+    function formatDisplayCase(value?: string | null): string {
+        if (!value) return '—';
+        return value
+            .toLowerCase()
+            .replace(/(^|\s)\S/g, (char) => char.toUpperCase());
+    }
 
     function openStatusModal() {
         newStatus = student.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
@@ -80,7 +115,7 @@
             studentsRoutes.status.update({ student: student.id }),
             {
                 status: newStatus,
-                reason: statusReason.trim(),
+                reason: statusReason.trim().toUpperCase(),
             },
             {
                 preserveScroll: true,
@@ -121,98 +156,109 @@
             },
         );
     }
-
-    const currentEnrollment = $derived(student.current_enrollment);
-    const currentClass = $derived(currentEnrollment?.classroom);
-    const currentLevel = $derived(currentClass?.educational_level);
-    const normalizedStatus = $derived(String(student.status).toUpperCase());
 </script>
 
 <AppHead title={`Ficha - ${student.full_name}`} />
 
 <div
-    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f0f2f5] dark:bg-neutral-950"
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f6f9] dark:bg-neutral-950"
 >
-    <!-- Odoo 13 Form Control Panel + Statusbar -->
+    <!-- Odoo 13 / EduGestión Form Control Panel + 4-Stage Pipeline -->
     <div
-        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
+        class="shrink-0 border-b border-[#e2e6ef] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
     >
-        <div
-            class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-        >
-            <div class="flex items-center gap-2 text-[15px]">
-                <Link
-                    href={studentsRoutes.index()}
-                    class="text-[#00A09D] hover:underline"
-                >
-                    Alumnos
-                </Link>
-                <span class="text-[#adb5bd]">/</span>
-                <h1
-                    class="truncate font-medium text-[#4c4c4c] dark:text-white"
-                >
-                    {student.last_name}, {student.first_name}
-                </h1>
-            </div>
-        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Breadcrumb + Actions -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5 text-[14px]">
+                    <span
+                        class="font-semibold text-[#334155] dark:text-neutral-300"
+                    >
+                        Gestión Académica
+                    </span>
+                    <span class="text-[#94a3b8]">/</span>
+                    <Link
+                        href={institutionalRoutes.students.index()}
+                        class="font-semibold text-[#111827] hover:text-[#714B67] dark:text-white dark:hover:text-purple-300"
+                    >
+                        Estudiantes
+                    </Link>
+                    <span class="text-[#94a3b8]">/</span>
+                    <h1
+                        class="max-w-[260px] truncate font-bold text-[#111827] dark:text-white"
+                    >
+                        {student.last_name}, {student.first_name}
+                    </h1>
+                </div>
 
-        <div
-            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5"
-        >
-            <div class="flex flex-wrap items-center gap-1.5">
-                <Link
-                    href={studentsRoutes.edit({ student: student.id })}
-                    class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
-                >
-                    Editar
-                </Link>
-                <button
-                    type="button"
-                    onclick={openStatusModal}
-                    class="border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 cursor-pointer"
-                >
-                    Cambiar Estado
-                </button>
-                <Link
-                    href={qrRoutes.show({ student: student.id })}
-                    class="inline-flex items-center gap-1.5 border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#4c4c4c] hover:border-[#714B67] hover:text-[#714B67] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
-                >
-                    <QrCode class="h-3.5 w-3.5" />
-                    <span>Identificación QR</span>
-                </Link>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <Link
+                        href={institutionalRoutes.students.edit({
+                            student: student.id,
+                        })}
+                        class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5d3d54]"
+                    >
+                        <Pencil class="h-3.5 w-3.5" />
+                        <span>Editar</span>
+                    </Link>
+
+                    <button
+                        type="button"
+                        onclick={openStatusModal}
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    >
+                        <RefreshCw class="h-3.5 w-3.5 text-[#714B67]" />
+                        <span>Cambiar Estado</span>
+                    </button>
+
+                    <Link
+                        href={qrRoutes.show({ student: student.id })}
+                        class="inline-flex items-center gap-1.5 rounded-[4px] border border-[#d1d5db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:bg-[#f8f9fb] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    >
+                        <QrCode class="h-3.5 w-3.5 text-[#00A09D]" />
+                        <span>Carnet QR</span>
+                    </Link>
+
+                    <button
+                        type="button"
+                        onclick={() => window.print()}
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#006D6B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#005957]"
+                    >
+                        <Printer class="h-3.5 w-3.5" />
+                        <span>Imprimir Ficha de Matrícula</span>
+                    </button>
+                </div>
             </div>
 
-            <!-- Odoo Statusbar Pipeline -->
+            <!-- Right: 4-Stage Pipeline Statusbar -->
             <div
-                class="inline-flex items-center overflow-hidden border border-[#dee2e6] text-[11px] font-semibold uppercase dark:border-neutral-700"
+                class="inline-flex items-center overflow-hidden rounded-[4px] border border-[#e2e6ef] bg-[#f1f5f9] text-[11px] font-semibold dark:border-neutral-700 dark:bg-neutral-800"
             >
-                <span
-                    class="px-3 py-1 {normalizedStatus === 'ACTIVE'
-                        ? 'bg-[#714B67] text-white'
-                        : 'bg-[#f8f9fa] text-[#6c757d] dark:bg-neutral-800 dark:text-neutral-400'}"
-                >
-                    Activo
-                </span>
-                <span
-                    class="border-l border-[#dee2e6] px-3 py-1 dark:border-neutral-700 {normalizedStatus ===
-                    'INACTIVE'
-                        ? 'bg-[#714B67] text-white'
-                        : 'bg-[#f8f9fa] text-[#6c757d] dark:bg-neutral-800 dark:text-neutral-400'}"
-                >
-                    Inactivo
-                </span>
-                <span
-                    class="border-l border-[#dee2e6] px-3 py-1 dark:border-neutral-700 {normalizedStatus ===
-                    'WITHDRAWN'
-                        ? 'bg-[#714B67] text-white'
-                        : 'bg-[#f8f9fa] text-[#6c757d] dark:bg-neutral-800 dark:text-neutral-400'}"
-                >
-                    Retirado
-                </span>
+                {#each stages as stage, idx (stage.key)}
+                    {#if idx > 0}
+                        <ChevronRight
+                            class="h-3.5 w-3.5 shrink-0 text-[#cbd5e1] dark:text-neutral-600"
+                        />
+                    {/if}
+                    <span
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 {activeStage ===
+                        stage.key
+                            ? 'bg-[#714B67] text-white'
+                            : 'text-[#64748b] dark:text-neutral-400'}"
+                    >
+                        {#if activeStage === stage.key}
+                            <span
+                                class="h-1.5 w-1.5 rounded-full bg-[#5eead4]"
+                            ></span>
+                        {/if}
+                        <span>{stage.label}</span>
+                    </span>
+                {/each}
             </div>
         </div>
     </div>
 
+    <!-- Flash Banners -->
     {#if flash?.success}
         <div
             class="shrink-0 border-b border-[#b3e5e4] bg-[#e6f6f5] px-4 py-2 text-xs font-medium text-[#007a78] md:px-6 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300"
@@ -220,599 +266,586 @@
             {flash.success}
         </div>
     {/if}
+    {#if flash?.error}
+        <div
+            class="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800 md:px-6 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+        >
+            {flash.error}
+        </div>
+    {/if}
 
-    <!-- Odoo 13 Scrollable Paper Form Sheet (o_form_sheet) -->
+    <!-- Scrollable Odoo Paper Sheet (left-aligned full width) -->
     <div class="min-h-0 flex-1 overflow-y-auto">
-        <div class="mx-auto my-5 w-full max-w-5xl px-3 md:px-6">
+        <div class="w-full p-4 md:px-6">
             <div
-                class="border border-[#dee2e6] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:border-neutral-800 dark:bg-neutral-900"
+                class="overflow-hidden rounded-[8px] border border-[#e2e6ef] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] md:p-6 dark:border-neutral-800 dark:bg-neutral-900"
             >
-                <!-- Smart Stat Buttons Row (oe_button_box) -->
+                <!-- Top Sheet Header: Photo + Identity + 4 Smart Stat Buttons -->
                 <div
-                    class="flex flex-wrap justify-end border-b border-[#dee2e6] dark:border-neutral-800"
+                    class="grid grid-cols-1 gap-5 lg:grid-cols-[136px_minmax(0,1fr)_224px]"
                 >
-                    <Link
-                        href={qrRoutes.show({ student: student.id })}
-                        class="flex items-center gap-2.5 border-l border-[#dee2e6] px-4 py-2.5 hover:bg-[#f8f9fa] dark:border-neutral-800 dark:hover:bg-neutral-800/60"
-                    >
-                        <QrCode class="h-5 w-5 text-[#714B67]" />
-                        <div class="leading-tight">
-                            <p
-                                class="text-xs font-bold text-[#212529] dark:text-white"
-                            >
-                                {student.status === 'ACTIVE'
-                                    ? 'Habilitado'
-                                    : 'Inhabilitado'}
-                            </p>
-                            <p class="text-[11px] text-[#6c757d]">Carné QR</p>
+                    <!-- Left: Photo Carnet -->
+                    <div class="flex flex-col items-center">
+                        <div
+                            class="flex h-36 w-32 items-center justify-center overflow-hidden rounded-[6px] border border-[#e2e8f0] bg-[#eef2f6] dark:border-neutral-700 dark:bg-neutral-800"
+                        >
+                            {#if student.photo_url}
+                                <img
+                                    src={student.photo_url}
+                                    alt={student.full_name}
+                                    class="h-full w-full object-cover"
+                                />
+                            {:else}
+                                <span
+                                    class="text-2xl font-bold text-[#714B67] dark:text-purple-300"
+                                >
+                                    {getInitials(student)}
+                                </span>
+                            {/if}
                         </div>
-                    </Link>
+                    </div>
+
+                    <!-- Center: Identity -->
+                    <div class="min-w-0 space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                class="rounded-[4px] bg-[#eef0f7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4b5563] dark:bg-neutral-800 dark:text-neutral-200"
+                            >
+                                {student.code}
+                            </span>
+                            {#if normalizedStatus === 'ACTIVE' && currentClass}
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#d1f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0f766e]"
+                                >
+                                    <span
+                                        class="h-1.5 w-1.5 rounded-full bg-[#14b8a6]"
+                                    ></span>
+                                    <span>Matrícula Oficial Confirmada</span>
+                                </span>
+                            {:else if normalizedStatus === 'ACTIVE'}
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e]"
+                                >
+                                    <span
+                                        class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"
+                                    ></span>
+                                    <span>Sin Aula Asignada</span>
+                                </span>
+                            {:else}
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991b1b]"
+                                >
+                                    <span
+                                        class="h-1.5 w-1.5 rounded-full bg-[#ef4444]"
+                                    ></span>
+                                    <span>{normalizedStatus}</span>
+                                </span>
+                            {/if}
+                        </div>
+
+                        <div>
+                            <p
+                                class="mb-1 text-[10.5px] font-bold tracking-wide text-[#64748b] uppercase"
+                            >
+                                Nombre Completo del Estudiante
+                            </p>
+                            <div
+                                class="rounded-[4px] bg-[#eef2f7] px-3 py-2 text-lg font-bold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                            >
+                                {student.last_name}, {student.first_name}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div>
+                                <p class="mb-1 text-[11px] text-[#64748b]">
+                                    Tipo Documento
+                                </p>
+                                <div
+                                    class="rounded-[4px] bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                >
+                                    {student.document_type || 'DNI'}
+                                </div>
+                            </div>
+                            <div>
+                                <p class="mb-1 text-[11px] text-[#64748b]">
+                                    N° Documento
+                                </p>
+                                <div
+                                    class="flex items-center justify-between rounded-[4px] bg-[#eef2f7] px-2.5 py-2 font-mono text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                >
+                                    <span>
+                                        {student.document_number || '—'}
+                                    </span>
+                                    {#if student.document_number}
+                                        <CheckCircle2
+                                            class="h-3.5 w-3.5 text-[#00A09D]"
+                                        />
+                                    {/if}
+                                </div>
+                            </div>
+                            <div>
+                                <p class="mb-1 text-[11px] text-[#64748b]">
+                                    Fecha Nacimiento
+                                </p>
+                                <div
+                                    class="rounded-[4px] bg-[#eef2f7] px-2.5 py-2 text-xs font-semibold text-[#111827] dark:bg-neutral-800 dark:text-white"
+                                >
+                                    {student.birth_date
+                                        ? String(student.birth_date).slice(0, 10)
+                                        : '—'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: 4 Smart Stat Buttons -->
+                    <div class="flex flex-col gap-1.5">
+                        <button
+                            type="button"
+                            onclick={() => (activeTab = 'enrollment')}
+                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <ShieldCheck class="h-4 w-4 text-[#00A09D]" />
+                                <div>
+                                    <p
+                                        class="text-[11.5px] font-bold text-[#0f766e] dark:text-teal-300"
+                                    >
+                                        {currentClass
+                                            ? 'Matriculado'
+                                            : 'Pendiente Aula'}
+                                    </p>
+                                    <p class="text-[10px] text-[#64748b]">
+                                        {currentEnrollment?.school_year?.name
+                                            ? `Año ${currentEnrollment.school_year.name}`
+                                            : 'Sin matrícula activa'}
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight class="h-3.5 w-3.5 text-[#cbd5e1]" />
+                        </button>
+
+                        <Link
+                            href={qrRoutes.show({ student: student.id })}
+                            class="flex items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <QrCode class="h-4 w-4 text-[#714B67]" />
+                                <div>
+                                    <p
+                                        class="text-[11.5px] font-bold text-[#111827] dark:text-white"
+                                    >
+                                        Carnet QR
+                                    </p>
+                                    <p class="text-[10px] text-[#64748b]">
+                                        Ver / emitir credencial
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight class="h-3.5 w-3.5 text-[#cbd5e1]" />
+                        </Link>
+
+                        <button
+                            type="button"
+                            onclick={() => (activeTab = 'history')}
+                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <CalendarCheck class="h-4 w-4 text-[#00A09D]" />
+                                <div>
+                                    <p
+                                        class="text-[11.5px] font-bold text-[#111827] dark:text-white"
+                                    >
+                                        {(student.enrollments ?? []).length}
+                                        Matrículas
+                                    </p>
+                                    <p class="text-[10px] text-[#64748b]">
+                                        Historial académico
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight class="h-3.5 w-3.5 text-[#cbd5e1]" />
+                        </button>
+
+                        <button
+                            type="button"
+                            onclick={() => (activeTab = 'audit')}
+                            class="flex cursor-pointer items-center justify-between rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#714B67]/50 dark:border-neutral-800 dark:bg-neutral-800/60"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <History class="h-4 w-4 text-[#64748b]" />
+                                <div>
+                                    <p
+                                        class="text-[11.5px] font-bold text-[#111827] dark:text-white"
+                                    >
+                                        {(student.status_logs ?? []).length}
+                                        Eventos
+                                    </p>
+                                    <p class="text-[10px] text-[#64748b]">
+                                        Auditoría de estados
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight class="h-3.5 w-3.5 text-[#cbd5e1]" />
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Middle Strip: Género / Nivel / Grado & Sección / Turno -->
+                <div
+                    class="mt-5 grid grid-cols-1 gap-3 rounded-[6px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 sm:grid-cols-2 lg:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800/50"
+                >
+                    <div>
+                        <p class="text-[11px] text-[#64748b]">Sexo / Género</p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold text-[#111827] dark:text-white"
+                        >
+                            {student.gender === 'FEMALE'
+                                ? 'Femenino'
+                                : student.gender === 'MALE'
+                                  ? 'Masculino'
+                                  : student.gender || '—'}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-[#64748b]">
+                            Nivel Académico
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold text-[#111827] dark:text-white"
+                        >
+                            {currentLevel
+                                ? formatDisplayCase(currentLevel.name)
+                                : 'Sin nivel'}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-[#64748b]">
+                            Grado &amp; Sección
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold text-[#111827] dark:text-white"
+                        >
+                            {currentClass
+                                ? `${currentClass.grade} · Sección "${currentClass.section}"`
+                                : 'Sin aula asignada'}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-[#64748b]">Turno</p>
+                        <p
+                            class="mt-0.5 text-xs font-semibold text-[#111827] dark:text-white"
+                        >
+                            {currentClass?.shift
+                                ? formatDisplayCase(currentClass.shift.name)
+                                : '—'}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 4-Tab Notebook Header -->
+                <div
+                    class="mt-5 flex items-center gap-1 overflow-x-auto rounded-t-[6px] border-b border-[#e2e6ef] bg-[#f1f5f9] px-1.5 pt-1.5 dark:border-neutral-800 dark:bg-neutral-800/70"
+                >
+                    <button
+                        type="button"
+                        onclick={() => (activeTab = 'general')}
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        'general'
+                            ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
+                            : 'text-[#64748b] hover:text-[#111827]'}"
+                    >
+                        <IdCard class="h-3.5 w-3.5" />
+                        <span>Datos Personales y Apoderado</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onclick={() => (activeTab = 'enrollment')}
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        'enrollment'
+                            ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
+                            : 'text-[#64748b] hover:text-[#111827]'}"
+                    >
+                        <GraduationCap class="h-3.5 w-3.5" />
+                        <span>Matrícula y Asignación de Aula</span>
+                    </button>
+
                     <button
                         type="button"
                         onclick={() => (activeTab = 'history')}
-                        class="flex items-center gap-2.5 border-l border-[#dee2e6] px-4 py-2.5 hover:bg-[#f8f9fa] dark:border-neutral-800 dark:hover:bg-neutral-800/60 cursor-pointer"
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        'history'
+                            ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
+                            : 'text-[#64748b] hover:text-[#111827]'}"
                     >
-                        <GraduationCap class="h-5 w-5 text-[#00A09D]" />
-                        <div class="text-left leading-tight">
-                            <p
-                                class="text-xs font-bold text-[#212529] dark:text-white"
-                            >
-                                {student.enrollments?.length ?? 0}
-                            </p>
-                            <p class="text-[11px] text-[#6c757d]">
-                                Asignaciones
-                            </p>
-                        </div>
+                        <FileCheck2 class="h-3.5 w-3.5" />
+                        <span>Historial de Matrículas</span>
                     </button>
+
                     <button
                         type="button"
                         onclick={() => (activeTab = 'audit')}
-                        class="flex items-center gap-2.5 border-l border-[#dee2e6] px-4 py-2.5 hover:bg-[#f8f9fa] dark:border-neutral-800 dark:hover:bg-neutral-800/60 cursor-pointer"
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[5px] px-3.5 py-2 text-xs font-semibold transition {activeTab ===
+                        'audit'
+                            ? '-mb-px border border-b-white border-[#e2e6ef] bg-white text-[#111827] dark:border-neutral-700 dark:border-b-neutral-900 dark:bg-neutral-900 dark:text-white'
+                            : 'text-[#64748b] hover:text-[#111827]'}"
                     >
-                        <Clock class="h-5 w-5 text-[#714B67]" />
-                        <div class="text-left leading-tight">
-                            <p
-                                class="text-xs font-bold text-[#212529] dark:text-white"
-                            >
-                                {student.status_logs?.length ?? 0}
-                            </p>
-                            <p class="text-[11px] text-[#6c757d]">Auditoría</p>
-                        </div>
+                        <History class="h-3.5 w-3.5" />
+                        <span>Auditoría de Estados</span>
                     </button>
                 </div>
 
-                <!-- Sheet Title & Avatar Header -->
-                <div class="p-5 md:p-7">
-                    <div
-                        class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
-                    >
-                        <div class="flex items-start gap-4">
-                            <StudentAvatar
-                                src={student.photo_url}
-                                name={student.full_name}
-                                size="xl"
-                            />
-                            <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span
-                                        class="font-mono text-xs font-bold text-[#714B67] dark:text-purple-300"
-                                    >
-                                        {student.code}
-                                    </span>
-                                    <StudentStatusBadge
-                                        status={student.status}
-                                        size="sm"
-                                    />
-                                </div>
-                                <h2
-                                    class="mt-1 text-xl font-bold text-[#212529] dark:text-white md:text-2xl"
-                                >
-                                    {student.last_name}, {student.first_name}
-                                </h2>
+                <!-- TAB 1: Datos Personales y Apoderado -->
+                {#if activeTab === 'general'}
+                    <div class="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-2">
+                        <div class="space-y-3">
+                            <h3
+                                class="flex items-center gap-1.5 border-b border-[#eef0f5] pb-2 text-[11px] font-bold tracking-wide text-[#475569] uppercase"
+                            >
+                                <MapPin class="h-3.5 w-3.5 text-[#714B67]" />
+                                <span>Contacto y Domicilio del Estudiante</span>
+                            </h3>
+                            <div class="space-y-2.5 text-xs">
                                 <div
-                                    class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6c757d]"
+                                    class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                 >
-                                    {#if student.document_number}
-                                        <span>
-                                            <strong class="text-[#4c4c4c] dark:text-neutral-300">
-                                                {student.document_type || 'DOC'}:
-                                            </strong>
-                                            {student.document_number}
-                                        </span>
-                                    {/if}
-                                    {#if student.birth_date}
-                                        <span class="inline-flex items-center gap-1">
-                                            <Calendar class="h-3.5 w-3.5" />
-                                            Nac.: {String(student.birth_date).slice(0, 10)}
-                                        </span>
-                                    {/if}
+                                    <p class="text-[10.5px] text-[#64748b]">
+                                        Dirección Domiciliaria
+                                    </p>
+                                    <p
+                                        class="mt-0.5 font-semibold text-[#111827] dark:text-white"
+                                    >
+                                        {student.address || 'No registrada'}
+                                    </p>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <div
+                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    >
+                                        <p class="text-[10.5px] text-[#64748b]">
+                                            Teléfono
+                                        </p>
+                                        <p
+                                            class="mt-0.5 inline-flex items-center gap-1 font-semibold text-[#111827] dark:text-white"
+                                        >
+                                            <Phone class="h-3 w-3 text-[#00A09D]" />
+                                            <span>{student.phone || '—'}</span>
+                                        </p>
+                                    </div>
+                                    <div
+                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    >
+                                        <p class="text-[10.5px] text-[#64748b]">
+                                            Correo Electrónico
+                                        </p>
+                                        <p
+                                            class="mt-0.5 inline-flex items-center gap-1 font-semibold text-[#111827] dark:text-white"
+                                        >
+                                            <Mail class="h-3 w-3 text-[#714B67]" />
+                                            <span>{student.email || '—'}</span>
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Current Classroom Box -->
-                        <div
-                            class="border-l-2 border-l-[#00A09D] bg-[#f8f9fa] px-4 py-3 text-xs sm:min-w-[230px] dark:bg-neutral-800/70"
-                        >
-                            <p
-                                class="text-[10px] font-bold uppercase tracking-wider text-[#6c757d]"
+                        <div class="space-y-3">
+                            <h3
+                                class="flex items-center gap-1.5 border-b border-[#eef0f5] pb-2 text-[11px] font-bold tracking-wide text-[#475569] uppercase"
                             >
-                                Aula Vigente ({currentEnrollment?.school_year
-                                    ?.name ||
-                                    formData.active_year?.name ||
-                                    'Actual'})
-                            </p>
-                            {#if currentClass}
-                                <p
-                                    class="mt-1 text-sm font-bold text-[#212529] dark:text-white"
+                                <Users class="h-3.5 w-3.5 text-[#00A09D]" />
+                                <span>Apoderado / Tutor Legal</span>
+                            </h3>
+                            <div class="space-y-2.5 text-xs">
+                                <div
+                                    class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                 >
-                                    {currentLevel?.name} · {currentClass.grade} "{currentClass.section}"
-                                </p>
-                                {#if currentClass.shift}
-                                    <p class="mt-0.5 text-[11px] font-semibold text-[#714B67] dark:text-purple-300">
-                                        Turno {currentClass.shift.name}
-                                        {#if currentClass.shift.start_time && currentClass.shift.end_time}
-                                            <span class="font-mono font-normal text-[#6c757d]">
-                                                ({String(currentClass.shift.start_time).slice(0, 5)} – {String(currentClass.shift.end_time).slice(0, 5)})
+                                    <p class="text-[10.5px] text-[#64748b]">
+                                        Nombre Completo y Parentesco
+                                    </p>
+                                    <p
+                                        class="mt-0.5 font-semibold text-[#111827] dark:text-white"
+                                    >
+                                        {student.guardian_name ||
+                                            'Sin apoderado registrado'}
+                                        {#if student.guardian_relationship}
+                                            <span
+                                                class="ml-1 font-normal text-[#64748b]"
+                                            >
+                                                ({student.guardian_relationship})
                                             </span>
                                         {/if}
                                     </p>
-                                {/if}
-                                <p class="mt-0.5 text-[11px] text-[#007a78]">
-                                    Desde {currentEnrollment?.enrolled_at
-                                        ? String(
-                                              currentEnrollment.enrolled_at,
-                                          ).slice(0, 10)
-                                        : '—'}
-                                </p>
-                            {:else}
-                                <p class="mt-1 italic text-amber-700">
-                                    Sin asignación activa para este año
-                                </p>
-                            {/if}
-                        </div>
-                    </div>
-
-                    <!-- Odoo 13 Notebook Tabs -->
-                    <div
-                        class="mt-6 border-b border-[#dee2e6] dark:border-neutral-800"
-                    >
-                        <div class="flex flex-wrap gap-1" role="tablist">
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === 'general'}
-                                onclick={() => (activeTab = 'general')}
-                                class="odoo-sheet-tab px-4 py-2 text-xs font-medium cursor-pointer"
-                            >
-                                Información y Apoderado
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === 'enrollment'}
-                                onclick={() => (activeTab = 'enrollment')}
-                                class="odoo-sheet-tab px-4 py-2 text-xs font-medium cursor-pointer"
-                            >
-                                Asignación / Traslado de Aula
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === 'history'}
-                                onclick={() => (activeTab = 'history')}
-                                class="odoo-sheet-tab px-4 py-2 text-xs font-medium cursor-pointer"
-                            >
-                                Historial Académico ({student.enrollments
-                                    ?.length ?? 0})
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === 'audit'}
-                                onclick={() => (activeTab = 'audit')}
-                                class="odoo-sheet-tab px-4 py-2 text-xs font-medium cursor-pointer"
-                            >
-                                Auditoría de Estados ({student.status_logs
-                                    ?.length ?? 0})
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Notebook Tab Content -->
-                    <div class="pt-5">
-                        {#if activeTab === 'general'}
-                            <div
-                                class="grid grid-cols-1 gap-6 md:grid-cols-2"
-                            >
-                                <!-- Personal & Contact -->
-                                <div>
-                                    <h3
-                                        class="mb-3 border-b border-[#eceef0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
-                                    >
-                                        Datos de Contacto
-                                    </h3>
-                                    <dl class="space-y-2.5 text-xs">
-                                        <div
-                                            class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                        >
-                                            <dt
-                                                class="inline-flex items-center gap-1.5 font-semibold text-[#6c757d]"
-                                            >
-                                                <Phone class="h-3.5 w-3.5" />
-                                                Teléfono
-                                            </dt>
-                                            <dd
-                                                class="col-span-2 font-medium text-[#212529] dark:text-neutral-200"
-                                            >
-                                                {student.phone || 'No registrado'}
-                                            </dd>
-                                        </div>
-                                        <div
-                                            class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                        >
-                                            <dt
-                                                class="inline-flex items-center gap-1.5 font-semibold text-[#6c757d]"
-                                            >
-                                                <Mail class="h-3.5 w-3.5" />
-                                                Correo
-                                            </dt>
-                                            <dd
-                                                class="col-span-2 font-medium lowercase text-[#212529] dark:text-neutral-200"
-                                            >
-                                                {student.email || 'No registrado'}
-                                            </dd>
-                                        </div>
-                                        <div
-                                            class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                        >
-                                            <dt
-                                                class="inline-flex items-center gap-1.5 font-semibold text-[#6c757d]"
-                                            >
-                                                <MapPin class="h-3.5 w-3.5" />
-                                                Dirección
-                                            </dt>
-                                            <dd
-                                                class="col-span-2 font-medium text-[#212529] dark:text-neutral-200"
-                                            >
-                                                {student.address ||
-                                                    'No registrada'}
-                                            </dd>
-                                        </div>
-                                        <div class="grid grid-cols-3 gap-2">
-                                            <dt
-                                                class="inline-flex items-center gap-1.5 font-semibold text-[#6c757d]"
-                                            >
-                                                <User class="h-3.5 w-3.5" />
-                                                Género
-                                            </dt>
-                                            <dd
-                                                class="col-span-2 font-medium text-[#212529] dark:text-neutral-200"
-                                            >
-                                                {student.gender === 'MALE'
-                                                    ? 'Masculino'
-                                                    : student.gender ===
-                                                        'FEMALE'
-                                                      ? 'Femenino'
-                                                      : 'Otro'}
-                                            </dd>
-                                        </div>
-                                    </dl>
-
-                                    <!-- QR Readiness Summary -->
+                                </div>
+                                <div class="grid grid-cols-3 gap-2.5">
                                     <div
-                                        class="mt-5 border border-[#dee2e6] bg-[#f8f9fa] p-3.5 text-xs dark:border-neutral-800 dark:bg-neutral-800/50"
+                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
                                     >
-                                        <div
-                                            class="mb-2 flex items-center gap-1.5 font-bold uppercase tracking-wide text-[#4c4c4c] dark:text-neutral-200"
+                                        <p class="text-[10.5px] text-[#64748b]">
+                                            DNI Apoderado
+                                        </p>
+                                        <p
+                                            class="mt-0.5 font-mono font-semibold text-[#111827] dark:text-white"
                                         >
-                                            <ShieldCheck
-                                                class="h-4 w-4 text-[#00A09D]"
-                                            />
-                                            <span>Estado Control QR</span>
-                                        </div>
-                                        <div class="space-y-1.5">
-                                            <div class="flex justify-between">
-                                                <span class="text-[#6c757d]">
-                                                    Código QR:
-                                                </span>
-                                                <span
-                                                    class="font-mono font-semibold text-[#212529] dark:text-white"
-                                                >
-                                                    {student.code}
-                                                </span>
-                                            </div>
-                                            <div class="flex justify-between">
-                                                <span class="text-[#6c757d]">
-                                                    Fotografía:
-                                                </span>
-                                                <span
-                                                    class="font-semibold {student.photo_path
-                                                        ? 'text-[#007a78]'
-                                                        : 'text-amber-700'}"
-                                                >
-                                                    {student.photo_path
-                                                        ? 'Cargada'
-                                                        : 'Pendiente'}
-                                                </span>
-                                            </div>
-                                            <div class="flex justify-between">
-                                                <span class="text-[#6c757d]">
-                                                    Escaneo:
-                                                </span>
-                                                <span
-                                                    class="font-semibold {student.status ===
-                                                    'ACTIVE'
-                                                        ? 'text-[#007a78]'
-                                                        : 'text-rose-600'}"
-                                                >
-                                                    {student.status === 'ACTIVE'
-                                                        ? 'Habilitado'
-                                                        : 'Bloqueado'}
-                                                </span>
-                                            </div>
-                                        </div>
+                                            {student.guardian_document_number ||
+                                                '—'}
+                                        </p>
+                                    </div>
+                                    <div
+                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    >
+                                        <p class="text-[10.5px] text-[#64748b]">
+                                            Teléfono
+                                        </p>
+                                        <p
+                                            class="mt-0.5 font-semibold text-[#111827] dark:text-white"
+                                        >
+                                            {student.guardian_phone || '—'}
+                                        </p>
+                                    </div>
+                                    <div
+                                        class="rounded-[4px] bg-[#f8fafc] p-3 dark:bg-neutral-800/50"
+                                    >
+                                        <p class="text-[10.5px] text-[#64748b]">
+                                            Correo
+                                        </p>
+                                        <p
+                                            class="mt-0.5 truncate font-semibold text-[#111827] dark:text-white"
+                                        >
+                                            {student.guardian_email || '—'}
+                                        </p>
                                     </div>
                                 </div>
-
-                                <!-- Guardian -->
-                                <div>
-                                    <h3
-                                        class="mb-3 border-b border-[#eceef0] pb-1.5 text-xs font-bold uppercase tracking-wide text-[#714B67] dark:border-neutral-800 dark:text-purple-300"
-                                    >
-                                        Apoderado / Tutor
-                                    </h3>
-                                    {#if student.guardian_name}
-                                        <dl class="space-y-2.5 text-xs">
-                                            <div
-                                                class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                            >
-                                                <dt
-                                                    class="inline-flex items-center gap-1.5 font-semibold text-[#6c757d]"
-                                                >
-                                                    <Users class="h-3.5 w-3.5" />
-                                                    Nombre
-                                                </dt>
-                                                <dd
-                                                    class="col-span-2 font-semibold text-[#212529] dark:text-white"
-                                                >
-                                                    {student.guardian_name}
-                                                </dd>
-                                            </div>
-                                            <div
-                                                class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                            >
-                                                <dt
-                                                    class="font-semibold text-[#6c757d]"
-                                                >
-                                                    Parentesco
-                                                </dt>
-                                                <dd
-                                                    class="col-span-2 text-[#4c4c4c] dark:text-neutral-300"
-                                                >
-                                                    {student.guardian_relationship ||
-                                                        'Apoderado'}
-                                                </dd>
-                                            </div>
-                                            {#if student.guardian_document_number}
-                                                <div
-                                                    class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                                >
-                                                    <dt
-                                                        class="font-semibold text-[#6c757d]"
-                                                    >
-                                                        DNI
-                                                    </dt>
-                                                    <dd
-                                                        class="col-span-2 font-mono text-[#4c4c4c] dark:text-neutral-300"
-                                                    >
-                                                        {student.guardian_document_number}
-                                                    </dd>
-                                                </div>
-                                            {/if}
-                                            {#if student.guardian_phone}
-                                                <div
-                                                    class="grid grid-cols-3 gap-2 border-b border-[#f1f3f5] pb-2 dark:border-neutral-800"
-                                                >
-                                                    <dt
-                                                        class="font-semibold text-[#6c757d]"
-                                                    >
-                                                        Celular
-                                                    </dt>
-                                                    <dd
-                                                        class="col-span-2 font-bold text-[#00A09D]"
-                                                    >
-                                                        {student.guardian_phone}
-                                                    </dd>
-                                                </div>
-                                            {/if}
-                                            {#if student.guardian_email}
-                                                <div
-                                                    class="grid grid-cols-3 gap-2"
-                                                >
-                                                    <dt
-                                                        class="font-semibold text-[#6c757d]"
-                                                    >
-                                                        Correo
-                                                    </dt>
-                                                    <dd
-                                                        class="col-span-2 lowercase text-[#4c4c4c] dark:text-neutral-300"
-                                                    >
-                                                        {student.guardian_email}
-                                                    </dd>
-                                                </div>
-                                            {/if}
-                                        </dl>
-                                    {:else}
-                                        <p
-                                            class="py-6 text-xs italic text-[#8f8f8f]"
-                                        >
-                                            No se ha registrado apoderado para
-                                            este alumno.
-                                        </p>
-                                    {/if}
-                                </div>
                             </div>
-                        {:else if activeTab === 'enrollment'}
-                            <div>
-                                <p class="mb-4 text-xs text-[#6c757d]">
-                                    Asigna o traslada de aula al alumno
-                                    conservando su historial académico.
-                                </p>
-                                <StudentEnrollmentForm
-                                    {student}
-                                    {formData}
-                                    errors={enrollmentErrors}
-                                    isSubmitting={enrollmentSubmitting}
-                                    onSubmit={handleEnrollmentSubmit}
-                                />
-                            </div>
-                        {:else if activeTab === 'history'}
-                            {#if !student.enrollments || student.enrollments.length === 0}
-                                <p
-                                    class="py-8 text-center text-xs italic text-[#8f8f8f]"
-                                >
-                                    No registra asignaciones históricas.
-                                </p>
-                            {:else}
-                                <div class="overflow-x-auto">
-                                    <table
-                                        class="w-full border-collapse text-left text-xs"
-                                    >
-                                        <thead>
-                                            <tr
-                                                class="border-b border-[#dee2e6] bg-[#f8f9fa] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800"
-                                            >
-                                                <th class="px-3 py-2">Año</th>
-                                                <th class="px-3 py-2">
-                                                    Nivel / Aula
-                                                </th>
-                                                <th class="px-3 py-2">Turno</th>
-                                                <th class="px-3 py-2">
-                                                    Fecha Asignación
-                                                </th>
-                                                <th class="px-3 py-2 text-right">
-                                                    Estado
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody
-                                            class="divide-y divide-[#eceef0] dark:divide-neutral-800"
-                                        >
-                                            {#each student.enrollments as enrollment (enrollment.id)}
-                                                <tr>
-                                                    <td
-                                                        class="px-3 py-2 font-semibold text-[#212529] dark:text-white"
-                                                    >
-                                                        {enrollment.school_year
-                                                            ?.name}
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 text-[#4c4c4c] dark:text-neutral-300"
-                                                    >
-                                                        {enrollment.classroom
-                                                            ?.educational_level
-                                                            ?.name} · {enrollment
-                                                            .classroom?.grade} "{enrollment
-                                                            .classroom
-                                                            ?.section}"
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 font-medium text-[#007a78] dark:text-teal-300"
-                                                    >
-                                                        {enrollment.classroom?.shift?.name ?? '—'}
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 text-[#6c757d]"
-                                                    >
-                                                        {String(
-                                                            enrollment.enrolled_at,
-                                                        ).slice(0, 10)}
-                                                        {#if enrollment.withdrawn_at}
-                                                            – {String(
-                                                                enrollment.withdrawn_at,
-                                                            ).slice(0, 10)}
-                                                        {/if}
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 text-right"
-                                                    >
-                                                        <span
-                                                            class="px-2 py-0.5 text-[11px] font-semibold {enrollment.status ===
-                                                            'ACTIVE'
-                                                                ? 'bg-[#e6f6f5] text-[#007a78]'
-                                                                : 'bg-[#e9ecef] text-[#6c757d]'}"
-                                                        >
-                                                            {enrollment.status}
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            {/each}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            {/if}
-                        {:else if !student.status_logs || student.status_logs.length === 0}
-                            <p
-                                class="py-8 text-center text-xs italic text-[#8f8f8f]"
-                            >
-                                No se han registrado modificaciones de estado.
-                            </p>
-                        {:else}
-                            <div
-                                class="divide-y divide-[#eceef0] dark:divide-neutral-800"
-                            >
-                                {#each student.status_logs as log (log.id)}
-                                    <div class="py-2.5 text-xs">
-                                        <div
-                                            class="flex items-center justify-between gap-2"
-                                        >
-                                            <span
-                                                class="font-semibold text-[#212529] dark:text-neutral-200"
-                                            >
-                                                <span class="text-[#6c757d]">
-                                                    {log.previous_status}
-                                                </span>
-                                                →
-                                                <span
-                                                    class="font-bold text-[#00A09D]"
-                                                >
-                                                    {log.new_status}
-                                                </span>
-                                            </span>
-                                            <span
-                                                class="font-mono text-[11px] text-[#6c757d]"
-                                            >
-                                                {String(log.created_at)
-                                                    .slice(0, 19)
-                                                    .replace('T', ' ')}
-                                            </span>
-                                        </div>
-                                        <p
-                                            class="mt-1 italic text-[#4c4c4c] dark:text-neutral-400"
-                                        >
-                                            "{log.reason}"
-                                        </p>
-                                        {#if log.changed_by}
-                                            <p
-                                                class="mt-0.5 text-[10px] text-[#8f8f8f]"
-                                            >
-                                                Por: {log.changed_by.name} ({log
-                                                    .changed_by.email})
-                                            </p>
-                                        {/if}
-                                    </div>
-                                {/each}
-                            </div>
-                        {/if}
+                        </div>
                     </div>
-                </div>
+                {/if}
+
+                <!-- TAB 2: Matrícula y Asignación de Aula -->
+                {#if activeTab === 'enrollment'}
+                    <div class="pt-5">
+                        <StudentEnrollmentForm
+                            {student}
+                            {formData}
+                            errors={enrollmentErrors}
+                            isSubmitting={enrollmentSubmitting}
+                            onSubmit={handleEnrollmentSubmit}
+                        />
+                    </div>
+                {/if}
+
+                <!-- TAB 3: Historial de Matrículas -->
+                {#if activeTab === 'history'}
+                    <div class="pt-5">
+                        <div
+                            class="overflow-x-auto rounded-[6px] border border-[#e5e7eb] dark:border-neutral-800"
+                        >
+                            <table
+                                class="w-full min-w-[600px] border-collapse text-left text-xs"
+                            >
+                                <thead
+                                    class="border-b border-[#e5e7eb] bg-[#f8fafc] text-[10.5px] font-bold text-[#4b5563] uppercase"
+                                >
+                                    <tr>
+                                        <th class="px-3 py-2">Año Escolar</th>
+                                        <th class="px-3 py-2">Nivel</th>
+                                        <th class="px-3 py-2">Grado y Sección</th>
+                                        <th class="px-3 py-2">Fecha Matrícula</th>
+                                        <th class="px-3 py-2">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody
+                                    class="divide-y divide-[#eef0f5] bg-white dark:divide-neutral-800 dark:bg-neutral-900"
+                                >
+                                    {#each student.enrollments ?? [] as enr (enr.id)}
+                                        <tr>
+                                            <td class="px-3 py-2 font-semibold">
+                                                {enr.school_year?.name || '—'}
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                {enr.classroom?.educational_level
+                                                    ?.name || '—'}
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                {enr.classroom
+                                                    ? `${enr.classroom.grade} "${enr.classroom.section}"`
+                                                    : '—'}
+                                            </td>
+                                            <td class="px-3 py-2 font-mono">
+                                                {String(
+                                                    enr.enrolled_at ?? '',
+                                                ).slice(0, 10)}
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                <span
+                                                    class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold {enr.status ===
+                                                    'ACTIVE'
+                                                        ? 'bg-[#d1f5f0] text-[#0f766e]'
+                                                        : 'bg-slate-100 text-slate-600'}"
+                                                >
+                                                    {enr.status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    {:else}
+                                        <tr>
+                                            <td
+                                                colspan="5"
+                                                class="px-4 py-8 text-center text-xs text-[#64748b]"
+                                            >
+                                                Sin historial de matrículas
+                                                registrado.
+                                            </td>
+                                        </tr>
+                                    {/each}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {/if}
+
+                <!-- TAB 4: Auditoría de Estados -->
+                {#if activeTab === 'audit'}
+                    <div class="space-y-2.5 pt-5">
+                        {#each student.status_logs ?? [] as log (log.id)}
+                            <div
+                                class="flex items-start justify-between gap-3 rounded-[5px] border border-[#e5e7eb] bg-[#f8fafc] p-3 text-xs dark:border-neutral-800 dark:bg-neutral-800/50"
+                            >
+                                <div>
+                                    <p class="font-semibold text-[#111827] dark:text-white">
+                                        {log.previous_status} → {log.new_status}
+                                    </p>
+                                    <p class="mt-0.5 text-[#475569] dark:text-neutral-300">
+                                        {log.reason}
+                                    </p>
+                                    <p class="mt-1 text-[10.5px] text-[#64748b]">
+                                        Por: {log.changed_by?.name || 'Sistema'}
+                                    </p>
+                                </div>
+                                <span
+                                    class="shrink-0 font-mono text-[11px] text-[#64748b]"
+                                >
+                                    {String(log.created_at)
+                                        .slice(0, 16)
+                                        .replace('T', ' ')}
+                                </span>
+                            </div>
+                        {:else}
+                            <p class="py-8 text-center text-xs text-[#64748b]">
+                                No se han registrado cambios de estado para este
+                                estudiante.
+                            </p>
+                        {/each}
+                    </div>
+                {/if}
             </div>
         </div>
     </div>
 </div>
 
-<!-- Odoo 13 Dialog: Auditable Status Change -->
+<!-- Dialog: Auditable Status Change -->
 {#if statusModalOpen}
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <button
@@ -833,7 +866,7 @@
                 <div class="flex items-center gap-2">
                     <RefreshCw class="h-4 w-4 text-[#714B67]" />
                     <h3 class="text-sm font-bold text-[#212529] dark:text-white">
-                        Cambiar Estado del Alumno
+                        Cambiar Estado del Estudiante
                     </h3>
                 </div>
                 <button
@@ -847,46 +880,40 @@
             <div class="space-y-3.5 p-5">
                 <div>
                     <label
-                        for="modal-status"
+                        for="show_new_status"
                         class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
                     >
                         Nuevo Estado
                     </label>
                     <select
-                        id="modal-status"
+                        id="show_new_status"
                         bind:value={newStatus}
-                        class="mt-1 w-full border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                        class="mt-1 w-full border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs text-[#212529] uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                     >
-                        <option value="ACTIVE">ACTIVE (Habilitado)</option>
-                        <option value="INACTIVE">
-                            INACTIVE (Inhabilitado temporalmente)
-                        </option>
-                        <option value="WITHDRAWN">
-                            WITHDRAWN (Retirado institucional)
-                        </option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="INACTIVE">INACTIVE</option>
+                        <option value="WITHDRAWN">WITHDRAWN</option>
                     </select>
                 </div>
 
                 <div>
                     <label
-                        for="modal-reason"
+                        for="show_status_reason"
                         class="block text-xs font-semibold text-[#4c4c4c] dark:text-neutral-300"
                     >
-                        Motivo del cambio (Obligatorio)
+                        Motivo del cambio (Obligatorio para auditoría)
                     </label>
                     <textarea
-                        id="modal-reason"
+                        id="show_status_reason"
                         bind:value={statusReason}
                         rows="3"
-                        placeholder="Justificación del cambio de estado..."
+                        placeholder="Indique el motivo del cambio..."
                         class="mt-1 w-full border border-[#ced4da] bg-white p-2.5 text-xs text-[#212529] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
                     ></textarea>
                 </div>
 
                 {#if statusError}
-                    <div
-                        class="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400"
-                    >
+                    <div class="flex items-center gap-1.5 text-xs text-rose-600">
                         <AlertCircle class="h-3.5 w-3.5 shrink-0" />
                         <span>{statusError}</span>
                     </div>
@@ -899,7 +926,7 @@
                         type="button"
                         disabled={statusSubmitting}
                         onclick={submitStatusChange}
-                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784] disabled:opacity-60 cursor-pointer"
+                        class="cursor-pointer bg-[#714B67] px-3.5 py-1.5 text-xs font-semibold text-white uppercase hover:bg-[#5d3d54] disabled:opacity-60"
                     >
                         {statusSubmitting ? 'Guardando...' : 'Confirmar'}
                     </button>
@@ -915,27 +942,3 @@
         </div>
     </div>
 {/if}
-
-<style>
-    .odoo-sheet-tab {
-        color: #6c757d;
-        border: 1px solid transparent;
-        border-bottom: none;
-        margin-bottom: -1px;
-    }
-
-    .odoo-sheet-tab[aria-selected='true'] {
-        background: #ffffff;
-        color: #212529;
-        border-color: #dee2e6;
-        border-top: 2px solid #00a09d;
-        font-weight: 600;
-    }
-
-    :global(.dark) .odoo-sheet-tab[aria-selected='true'] {
-        background: #171717;
-        color: #ffffff;
-        border-color: #262626;
-        border-top-color: #00a09d;
-    }
-</style>

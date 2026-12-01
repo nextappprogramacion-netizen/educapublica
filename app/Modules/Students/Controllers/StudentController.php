@@ -44,12 +44,16 @@ class StudentController extends Controller
             'grade',
             'section',
             'status',
+            'observed',
         ]);
 
-        $perPage = max(5, min(50, (int) $request->integer('per_page', 15)));
+        $perPage = max(5, min(50, (int) $request->integer('per_page', 10)));
 
         $students = $this->studentService->getPaginatedStudents($filters, $perPage);
         $formData = $this->studentService->getFormData();
+        $stats = $this->studentService->getDirectoryStats(
+            ! empty($filters['school_year_id']) ? (int) $filters['school_year_id'] : null
+        );
 
         return Inertia::render('students/Index', [
             'students' => $students,
@@ -58,6 +62,8 @@ class StudentController extends Controller
                 'per_page' => $perPage,
             ],
             'formData' => $formData,
+            'stats' => $stats,
+            'canManage' => Gate::allows('create', Student::class),
         ]);
     }
 
@@ -85,7 +91,7 @@ class StudentController extends Controller
         $photo = $request->file('photo');
         $student = $createStudent->execute($request->validated(), $photo);
 
-        return redirect()->route('students.show', $student)
+        return redirect()->route('institutional.students.show', $student)
             ->with('success', "Alumno {$student->full_name} registrado exitosamente con código {$student->code}.");
     }
 
@@ -143,7 +149,7 @@ class StudentController extends Controller
         $photo = $request->file('photo');
         $updateStudent->execute($student, $request->validated(), $photo);
 
-        return redirect()->route('students.show', $student)
+        return redirect()->route('institutional.students.show', $student)
             ->with('success', "Información del alumno {$student->full_name} actualizada correctamente.");
     }
 

@@ -116,6 +116,26 @@ export interface StudentFormData {
     educational_levels: EducationalLevel[];
 }
 
+export interface StudentDirectoryStats {
+    active_year_name: string;
+    total_students: number;
+    active_students: number;
+    total_enrolled: number;
+    total_capacity: number;
+    occupancy_pct: number;
+    free_vacancies: number;
+    by_level: Record<string, number>;
+    female_count: number;
+    male_count: number;
+    female_pct: number;
+    male_pct: number;
+    validated_count: number;
+    observed_count: number;
+    validated_pct: number;
+    attendance_pct: number | null;
+    attendance_events_count: number;
+}
+
 export interface StudentImportBatch {
     id: number;
     original_filename: string;

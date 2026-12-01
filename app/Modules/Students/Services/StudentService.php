@@ -2,10 +2,16 @@
 
 namespace App\Modules\Students\Services;
 
+use App\Modules\Attendance\Enums\AttendanceEventType;
+use App\Modules\Attendance\Models\AttendanceEvent;
+use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\Students\Enums\EnrollmentStatus;
+use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +66,7 @@ class StudentService
                 'currentEnrollment.classroom.educationalLevel',
                 'currentEnrollment.classroom.shift',
                 'currentEnrollment.schoolYear',
+                'activeQrCode:id,student_id,status,issued_at',
             ]);
 
         // General search or specific search
@@ -85,6 +92,21 @@ class StudentService
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['observed']) && filter_var($filters['observed'], FILTER_VALIDATE_BOOLEAN)) {
+            $schoolYearId = ! empty($filters['school_year_id']) ? (int) $filters['school_year_id'] : null;
+            $query->where(function ($oq) use ($schoolYearId) {
+                $oq->whereNull('document_number')
+                    ->orWhere('document_number', '')
+                    ->orWhere('status', '!=', StudentStatus::Active->value)
+                    ->orWhereDoesntHave('enrollments', function ($eq) use ($schoolYearId) {
+                        $eq->where('status', EnrollmentStatus::Active->value);
+                        if ($schoolYearId !== null) {
+                            $eq->where('school_year_id', $schoolYearId);
+                        }
+                    });
+            });
         }
 
         // Filtering by educational level, shift, grade, section, classroom, school year
@@ -173,6 +195,111 @@ class StudentService
             'school_years' => $schoolYears,
             'shifts' => $shifts,
             'educational_levels' => $levels,
+        ];
+    }
+
+    /**
+     * Compute real-time KPI statistics for the students directory.
+     *
+     * @return array<string, mixed>
+     */
+    public function getDirectoryStats(?int $schoolYearId = null): array
+    {
+        $targetYear = $schoolYearId
+            ? SchoolYear::find($schoolYearId)
+            : (SchoolYear::where('is_current', true)->first() ?? SchoolYear::active()->first());
+
+        $targetYearId = $targetYear?->id;
+
+        $totalStudents = Student::count();
+        $activeStudents = Student::where('status', StudentStatus::Active->value)->count();
+
+        $totalCapacity = (int) Classroom::where('is_active', true)->sum('capacity');
+
+        $enrollmentBase = StudentEnrollment::query()
+            ->where('status', EnrollmentStatus::Active->value)
+            ->when($targetYearId !== null, fn ($q) => $q->where('school_year_id', $targetYearId));
+
+        $totalEnrolled = (clone $enrollmentBase)->count();
+        $occupancyPct = $totalCapacity > 0
+            ? round(($totalEnrolled / $totalCapacity) * 100, 1)
+            : 0.0;
+        $freeVacancies = max(0, $totalCapacity - $totalEnrolled);
+
+        $byLevelRaw = StudentEnrollment::query()
+            ->join('classrooms', 'student_enrollments.classroom_id', '=', 'classrooms.id')
+            ->where('student_enrollments.status', EnrollmentStatus::Active->value)
+            ->when($targetYearId !== null, fn ($q) => $q->where('student_enrollments.school_year_id', $targetYearId))
+            ->selectRaw('classrooms.educational_level_id, COUNT(DISTINCT student_enrollments.student_id) as total')
+            ->groupBy('classrooms.educational_level_id')
+            ->pluck('total', 'classrooms.educational_level_id');
+
+        $byLevel = [];
+        foreach ($byLevelRaw as $levelId => $count) {
+            $byLevel[(string) $levelId] = (int) $count;
+        }
+
+        $femaleCount = Student::whereIn('gender', ['FEMALE', 'FEMENINO', 'F'])->count();
+        $maleCount = Student::whereIn('gender', ['MALE', 'MASCULINO', 'M'])->count();
+        $genderKnownTotal = $femaleCount + $maleCount;
+        $femalePct = $genderKnownTotal > 0 ? (int) round(($femaleCount / $genderKnownTotal) * 100) : 0;
+        $malePct = $genderKnownTotal > 0 ? 100 - $femalePct : 0;
+
+        $validatedCount = Student::query()
+            ->where('status', StudentStatus::Active->value)
+            ->whereNotNull('document_number')
+            ->where('document_number', '!=', '')
+            ->whereHas('enrollments', function ($eq) use ($targetYearId) {
+                $eq->where('status', EnrollmentStatus::Active->value);
+                if ($targetYearId !== null) {
+                    $eq->where('school_year_id', $targetYearId);
+                }
+            })
+            ->count();
+
+        $observedCount = max(0, $totalStudents - $validatedCount);
+        $validatedPct = $totalStudents > 0
+            ? round(($validatedCount / $totalStudents) * 100, 1)
+            : 0.0;
+
+        $entryEventsQuery = AttendanceEvent::query()
+            ->valid()
+            ->where('event_type', AttendanceEventType::ENTRY->value)
+            ->when($targetYear !== null, function ($q) use ($targetYear) {
+                $q->whereBetween('occurred_at', [
+                    $targetYear->starts_at->startOfDay(),
+                    $targetYear->ends_at->endOfDay(),
+                ]);
+            });
+
+        $attendanceEventsCount = (clone $entryEventsQuery)->count();
+        $attendancePct = null;
+        if ($attendanceEventsCount > 0 && $totalEnrolled > 0) {
+            $distinctDates = (clone $entryEventsQuery)
+                ->selectRaw('COUNT(DISTINCT DATE(occurred_at)) as days_count')
+                ->value('days_count');
+            $days = max(1, (int) $distinctDates);
+            $attendancePct = min(100.0, round(($attendanceEventsCount / ($totalEnrolled * $days)) * 100, 1));
+        }
+
+        return [
+            'active_year_name' => $targetYear?->name ?? now()->format('Y'),
+            'total_students' => $totalStudents,
+            'active_students' => $activeStudents,
+            'total_enrolled' => $totalEnrolled,
+            'total_capacity' => $totalCapacity,
+            'occupancy_pct' => $occupancyPct,
+            'free_vacancies' => $freeVacancies,
+            'by_level' => $byLevel,
+            'female_count' => $femaleCount,
+            'male_count' => $maleCount,
+            'female_pct' => $femalePct,
+            'male_pct' => $malePct,
+            'validated_count' => $validatedCount,
+            'observed_count' => $observedCount,
+            'validated_pct' => $validatedPct,
+            'attendance_pct' => $attendancePct,
+            'attendance_events_count' => $attendanceEventsCount,
         ];
     }
 }
