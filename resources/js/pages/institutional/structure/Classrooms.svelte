@@ -12,21 +12,32 @@
 </script>
 
 <script lang="ts">
-    import { page, router, useForm } from '@inertiajs/svelte';
+    import { Link, page, router } from '@inertiajs/svelte';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+    import Building2 from '@lucide/svelte/icons/building-2';
+    import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+    import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import ChevronLeft from '@lucide/svelte/icons/chevron-left';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import Clock from '@lucide/svelte/icons/clock';
+    import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
+    import FolderTree from '@lucide/svelte/icons/folder-tree';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import List from '@lucide/svelte/icons/list';
+    import MoreVertical from '@lucide/svelte/icons/more-vertical';
     import Pencil from '@lucide/svelte/icons/pencil';
+    import Plus from '@lucide/svelte/icons/plus';
+    import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Search from '@lucide/svelte/icons/search';
+    import Settings from '@lucide/svelte/icons/settings';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import Users from '@lucide/svelte/icons/users';
     import X from '@lucide/svelte/icons/x';
+    import { SvelteSet } from 'svelte/reactivity';
     import AppHead from '@/components/AppHead.svelte';
     import { toUrl } from '@/lib/utils';
+    import studentsRoutes from '@/routes/students';
     import type {
         Classroom,
         EducationalLevel,
@@ -39,14 +50,17 @@
         levels = [],
         grades = [],
         shifts = [],
+        allShifts = [],
+        canManage = true,
     }: {
         hierarchy: EducationalLevel[];
         levels: EducationalLevel[];
         grades: Grade[];
         shifts: SchoolShift[];
+        allShifts?: SchoolShift[];
+        canManage?: boolean;
     } = $props();
 
-    // Read initial ?level_id= filter from URL if navigated from Levels page
     function getInitialLevelId(): number | null {
         const query = page.url.includes('?') ? page.url.split('?')[1] : '';
         const val = new URLSearchParams(query).get('level_id');
@@ -56,16 +70,28 @@
     let searchQuery = $state<string>('');
     let selectedLevelId = $state<number | null>(getInitialLevelId());
     let selectedShiftFilter = $state<string>('');
-    let viewMode = $state<'table' | 'kanban'>('table');
+    let viewMode = $state<'grouped' | 'kanban' | 'flat'>('grouped');
+    let showActionMenu = $state<boolean>(false);
 
-    type SortColumn = 'aula' | 'shift' | 'capacity';
+    type SortColumn =
+        | 'section'
+        | 'level_grade'
+        | 'shift'
+        | 'space'
+        | 'capacity'
+        | 'enrollment'
+        | 'vacancies';
     let sortColumn = $state<SortColumn | null>(null);
     let sortDirection = $state<'ascending' | 'descending'>('ascending');
     let sortAnnouncement = $state<string>('');
     let tablePage = $state<number>(1);
-    let tablePageSize = $state<number>(15);
+    let tablePageSize = $state<number>(25);
     let editingInlineShiftId = $state<number | null>(null);
     let updatingInlineId = $state<number | null>(null);
+
+    const collapsedLevels = new SvelteSet<number>();
+    const collapsedGrades = new SvelteSet<string>();
+    const selectedIds = new SvelteSet<number>();
 
     const textCollator = new Intl.Collator('es', {
         numeric: true,
@@ -83,20 +109,63 @@
         if (!rawPageError) dismissedError = null;
     });
 
-    let showModal = $state<boolean>(false);
-    let editingClassroom = $state<Classroom | null>(null);
-    const form = useForm({
-        educational_level_id: 0,
-        grade_id: null as number | null,
-        school_shift_id: null as number | null,
-        grade: '',
-        section: '',
-        capacity: 30 as number | null,
-        description: '',
-    });
-
+    let deleteDialogEl = $state<HTMLDialogElement | null>(null);
     let deletingClassroom = $state<Classroom | null>(null);
     let isDeleting = $state<boolean>(false);
+
+    $effect(() => {
+        const dialog = deleteDialogEl;
+        if (!dialog) return;
+        if (deletingClassroom !== null) {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    });
+
+    // Mandatory light-dismiss fallback for browsers without native <dialog closedby="any">
+    $effect(() => {
+        if (
+            typeof HTMLDialogElement === 'undefined' ||
+            'closedBy' in HTMLDialogElement.prototype
+        ) {
+            return;
+        }
+        const outside = (e: PointerEvent, dialog: HTMLDialogElement) => {
+            const r = dialog.getBoundingClientRect();
+            return (
+                e.clientX < r.left ||
+                e.clientX > r.right ||
+                e.clientY < r.top ||
+                e.clientY > r.bottom
+            );
+        };
+        const dialog = deleteDialogEl;
+        if (!dialog) return;
+        let pressedOutside = false;
+        const onDown = (e: PointerEvent) => {
+            pressedOutside = e.target === dialog && outside(e, dialog);
+        };
+        const onUp = (e: PointerEvent) => {
+            if (
+                pressedOutside &&
+                e.target === dialog &&
+                outside(e, dialog) &&
+                !isDeleting
+            ) {
+                dialog.close();
+            }
+            pressedOutside = false;
+        };
+        dialog.addEventListener('pointerdown', onDown);
+        dialog.addEventListener('pointerup', onUp);
+        return () => {
+            dialog.removeEventListener('pointerdown', onDown);
+            dialog.removeEventListener('pointerup', onUp);
+        };
+    });
 
     function getLevelAccent(code: string, index: number) {
         const normalized = code.toUpperCase();
@@ -123,6 +192,39 @@
 
     function formatTimeShort(time?: string | null): string {
         return time ? time.substring(0, 5) : '—';
+    }
+
+    function formatPhysicalSpace(c: Classroom): string {
+        const parts = [
+            (c.code ?? '').trim().toUpperCase(),
+            (c.description ?? '').trim().toUpperCase(),
+        ].filter(Boolean);
+        return parts.join(' · ');
+    }
+
+    function isAfternoonOrNightShift(shift?: SchoolShift | null): boolean {
+        if (!shift) return false;
+        const code = (shift.code ?? '').toUpperCase();
+        const name = (shift.name ?? '').toUpperCase();
+        return (
+            code.includes('AFTERNOON') ||
+            code.includes('TAR') ||
+            code.includes('NIGHT') ||
+            code.includes('NOC') ||
+            name.includes('TARDE') ||
+            name.includes('NOCHE') ||
+            name.includes('VESPERTINO')
+        );
+    }
+
+    function getOccupancyBadgeStyle(pct: number): string {
+        if (pct >= 98) {
+            return 'bg-[#def7ec] text-[#046c4e] border-[#bcf0da] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+        }
+        if (pct >= 80) {
+            return 'bg-[#fef3c7] text-[#92400e] border-[#fde68a] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+        }
+        return 'bg-[#eef2f6] text-[#475569] border-[#cbd5e1] dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700';
     }
 
     function getLevelClassrooms(level: EducationalLevel): Classroom[] {
@@ -160,8 +262,39 @@
         return list;
     });
 
+    const totalGradesCount = $derived(
+        hierarchy.reduce((acc, l) => acc + (l.grades?.length ?? 0), 0),
+    );
+    const enabledSectionsCount = $derived(
+        allClassrooms.filter((c) => c.is_active !== false).length,
+    );
+    const assignedSpaceCount = $derived(
+        allClassrooms.filter((c) => formatPhysicalSpace(c) !== '').length,
+    );
     const totalCapacity = $derived(
         allClassrooms.reduce((acc, c) => acc + (c.capacity ?? 30), 0),
+    );
+    const totalEnrollments = $derived(
+        allClassrooms.reduce(
+            (acc, c) => acc + (c.active_enrollments_count ?? 0),
+            0,
+        ),
+    );
+    const totalVacancies = $derived(
+        allClassrooms.reduce(
+            (acc, c) =>
+                acc +
+                Math.max(
+                    0,
+                    (c.capacity ?? 30) - (c.active_enrollments_count ?? 0),
+                ),
+            0,
+        ),
+    );
+    const globalOccupancyPct = $derived(
+        totalCapacity > 0
+            ? Number(((totalEnrollments / totalCapacity) * 100).toFixed(1))
+            : 0,
     );
 
     const selectedLevelObj = $derived(
@@ -188,6 +321,86 @@
         section: Classroom;
     };
 
+    type GradeGroup = {
+        key: string;
+        grade: Grade;
+        rows: TableRow[];
+        totalCapacity: number;
+        totalEnrolled: number;
+        totalVacancies: number;
+    };
+
+    type LevelGroup = {
+        level: EducationalLevel;
+        levelIndex: number;
+        grades: GradeGroup[];
+        sectionsCount: number;
+        totalCapacity: number;
+        totalEnrolled: number;
+        totalVacancies: number;
+        occupancyPct: number;
+    };
+
+    function compareTableRows(a: TableRow, b: TableRow): number {
+        if (!sortColumn) return 0;
+        const factor = sortDirection === 'ascending' ? 1 : -1;
+        const capA = a.section.capacity ?? 30;
+        const capB = b.section.capacity ?? 30;
+        const enrA = a.section.active_enrollments_count ?? 0;
+        const enrB = b.section.active_enrollments_count ?? 0;
+
+        if (sortColumn === 'enrollment') {
+            return factor * (enrA - enrB);
+        }
+        if (sortColumn === 'capacity') {
+            return factor * (capA - capB);
+        }
+        if (sortColumn === 'vacancies') {
+            return (
+                factor * (Math.max(0, capA - enrA) - Math.max(0, capB - enrB))
+            );
+        }
+        if (sortColumn === 'shift') {
+            const sA = a.section.shift
+                ? `${a.section.shift.start_time} ${a.section.shift.name}`
+                : 'zzz';
+            const sB = b.section.shift
+                ? `${b.section.shift.start_time} ${b.section.shift.name}`
+                : 'zzz';
+            return factor * textCollator.compare(sA, sB);
+        }
+        if (sortColumn === 'space') {
+            const spA = formatPhysicalSpace(a.section) || 'zzz';
+            const spB = formatPhysicalSpace(b.section) || 'zzz';
+            return factor * textCollator.compare(spA, spB);
+        }
+        if (sortColumn === 'section') {
+            return (
+                factor *
+                (textCollator.compare(a.section.section, b.section.section) ||
+                    textCollator.compare(a.grade.name, b.grade.name))
+            );
+        }
+        if (sortColumn === 'level_grade') {
+            return (
+                factor *
+                (a.levelIndex - b.levelIndex ||
+                    textCollator.compare(a.level.name, b.level.name) ||
+                    (a.grade.display_order ?? 0) -
+                        (b.grade.display_order ?? 0) ||
+                    textCollator.compare(a.grade.name, b.grade.name) ||
+                    textCollator.compare(a.section.section, b.section.section))
+            );
+        }
+        return (
+            factor *
+            textCollator.compare(
+                `${a.level.name} ${a.grade.name} ${a.section.section}`,
+                `${b.level.name} ${b.grade.name} ${b.section.section}`,
+            )
+        );
+    }
+
     const filteredRows = $derived.by((): TableRow[] => {
         const q = searchQuery.trim().toLowerCase();
         const shiftIdNum = selectedShiftFilter
@@ -199,17 +412,22 @@
             if (selectedLevelId !== null && level.id !== selectedLevelId) {
                 return;
             }
+            const matchedSectionIds = new Set<number>();
+
             for (const grade of level.grades ?? []) {
                 for (const section of getGradeClassrooms(level, grade)) {
+                    matchedSectionIds.add(section.id);
                     if (shiftIdNum && section.school_shift_id !== shiftIdNum) {
                         continue;
                     }
                     if (q) {
+                        const space = formatPhysicalSpace(section).toLowerCase();
                         const match =
                             section.section.toLowerCase().includes(q) ||
                             grade.name.toLowerCase().includes(q) ||
                             grade.code.toLowerCase().includes(q) ||
                             level.name.toLowerCase().includes(q) ||
+                            space.includes(q) ||
                             (section.shift?.name ?? '')
                                 .toLowerCase()
                                 .includes(q);
@@ -224,37 +442,154 @@
                     });
                 }
             }
+
+            for (const orphanSection of getLevelClassrooms(level)) {
+                if (matchedSectionIds.has(orphanSection.id)) continue;
+                if (shiftIdNum && orphanSection.school_shift_id !== shiftIdNum) {
+                    continue;
+                }
+                const syntheticGrade: Grade = {
+                    id: 0,
+                    educational_level_id: level.id,
+                    name: orphanSection.grade,
+                    code: '—',
+                    display_order: 999,
+                    is_active: true,
+                };
+                if (q) {
+                    const space =
+                        formatPhysicalSpace(orphanSection).toLowerCase();
+                    const match =
+                        orphanSection.section.toLowerCase().includes(q) ||
+                        orphanSection.grade.toLowerCase().includes(q) ||
+                        level.name.toLowerCase().includes(q) ||
+                        space.includes(q) ||
+                        (orphanSection.shift?.name ?? '')
+                            .toLowerCase()
+                            .includes(q);
+                    if (!match) continue;
+                }
+                rows.push({
+                    key: `section-${orphanSection.id}`,
+                    level,
+                    levelIndex,
+                    grade: syntheticGrade,
+                    section: orphanSection,
+                });
+            }
         });
         return rows;
     });
 
     const sortedRows = $derived.by((): TableRow[] => {
         if (!sortColumn) return filteredRows;
-        const factor = sortDirection === 'ascending' ? 1 : -1;
-        return [...filteredRows].sort((a, b) => {
-            if (sortColumn === 'capacity') {
-                return (
+        return [...filteredRows].sort(compareTableRows);
+    });
+
+    const groupedHierarchy = $derived.by((): LevelGroup[] => {
+        const levelMap = new Map<
+            number,
+            {
+                level: EducationalLevel;
+                levelIndex: number;
+                gradeMap: Map<string, { grade: Grade; rows: TableRow[] }>;
+            }
+        >();
+
+        for (const row of filteredRows) {
+            let lvlEntry = levelMap.get(row.level.id);
+            if (!lvlEntry) {
+                lvlEntry = {
+                    level: row.level,
+                    levelIndex: row.levelIndex,
+                    gradeMap: new Map(),
+                };
+                levelMap.set(row.level.id, lvlEntry);
+            }
+            const gradeKey = `${row.level.id}-${row.grade.id}-${row.grade.name.toUpperCase()}`;
+            let gradeEntry = lvlEntry.gradeMap.get(gradeKey);
+            if (!gradeEntry) {
+                gradeEntry = { grade: row.grade, rows: [] };
+                lvlEntry.gradeMap.set(gradeKey, gradeEntry);
+            }
+            gradeEntry.rows.push(row);
+        }
+
+        const groups: LevelGroup[] = [];
+        for (const [, lvlEntry] of levelMap) {
+            const gradeGroups: GradeGroup[] = [];
+            let lvlCap = 0;
+            let lvlEnr = 0;
+            let lvlVac = 0;
+            let lvlSecCount = 0;
+
+            for (const [gKey, gEntry] of lvlEntry.gradeMap) {
+                const orderedRows = sortColumn
+                    ? [...gEntry.rows].sort(compareTableRows)
+                    : gEntry.rows;
+
+                let gCap = 0;
+                let gEnr = 0;
+                let gVac = 0;
+                for (const r of orderedRows) {
+                    const cap = r.section.capacity ?? 30;
+                    const enr = r.section.active_enrollments_count ?? 0;
+                    const vac = Math.max(0, cap - enr);
+                    gCap += cap;
+                    gEnr += enr;
+                    gVac += vac;
+                }
+
+                lvlCap += gCap;
+                lvlEnr += gEnr;
+                lvlVac += gVac;
+                lvlSecCount += orderedRows.length;
+
+                gradeGroups.push({
+                    key: gKey,
+                    grade: gEntry.grade,
+                    rows: orderedRows,
+                    totalCapacity: gCap,
+                    totalEnrolled: gEnr,
+                    totalVacancies: gVac,
+                });
+            }
+
+            groups.push({
+                level: lvlEntry.level,
+                levelIndex: lvlEntry.levelIndex,
+                grades: gradeGroups,
+                sectionsCount: lvlSecCount,
+                totalCapacity: lvlCap,
+                totalEnrolled: lvlEnr,
+                totalVacancies: lvlVac,
+                occupancyPct:
+                    lvlCap > 0
+                        ? Number(((lvlEnr / lvlCap) * 100).toFixed(1))
+                        : 0,
+            });
+        }
+
+        if (sortColumn === 'level_grade') {
+            const factor = sortDirection === 'ascending' ? 1 : -1;
+            groups.sort(
+                (a, b) =>
                     factor *
-                    ((a.section.capacity ?? 30) - (b.section.capacity ?? 30))
+                    (a.levelIndex - b.levelIndex ||
+                        textCollator.compare(a.level.name, b.level.name)),
+            );
+            for (const g of groups) {
+                g.grades.sort(
+                    (a, b) =>
+                        factor *
+                        ((a.grade.display_order ?? 0) -
+                            (b.grade.display_order ?? 0) ||
+                            textCollator.compare(a.grade.name, b.grade.name)),
                 );
             }
-            if (sortColumn === 'shift') {
-                const sA = a.section.shift
-                    ? `${a.section.shift.start_time} ${a.section.shift.name}`
-                    : 'zzz';
-                const sB = b.section.shift
-                    ? `${b.section.shift.start_time} ${b.section.shift.name}`
-                    : 'zzz';
-                return factor * textCollator.compare(sA, sB);
-            }
-            return (
-                factor *
-                textCollator.compare(
-                    `${a.level.name} ${a.grade.name} ${a.section.section}`,
-                    `${b.level.name} ${b.grade.name} ${b.section.section}`,
-                )
-            );
-        });
+        }
+
+        return groups;
     });
 
     const totalTablePages = $derived(
@@ -271,22 +606,20 @@
     const rangeStart = $derived(
         sortedRows.length === 0
             ? 0
-            : tablePageSize <= 0
-              ? 1
-              : (safeTablePage - 1) * tablePageSize + 1,
+            : viewMode === 'flat' && tablePageSize > 0
+              ? (safeTablePage - 1) * tablePageSize + 1
+              : 1,
     );
     const rangeEnd = $derived(
-        tablePageSize <= 0
-            ? sortedRows.length
-            : Math.min(safeTablePage * tablePageSize, sortedRows.length),
+        viewMode === 'flat' && tablePageSize > 0
+            ? Math.min(safeTablePage * tablePageSize, sortedRows.length)
+            : sortedRows.length,
     );
 
-    const availableGradesForLevel = $derived.by(() => {
-        const levelId = Number(form.educational_level_id);
-        return grades
-            .filter((g) => g.educational_level_id === levelId)
-            .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
-    });
+    const allVisibleSelected = $derived(
+        filteredRows.length > 0 &&
+            filteredRows.every((r) => selectedIds.has(r.section.id)),
+    );
 
     $effect(() => {
         void searchQuery;
@@ -294,6 +627,76 @@
         void selectedShiftFilter;
         tablePage = 1;
     });
+
+    function toggleLevelCollapse(levelId: number) {
+        if (collapsedLevels.has(levelId)) collapsedLevels.delete(levelId);
+        else collapsedLevels.add(levelId);
+    }
+
+    function toggleGradeCollapse(gradeKey: string) {
+        if (collapsedGrades.has(gradeKey)) collapsedGrades.delete(gradeKey);
+        else collapsedGrades.add(gradeKey);
+    }
+
+    function expandAllGroups() {
+        collapsedLevels.clear();
+        collapsedGrades.clear();
+        showActionMenu = false;
+    }
+
+    function collapseAllGrades() {
+        collapsedLevels.clear();
+        for (const lvl of groupedHierarchy) {
+            for (const g of lvl.grades) {
+                collapsedGrades.add(g.key);
+            }
+        }
+        showActionMenu = false;
+    }
+
+    function collapseAllLevels() {
+        for (const lvl of groupedHierarchy) {
+            collapsedLevels.add(lvl.level.id);
+        }
+        showActionMenu = false;
+    }
+
+    function toggleSelectAllVisible() {
+        if (allVisibleSelected) {
+            for (const r of filteredRows) selectedIds.delete(r.section.id);
+        } else {
+            for (const r of filteredRows) selectedIds.add(r.section.id);
+        }
+    }
+
+    function isLevelSelected(lvlGroup: LevelGroup): boolean {
+        const ids = lvlGroup.grades.flatMap((g) =>
+            g.rows.map((r) => r.section.id),
+        );
+        return ids.length > 0 && ids.every((id) => selectedIds.has(id));
+    }
+
+    function toggleSelectLevel(lvlGroup: LevelGroup) {
+        const ids = lvlGroup.grades.flatMap((g) =>
+            g.rows.map((r) => r.section.id),
+        );
+        if (ids.every((id) => selectedIds.has(id))) {
+            for (const id of ids) selectedIds.delete(id);
+        } else {
+            for (const id of ids) selectedIds.add(id);
+        }
+    }
+
+    function toggleSelectRow(id: number) {
+        if (selectedIds.has(id)) selectedIds.delete(id);
+        else selectedIds.add(id);
+    }
+
+    function handleWindowKeydown(e: KeyboardEvent) {
+        if (e.key === 'Escape' && showActionMenu) {
+            showActionMenu = false;
+        }
+    }
 
     function toggleSort(column: SortColumn, label: string) {
         if (sortColumn === column) {
@@ -304,10 +707,11 @@
             sortDirection = 'ascending';
         }
         tablePage = 1;
-        sortAnnouncement = `Ordenado por ${label}, ${sortDirection === 'ascending' ? 'ascendente' : 'descendente'}`;
+        sortAnnouncement = `Ordenado por ${label}, ${sortDirection === 'ascending' ? 'ascendente' : 'descendente'}, ${filteredRows.length} filas`;
     }
 
     function handleInlineShiftChange(classroom: Classroom, shiftStr: string) {
+        if (!canManage) return;
         const newShiftId = shiftStr ? Number(shiftStr) : null;
         editingInlineShiftId = null;
         if (newShiftId === (classroom.school_shift_id ?? null)) return;
@@ -320,12 +724,16 @@
                 }),
             ),
             {
+                educational_level_id: classroom.educational_level_id,
                 grade_id: classroom.grade_id ?? null,
                 school_shift_id: newShiftId,
-                grade: classroom.grade,
-                section: classroom.section,
+                grade: (classroom.grade ?? '').trim().toUpperCase(),
+                section: (classroom.section ?? '').trim().toUpperCase(),
+                code: (classroom.code ?? '').trim().toUpperCase(),
                 capacity: classroom.capacity ?? 30,
-                description: classroom.description ?? '',
+                description: (classroom.description ?? '').trim().toUpperCase(),
+                is_active: classroom.is_active !== false,
+                inline: true,
             },
             {
                 preserveScroll: true,
@@ -334,101 +742,6 @@
                 },
             },
         );
-    }
-
-    function handleLevelChange(newLevelId: number) {
-        form.educational_level_id = newLevelId;
-        const first = grades
-            .filter((g) => g.educational_level_id === newLevelId)
-            .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))[0];
-        form.grade_id = first?.id ?? null;
-        form.grade = first?.name ?? '';
-    }
-
-    function handleGradeSelect(gradeIdStr: string) {
-        const found = availableGradesForLevel.find(
-            (g) => g.id === Number(gradeIdStr),
-        );
-        form.grade_id = found?.id ?? null;
-        form.grade = found?.name ?? '';
-    }
-
-    function openCreate(levelId?: number, gradeId?: number, gradeName?: string) {
-        editingClassroom = null;
-        form.clearErrors();
-        const targetLevelId =
-            levelId ?? selectedLevelId ?? levels[0]?.id ?? hierarchy[0]?.id ?? 0;
-        form.educational_level_id = targetLevelId;
-        if (gradeId) {
-            form.grade_id = gradeId;
-            form.grade = gradeName ?? '';
-        } else {
-            const first = grades
-                .filter((g) => g.educational_level_id === targetLevelId)
-                .sort(
-                    (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0),
-                )[0];
-            form.grade_id = first?.id ?? null;
-            form.grade = first?.name ?? '';
-        }
-        form.section = 'A';
-        form.school_shift_id = shifts[0]?.id ?? null;
-        form.capacity = 30;
-        form.description = '';
-        showModal = true;
-    }
-
-    function openEdit(classroom: Classroom) {
-        editingClassroom = classroom;
-        form.clearErrors();
-        form.educational_level_id = classroom.educational_level_id;
-        const match = grades.find(
-            (g) =>
-                g.id === classroom.grade_id ||
-                (g.educational_level_id === classroom.educational_level_id &&
-                    g.name.toUpperCase() === classroom.grade.toUpperCase()),
-        );
-        form.grade_id = match?.id ?? classroom.grade_id ?? null;
-        form.grade = (match?.name ?? classroom.grade ?? '').toUpperCase();
-        form.section = (classroom.section ?? '').toUpperCase();
-        form.school_shift_id = classroom.school_shift_id ?? shifts[0]?.id ?? null;
-        form.capacity = classroom.capacity ?? 30;
-        form.description = (classroom.description ?? '').toUpperCase();
-        showModal = true;
-    }
-
-    function handleSave(e: Event) {
-        e.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            grade: data.grade.trim().toUpperCase(),
-            section: data.section.trim().toUpperCase(),
-            description: data.description.trim().toUpperCase(),
-        }));
-        if (editingClassroom) {
-            form.put(
-                toUrl(
-                    institutionalRoutes.classrooms.update({
-                        classroom: editingClassroom.id,
-                    }),
-                ),
-                {
-                    preserveScroll: true,
-                    onSuccess: () => {
-                        showModal = false;
-                        editingClassroom = null;
-                    },
-                },
-            );
-        } else {
-            form.post(toUrl(institutionalRoutes.classrooms.store()), {
-                preserveScroll: true,
-                onSuccess: () => {
-                    showModal = false;
-                    form.reset();
-                },
-            });
-        }
     }
 
     function confirmDelete() {
@@ -453,95 +766,189 @@
     }
 </script>
 
-<AppHead title="Estructura Educativa - Aulas" />
+<svelte:window onkeydown={handleWindowKeydown} />
 
-<div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950">
-    <!-- Odoo 13 Control Panel -->
+<AppHead title="Niveles y Grados - Secciones & Aulas" />
+
+<div
+    class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f6f8] dark:bg-neutral-950"
+>
+    <!-- Odoo 13 Enterprise Control Panel -->
     <div
-        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2.5 md:px-6 dark:border-neutral-800 dark:bg-neutral-900"
+        class="shrink-0 border-b border-[#dee2e6] bg-white px-4 py-2 md:px-5 dark:border-neutral-800 dark:bg-neutral-900"
     >
-        <div
-            class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between"
-        >
-            <div class="flex items-center gap-2 text-[17px]">
-                <span class="text-[#777] dark:text-neutral-400">
-                    Estructura Educativa
-                </span>
-                <span class="text-[#adb5bd]">/</span>
-                <h1 class="font-medium text-[#4c4c4c] dark:text-white">
-                    Aulas
-                </h1>
-            </div>
-
-            <div
-                class="flex min-h-[30px] w-full flex-wrap items-center gap-1 border-b border-[#ced4da] pb-0.5 focus-within:border-[#00A09D] md:max-w-md dark:border-neutral-700"
-            >
-                {#if selectedLevelObj}
-                    <span
-                        class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[11px]"
+        <!-- Top Row: Primary Actions + Quick Links + Pager + View Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+                {#if canManage}
+                    <Link
+                        href={toUrl(
+                            selectedLevelId
+                                ? institutionalRoutes.structure.classrooms.create(
+                                      {
+                                          query: { level_id: selectedLevelId },
+                                      },
+                                  )
+                                : institutionalRoutes.structure.classrooms.create(),
+                        )}
+                        class="inline-flex items-center gap-1.5 rounded-[3px] bg-[#714B67] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white shadow-xs transition hover:bg-[#5d3d54]"
                     >
-                        <span
-                            class="bg-[#714B67] px-1.5 py-0.5 font-medium text-white"
-                        >
-                            Nivel
-                        </span>
-                        <span class="bg-[#f8f9fa] px-1.5 py-0.5 text-[#4c4c4c]">
-                            {selectedLevelObj.name}
-                        </span>
+                        <Plus class="h-3.5 w-3.5 stroke-[2.5]" />
+                        <span>CREAR</span>
+                    </Link>
+                {/if}
+
+                <Link
+                    href={toUrl(studentsRoutes.import.index())}
+                    class="inline-flex items-center rounded-[3px] border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium uppercase text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                >
+                    IMPORTAR
+                </Link>
+
+                <!-- Action Dropdown -->
+                <div class="relative">
+                    <button
+                        type="button"
+                        aria-expanded={showActionMenu}
+                        onclick={() => (showActionMenu = !showActionMenu)}
+                        class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#ced4da] bg-white px-2.5 py-1.5 text-xs font-medium uppercase text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    >
+                        <Settings class="h-3.5 w-3.5 text-[#6c757d]" />
+                        <span>ACCIÓN</span>
+                        <ChevronDown class="h-3 w-3 text-[#6c757d]" />
+                    </button>
+
+                    {#if showActionMenu}
                         <button
                             type="button"
-                            onclick={() => (selectedLevelId = null)}
-                            class="bg-[#f8f9fa] px-1 py-0.5 text-[#6c757d] hover:text-rose-600"
+                            tabindex="-1"
+                            aria-label="Cerrar menú de acciones"
+                            onclick={() => (showActionMenu = false)}
+                            class="fixed inset-0 z-20 cursor-default"
+                        ></button>
+                        <div
+                            role="menu"
+                            class="absolute left-0 z-30 mt-1 w-56 border border-[#dee2e6] bg-white py-1 text-xs uppercase shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                         >
-                            ×
-                        </button>
-                    </span>
-                {/if}
-                {#if selectedShiftObj}
-                    <span
-                        class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[11px]"
-                    >
-                        <span
-                            class="bg-[#714B67] px-1.5 py-0.5 font-medium text-white"
-                        >
-                            Turno
-                        </span>
-                        <span class="bg-[#f8f9fa] px-1.5 py-0.5 text-[#4c4c4c]">
-                            {selectedShiftObj.name}
-                        </span>
-                        <button
-                            type="button"
-                            onclick={() => (selectedShiftFilter = '')}
-                            class="bg-[#f8f9fa] px-1 py-0.5 text-[#6c757d] hover:text-rose-600"
-                        >
-                            ×
-                        </button>
-                    </span>
-                {/if}
-                <input
-                    type="search"
-                    bind:value={searchQuery}
-                    oninput={(e) =>
-                        (searchQuery = e.currentTarget.value.toUpperCase())}
-                    placeholder="BUSCAR AULA, GRADO O SECCIÓN..."
-                    class="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-xs uppercase text-[#4c4c4c] placeholder:text-[#8f8f8f] focus:outline-none dark:text-neutral-100"
-                />
-                <Search class="h-3.5 w-3.5 text-[#6c757d]" />
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onclick={expandAllGroups}
+                                class="block w-full px-3 py-1.5 text-left text-[#212529] hover:bg-[#eef7f7] dark:text-neutral-200 dark:hover:bg-neutral-700"
+                            >
+                                EXPANDIR NIVELES Y GRADOS
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onclick={collapseAllGrades}
+                                class="block w-full px-3 py-1.5 text-left text-[#212529] hover:bg-[#eef7f7] dark:text-neutral-200 dark:hover:bg-neutral-700"
+                            >
+                                CONTRAER SUBGRUPOS DE GRADOS
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onclick={collapseAllLevels}
+                                class="block w-full px-3 py-1.5 text-left text-[#212529] hover:bg-[#eef7f7] dark:text-neutral-200 dark:hover:bg-neutral-700"
+                            >
+                                CONTRAER TODOS LOS NIVELES
+                            </button>
+                            {#if selectedIds.size > 0}
+                                <div
+                                    class="my-1 border-t border-[#eceef0] dark:border-neutral-700"
+                                ></div>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onclick={() => {
+                                        selectedIds.clear();
+                                        showActionMenu = false;
+                                    }}
+                                    class="block w-full px-3 py-1.5 text-left text-rose-600 hover:bg-rose-50"
+                                >
+                                    LIMPIAR SELECCIÓN ({selectedIds.size})
+                                </button>
+                            {/if}
+                        </div>
+                    {/if}
+                </div>
+
+                <span
+                    aria-hidden="true"
+                    class="hidden h-5 w-px bg-[#dee2e6] sm:inline-block dark:bg-neutral-700"
+                ></span>
+
+                <Link
+                    href={toUrl(institutionalRoutes.schoolYears.index())}
+                    class="hidden items-center gap-1.5 px-1.5 py-1 text-xs font-semibold uppercase text-[#00A09D] hover:text-[#007a78] hover:underline lg:inline-flex"
+                >
+                    <RefreshCw class="h-3.5 w-3.5" />
+                    <span>AÑOS ESCOLARES</span>
+                </Link>
+
+                <Link
+                    href={toUrl(studentsRoutes.index())}
+                    class="hidden items-center gap-1.5 px-1.5 py-1 text-xs font-semibold uppercase text-[#00A09D] hover:text-[#007a78] hover:underline lg:inline-flex"
+                >
+                    <FileSpreadsheet class="h-3.5 w-3.5" />
+                    <span>NÓMINAS DE MATRÍCULA</span>
+                </Link>
             </div>
-        </div>
 
-        <div
-            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5"
-        >
-            <button
-                type="button"
-                onclick={() => openCreate()}
-                class="bg-[#00A09D] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784]"
-            >
-                Crear
-            </button>
-
+            <!-- Right Group: Filter Bar + Pager + View Switcher -->
             <div class="flex flex-wrap items-center gap-2 text-xs">
+                <!-- Compact Odoo Search & Facets -->
+                <div
+                    class="flex min-h-[30px] items-center gap-1 rounded-[3px] border border-[#ced4da] bg-[#fbfcfd] px-2 py-0.5 focus-within:border-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800"
+                >
+                    {#if selectedLevelObj}
+                        <span
+                            class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[10px] uppercase"
+                        >
+                            <span
+                                class="bg-[#714B67] px-1.5 py-0.5 font-semibold text-white"
+                            >
+                                {(selectedLevelObj.code ?? 'NIV').toUpperCase()}
+                            </span>
+                            <button
+                                type="button"
+                                onclick={() => (selectedLevelId = null)}
+                                class="bg-white px-1 py-0.5 text-[#6c757d] hover:text-rose-600 dark:bg-neutral-800"
+                            >
+                                ×
+                            </button>
+                        </span>
+                    {/if}
+                    {#if selectedShiftObj}
+                        <span
+                            class="inline-flex items-center overflow-hidden border border-[#ced4da] text-[10px] uppercase"
+                        >
+                            <span
+                                class="bg-[#00A09D] px-1.5 py-0.5 font-semibold text-white"
+                            >
+                                {(selectedShiftObj.name ?? '').toUpperCase()}
+                            </span>
+                            <button
+                                type="button"
+                                onclick={() => (selectedShiftFilter = '')}
+                                class="bg-white px-1 py-0.5 text-[#6c757d] hover:text-rose-600 dark:bg-neutral-800"
+                            >
+                                ×
+                            </button>
+                        </span>
+                    {/if}
+                    <input
+                        type="search"
+                        bind:value={searchQuery}
+                        oninput={(e) =>
+                            (searchQuery = e.currentTarget.value.toUpperCase())}
+                        placeholder="BUSCAR SECCIÓN, GRADO, PABELLÓN..."
+                        class="w-40 bg-transparent text-xs uppercase text-[#212529] placeholder:text-[#8f8f8f] focus:outline-none sm:w-52 dark:text-neutral-100"
+                    />
+                    <Search class="h-3.5 w-3.5 shrink-0 text-[#6c757d]" />
+                </div>
+
                 <select
                     aria-label="Filtrar por nivel"
                     value={selectedLevelId ? String(selectedLevelId) : ''}
@@ -549,80 +956,102 @@
                         const v = (e.currentTarget as HTMLSelectElement).value;
                         selectedLevelId = v ? Number(v) : null;
                     }}
-                    class="border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="rounded-[3px] border border-[#ced4da] bg-white px-2 py-1 text-xs uppercase text-[#495057] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
-                    <option value="">Nivel: Todos</option>
+                    <option value="">NIVEL: TODOS</option>
                     {#each hierarchy as lvl (lvl.id)}
-                        <option value={String(lvl.id)}>{lvl.name}</option>
+                        <option value={String(lvl.id)}>
+                            {(lvl.name ?? '').toUpperCase()}
+                        </option>
                     {/each}
                 </select>
 
                 <select
                     aria-label="Filtrar por turno"
                     bind:value={selectedShiftFilter}
-                    class="border border-[#ced4da] bg-white px-2 py-1 text-xs text-[#4c4c4c] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    class="rounded-[3px] border border-[#ced4da] bg-white px-2 py-1 text-xs uppercase text-[#495057] focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
-                    <option value="">Turno: Todos</option>
+                    <option value="">TURNO: TODOS</option>
                     {#each shifts as sh (sh.id)}
-                        <option value={String(sh.id)}>{sh.name}</option>
+                        <option value={String(sh.id)}>
+                            {(sh.name ?? '').toUpperCase()}
+                        </option>
                     {/each}
                 </select>
 
-                <div class="flex items-center gap-1.5 pl-1 tabular-nums">
-                    <span>{rangeStart}-{rangeEnd} / {sortedRows.length}</span>
+                <!-- Record Counter & Pager -->
+                <div
+                    class="flex items-center gap-1.5 pl-1 font-medium tabular-nums text-[#495057] dark:text-neutral-300"
+                >
+                    <span>
+                        {rangeStart}-{rangeEnd} / {sortedRows.length}
+                    </span>
                     <div
-                        class="inline-flex overflow-hidden border border-[#ced4da] dark:border-neutral-700"
+                        class="inline-flex overflow-hidden rounded-[3px] border border-[#ced4da] dark:border-neutral-700"
                     >
                         <button
                             type="button"
-                            disabled={safeTablePage <= 1}
+                            disabled={viewMode !== 'flat' || safeTablePage <= 1}
                             onclick={() =>
                                 (tablePage = Math.max(1, safeTablePage - 1))}
-                            aria-label="Anterior"
-                            class="flex h-6 w-6 items-center justify-center bg-white hover:bg-[#f8f9fa] disabled:opacity-40 dark:bg-neutral-800"
+                            aria-label="Página anterior"
+                            class="flex h-7 w-7 items-center justify-center bg-white text-[#495057] hover:bg-[#f8f9fa] disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-300"
                         >
                             <ChevronLeft class="h-3.5 w-3.5" />
                         </button>
                         <button
                             type="button"
-                            disabled={safeTablePage >= totalTablePages}
+                            disabled={viewMode !== 'flat' ||
+                                safeTablePage >= totalTablePages}
                             onclick={() =>
                                 (tablePage = Math.min(
                                     totalTablePages,
                                     safeTablePage + 1,
                                 ))}
-                            aria-label="Siguiente"
-                            class="flex h-6 w-6 items-center justify-center border-l border-[#ced4da] bg-white hover:bg-[#f8f9fa] disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-800"
+                            aria-label="Página siguiente"
+                            class="flex h-7 w-7 items-center justify-center border-l border-[#ced4da] bg-white text-[#495057] hover:bg-[#f8f9fa] disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                         >
                             <ChevronRight class="h-3.5 w-3.5" />
                         </button>
                     </div>
                 </div>
 
+                <!-- Odoo View Mode Switcher -->
                 <div
-                    class="inline-flex overflow-hidden border border-[#ced4da] dark:border-neutral-700"
+                    class="inline-flex overflow-hidden rounded-[3px] border border-[#ced4da] dark:border-neutral-700"
                 >
                     <button
                         type="button"
-                        onclick={() => (viewMode = 'table')}
-                        title="Vista Lista"
-                        class="flex h-6 w-7 items-center justify-center {viewMode ===
-                        'table'
-                            ? 'bg-[#e9ecef] text-[#4c4c4c] dark:bg-neutral-700 dark:text-white'
-                            : 'bg-white text-[#6c757d] dark:bg-neutral-800'}"
+                        onclick={() => (viewMode = 'grouped')}
+                        title="Vista Jerárquica Agrupada"
+                        class="flex h-7 w-8 items-center justify-center {viewMode ===
+                        'grouped'
+                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
+                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
                     >
-                        <List class="h-3.5 w-3.5" />
+                        <FolderTree class="h-3.5 w-3.5" />
                     </button>
                     <button
                         type="button"
                         onclick={() => (viewMode = 'kanban')}
                         title="Vista Kanban"
-                        class="flex h-6 w-7 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
+                        class="flex h-7 w-8 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
                         'kanban'
-                            ? 'bg-[#e9ecef] text-[#4c4c4c] dark:bg-neutral-700 dark:text-white'
-                            : 'bg-white text-[#6c757d] dark:bg-neutral-800'}"
+                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
+                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
                     >
                         <LayoutGrid class="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                        type="button"
+                        onclick={() => (viewMode = 'flat')}
+                        title="Vista Lista Plana"
+                        class="flex h-7 w-8 items-center justify-center border-l border-[#ced4da] dark:border-neutral-700 {viewMode ===
+                        'flat'
+                            ? 'bg-[#e2e6ea] text-[#212529] dark:bg-neutral-700 dark:text-white'
+                            : 'bg-white text-[#6c757d] hover:bg-[#f8f9fa] dark:bg-neutral-800'}"
+                    >
+                        <List class="h-3.5 w-3.5" />
                     </button>
                 </div>
             </div>
@@ -632,11 +1061,11 @@
     {#if pageError}
         <div
             role="alert"
-            class="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 md:px-6"
+            class="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs uppercase text-rose-800 md:px-5"
         >
             <div class="flex items-center gap-2">
                 <AlertCircle class="h-4 w-4 text-rose-600" />
-                <span>{pageError}</span>
+                <span>{pageError.toUpperCase()}</span>
             </div>
             <button
                 type="button"
@@ -649,31 +1078,83 @@
 
     <p role="status" class="sr-only-status">{sortAnnouncement}</p>
 
+    <!-- Main Sheet Container -->
     <div class="min-h-0 flex-1 overflow-y-auto">
-        {#if viewMode === 'table'}
+        {#if viewMode === 'grouped' || viewMode === 'flat'}
             <div class="min-h-full bg-white dark:bg-neutral-900">
-                <div class="overflow-x-auto">
+                <div
+                    role="region"
+                    aria-labelledby="classrooms-table-caption"
+                    {...{ tabindex: 0 } as Record<string, number>}
+                    class="overflow-x-auto"
+                >
                     <table
-                        class="w-full min-w-[640px] border-collapse text-left text-[13px]"
+                        class="w-full min-w-[980px] border-collapse text-left text-[12.5px] uppercase"
                     >
+                        <caption
+                            id="classrooms-table-caption"
+                            class="sr-only-status"
+                        >
+                            Estructura jerárquica de aulas por nivel educativo,
+                            grado, turno, espacio físico, aforo, matrícula y
+                            vacantes
+                        </caption>
                         <thead class="sticky top-0 z-10">
                             <tr
-                                class="border-b border-[#dee2e6] bg-[#f8f9fa] text-[12px] font-bold text-[#4c4c4c] dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-200"
+                                class="border-b border-[#d9dee3] bg-[#f8f9fa] text-[11.5px] font-bold uppercase tracking-tight text-[#495057] dark:border-neutral-800 dark:bg-neutral-800/95 dark:text-neutral-200"
                             >
+                                <th scope="col" class="w-9 px-3 py-2.5">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Seleccionar todas las secciones visibles"
+                                        checked={allVisibleSelected}
+                                        onchange={toggleSelectAllVisible}
+                                        class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                    />
+                                </th>
                                 <th
                                     scope="col"
-                                    aria-sort={sortColumn === 'aula'
+                                    aria-sort={sortColumn === 'section'
                                         ? sortDirection
                                         : undefined}
                                     class="sortable-th"
                                 >
                                     <button
                                         type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
                                         onclick={() =>
-                                            toggleSort('aula', 'Aula')}
-                                        class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                            toggleSort('section', 'SECCIÓN')}
+                                        class="flex w-full items-center gap-1 px-3 py-2.5 text-left font-bold uppercase hover:text-[#00A09D]"
                                     >
-                                        <span>Aula</span>
+                                        <span>SECCIÓN</span>
+                                        <span
+                                            aria-hidden="true"
+                                            class="sort-indicator"
+                                        ></span>
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortColumn === 'level_grade'
+                                        ? sortDirection
+                                        : undefined}
+                                    class="sortable-th"
+                                >
+                                    <button
+                                        type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
+                                        onclick={() =>
+                                            toggleSort(
+                                                'level_grade',
+                                                'NIVEL & GRADO',
+                                            )}
+                                        class="flex w-full items-center gap-1 px-3 py-2.5 text-left font-bold whitespace-nowrap uppercase hover:text-[#00A09D]"
+                                    >
+                                        <span>NIVEL &amp; GRADO</span>
                                         <span
                                             aria-hidden="true"
                                             class="sort-indicator"
@@ -689,14 +1170,40 @@
                                 >
                                     <button
                                         type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
+                                        onclick={() =>
+                                            toggleSort('shift', 'TURNO')}
+                                        class="flex w-full items-center gap-1 px-3 py-2.5 text-left font-bold uppercase hover:text-[#00A09D]"
+                                    >
+                                        <span>TURNO</span>
+                                        <span
+                                            aria-hidden="true"
+                                            class="sort-indicator"
+                                        ></span>
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortColumn === 'space'
+                                        ? sortDirection
+                                        : undefined}
+                                    class="sortable-th"
+                                >
+                                    <button
+                                        type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
                                         onclick={() =>
                                             toggleSort(
-                                                'shift',
-                                                'Turno y Horario',
+                                                'space',
+                                                'AULA / ESPACIO FÍSICO',
                                             )}
-                                        class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                        class="flex w-full items-center gap-1 px-3 py-2.5 text-left font-bold uppercase hover:text-[#00A09D]"
                                     >
-                                        <span>Turno y Horario</span>
+                                        <span>AULA / ESPACIO FÍSICO</span>
                                         <span
                                             aria-hidden="true"
                                             class="sort-indicator"
@@ -708,15 +1215,18 @@
                                     aria-sort={sortColumn === 'capacity'
                                         ? sortDirection
                                         : undefined}
-                                    class="sortable-th"
+                                    class="sortable-th text-right"
                                 >
                                     <button
                                         type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
                                         onclick={() =>
-                                            toggleSort('capacity', 'Aforo')}
-                                        class="flex w-full items-center gap-1.5 px-4 py-2.5 text-left font-bold hover:text-[#00A09D]"
+                                            toggleSort('capacity', 'AFORO')}
+                                        class="flex w-full items-center justify-end gap-1 px-3 py-2.5 text-right font-bold uppercase hover:text-[#00A09D]"
                                     >
-                                        <span>Aforo</span>
+                                        <span>AFORO</span>
                                         <span
                                             aria-hidden="true"
                                             class="sort-indicator"
@@ -725,267 +1235,1096 @@
                                 </th>
                                 <th
                                     scope="col"
-                                    class="px-4 py-2.5 text-right font-bold"
+                                    aria-sort={sortColumn === 'enrollment'
+                                        ? sortDirection
+                                        : undefined}
+                                    class="sortable-th text-right"
                                 >
-                                    Acciones
+                                    <button
+                                        type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
+                                        onclick={() =>
+                                            toggleSort(
+                                                'enrollment',
+                                                'MATRÍCULA',
+                                            )}
+                                        class="flex w-full items-center justify-end gap-1 px-3 py-2.5 text-right font-bold uppercase hover:text-[#00A09D]"
+                                    >
+                                        <span>MATRÍCULA</span>
+                                        <span
+                                            aria-hidden="true"
+                                            class="sort-indicator"
+                                        ></span>
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortColumn === 'vacancies'
+                                        ? sortDirection
+                                        : undefined}
+                                    class="sortable-th text-right"
+                                >
+                                    <button
+                                        type="button"
+                                        {...{
+                                            'aria-description': 'Ordenable',
+                                        } as Record<string, string>}
+                                        onclick={() =>
+                                            toggleSort('vacancies', 'VACANTES')}
+                                        class="flex w-full items-center justify-end gap-1 px-3 py-2.5 text-right font-bold uppercase hover:text-[#00A09D]"
+                                    >
+                                        <span>VACANTES</span>
+                                        <span
+                                            aria-hidden="true"
+                                            class="sort-indicator"
+                                        ></span>
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="px-3 py-2.5 text-center font-bold uppercase"
+                                >
+                                    ESTADO
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="w-16 px-3 py-2.5 text-right font-bold"
+                                >
+                                    <span class="sr-only-status">ACCIONES</span>
+                                    <MoreVertical
+                                        aria-hidden="true"
+                                        class="ml-auto h-3.5 w-3.5 text-[#6c757d]"
+                                    />
                                 </th>
                             </tr>
                         </thead>
+
                         <tbody
-                            class="divide-y divide-[#eceef0] dark:divide-neutral-800"
+                            class="divide-y divide-[#eceef0] uppercase dark:divide-neutral-800"
                         >
-                            {#each paginatedRows as row (row.key)}
-                                {@const accent = getLevelAccent(
-                                    row.level.code,
-                                    row.levelIndex,
-                                )}
-                                <tr
-                                    class="even:bg-[#fcfcfc] hover:bg-[#eef7f7]/60 dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/50"
-                                >
-                                    <th
-                                        scope="row"
-                                        class="px-4 py-2.5 font-normal text-[#212529] dark:text-white"
+                            {#if viewMode === 'grouped'}
+                                {#each groupedHierarchy as lvlGroup (lvlGroup.level.id)}
+                                    {@const isLevelOpen = !collapsedLevels.has(
+                                        lvlGroup.level.id,
+                                    )}
+                                    <!-- Level 1 Group Header Row (Odoo o_group_header) -->
+                                    <tr
+                                        class="border-y border-[#dee2e6] bg-[#eef0f3] font-bold text-[#212529] dark:border-neutral-700 dark:bg-neutral-800/95 dark:text-white"
                                     >
-                                        <div class="flex items-center gap-2.5">
+                                        <td class="px-3 py-2">
+                                            <input
+                                                type="checkbox"
+                                                aria-label="Seleccionar secciones de {lvlGroup
+                                                    .level.name}"
+                                                checked={isLevelSelected(
+                                                    lvlGroup,
+                                                )}
+                                                onchange={() =>
+                                                    toggleSelectLevel(lvlGroup)}
+                                                class="h-3.5 w-3.5 rounded-[2px] border-[#adb5bd] accent-[#714B67]"
+                                            />
+                                        </td>
+                                        <td colspan="4" class="px-3 py-2">
+                                            <button
+                                                type="button"
+                                                aria-expanded={isLevelOpen}
+                                                onclick={() =>
+                                                    toggleLevelCollapse(
+                                                        lvlGroup.level.id,
+                                                    )}
+                                                class="flex flex-wrap items-center gap-1.5 text-left"
+                                            >
+                                                {#if isLevelOpen}
+                                                    <ChevronDown
+                                                        class="h-3.5 w-3.5 shrink-0 text-[#495057] dark:text-neutral-300"
+                                                    />
+                                                {:else}
+                                                    <ChevronRight
+                                                        class="h-3.5 w-3.5 shrink-0 text-[#495057] dark:text-neutral-300"
+                                                    />
+                                                {/if}
+                                                <span
+                                                    class="text-[12.5px] font-bold uppercase text-[#212529] dark:text-white"
+                                                >
+                                                    NIVEL EDUCATIVO: {(
+                                                        lvlGroup.level.name ??
+                                                        ''
+                                                    ).toUpperCase()}
+                                                </span>
+                                                <span
+                                                    class="text-[11.5px] font-normal uppercase text-[#6c757d] dark:text-neutral-400"
+                                                >
+                                                    ({lvlGroup.sectionsCount}
+                                                    {lvlGroup.sectionsCount ===
+                                                    1
+                                                        ? 'SECCIÓN'
+                                                        : 'SECCIONES'}{lvlGroup
+                                                        .level.description
+                                                        ? ` · ${lvlGroup.level.description.toUpperCase()}`
+                                                        : ''})
+                                                </span>
+                                            </button>
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12.5px] font-bold tabular-nums text-[#212529] dark:text-white"
+                                        >
+                                            {lvlGroup.totalCapacity.toLocaleString(
+                                                'es-PE',
+                                            )}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12.5px] font-bold tabular-nums text-[#212529] dark:text-white"
+                                        >
+                                            {lvlGroup.totalEnrolled.toLocaleString(
+                                                'es-PE',
+                                            )}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12.5px] font-bold tabular-nums text-[#008784] dark:text-teal-400"
+                                        >
+                                            {lvlGroup.totalVacancies.toLocaleString(
+                                                'es-PE',
+                                            )}
+                                        </td>
+                                        <td class="px-3 py-2 text-center">
                                             <span
-                                                aria-hidden="true"
-                                                class="h-2 w-2 shrink-0 {accent.dot}"
-                                            ></span>
-                                            <div>
-                                                <span class="font-semibold">
-                                                    {row.grade.name}
-                                                </span>
-                                                <span
-                                                    class="mx-1 text-[#adb5bd]"
+                                                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold uppercase tabular-nums {getOccupancyBadgeStyle(
+                                                    lvlGroup.occupancyPct,
+                                                )}"
+                                            >
+                                                {lvlGroup.occupancyPct}% AFORO
+                                            </span>
+                                        </td>
+                                        <td class="px-3 py-2 text-right">
+                                            {#if canManage && lvlGroup.level.is_active !== false}
+                                                <Link
+                                                    href={toUrl(
+                                                        institutionalRoutes.structure.classrooms.create(
+                                                            {
+                                                                query: {
+                                                                    level_id:
+                                                                        lvlGroup
+                                                                            .level
+                                                                            .id,
+                                                                },
+                                                            },
+                                                        ),
+                                                    )}
+                                                    title="Agregar sección en {lvlGroup
+                                                        .level.name}"
+                                                    class="inline-flex rounded-[3px] p-1 text-[#6c757d] hover:bg-white/80 hover:text-[#714B67] dark:hover:bg-neutral-700"
                                                 >
-                                                    ·
-                                                </span>
-                                                <span
-                                                    class="font-semibold text-[#00A09D] dark:text-teal-400"
+                                                    <Plus class="h-3.5 w-3.5" />
+                                                </Link>
+                                            {/if}
+                                        </td>
+                                    </tr>
+
+                                    {#if isLevelOpen}
+                                        {#each lvlGroup.grades as gradeGroup (gradeGroup.key)}
+                                            {@const isGradeOpen =
+                                                !collapsedGrades.has(
+                                                    gradeGroup.key,
+                                                )}
+                                            <!-- Level 2 Sub-Group Header Row (Grade) -->
+                                            <tr
+                                                class="bg-[#f8f9fb] text-[#343a40] dark:bg-neutral-900/90 dark:text-neutral-200"
+                                            >
+                                                <td class="px-3 py-1.5"></td>
+                                                <td
+                                                    colspan="4"
+                                                    class="py-1.5 pr-3 pl-6"
                                                 >
-                                                    Sección {row.section
-                                                        .section}
-                                                </span>
-                                                <span
-                                                    class="ml-2 text-xs text-[#6c757d]"
+                                                    <button
+                                                        type="button"
+                                                        aria-expanded={isGradeOpen}
+                                                        onclick={() =>
+                                                            toggleGradeCollapse(
+                                                                gradeGroup.key,
+                                                            )}
+                                                        class="flex flex-wrap items-center gap-1.5 text-left"
+                                                    >
+                                                        {#if isGradeOpen}
+                                                            <ChevronDown
+                                                                class="h-3.5 w-3.5 shrink-0 text-[#00A09D]"
+                                                            />
+                                                        {:else}
+                                                            <ChevronRight
+                                                                class="h-3.5 w-3.5 shrink-0 text-[#00A09D]"
+                                                            />
+                                                        {/if}
+                                                        <span
+                                                            class="text-[12px] font-bold uppercase text-[#343a40] dark:text-neutral-100"
+                                                        >
+                                                            GRADO: {(
+                                                                gradeGroup.grade
+                                                                    .name ?? ''
+                                                            ).toUpperCase()}
+                                                            {#if gradeGroup.grade.code && gradeGroup.grade.code !== '—'}
+                                                                <span
+                                                                    class="font-semibold text-[#495057] dark:text-neutral-300"
+                                                                >
+                                                                    ({gradeGroup.grade.code.toUpperCase()})
+                                                                </span>
+                                                            {/if}
+                                                        </span>
+                                                        <span
+                                                            class="text-[11px] font-normal uppercase text-[#6c757d]"
+                                                        >
+                                                            ({gradeGroup.rows
+                                                                .length}
+                                                            {gradeGroup.rows
+                                                                .length === 1
+                                                                ? 'SECCIÓN'
+                                                                : 'SECCIONES'})
+                                                        </span>
+                                                    </button>
+                                                </td>
+                                                <td
+                                                    class="px-3 py-1.5 text-right font-mono text-[12px] font-bold tabular-nums text-[#495057] dark:text-neutral-200"
                                                 >
-                                                    {row.level.name}
+                                                    {gradeGroup.totalCapacity}
+                                                </td>
+                                                <td
+                                                    class="px-3 py-1.5 text-right font-mono text-[12px] font-bold tabular-nums text-[#495057] dark:text-neutral-200"
+                                                >
+                                                    {gradeGroup.totalEnrolled}
+                                                </td>
+                                                <td
+                                                    class="px-3 py-1.5 text-right font-mono text-[12px] font-bold tabular-nums text-[#008784] dark:text-teal-400"
+                                                >
+                                                    {gradeGroup.totalVacancies}
+                                                </td>
+                                                <td class="px-3 py-1.5"></td>
+                                                <td
+                                                    class="px-3 py-1.5 text-right"
+                                                >
+                                                    {#if canManage && lvlGroup.level.is_active !== false && gradeGroup.grade.is_active !== false}
+                                                        <Link
+                                                            href={toUrl(
+                                                                institutionalRoutes.structure.classrooms.create(
+                                                                    {
+                                                                        query: {
+                                                                            level_id:
+                                                                                lvlGroup
+                                                                                    .level
+                                                                                    .id,
+                                                                            ...(gradeGroup
+                                                                                .grade
+                                                                                .id
+                                                                                ? {
+                                                                                      grade_id:
+                                                                                          gradeGroup
+                                                                                              .grade
+                                                                                              .id,
+                                                                                  }
+                                                                                : {}),
+                                                                            grade: gradeGroup
+                                                                                .grade
+                                                                                .name,
+                                                                        },
+                                                                    },
+                                                                ),
+                                                            )}
+                                                            title="Agregar sección a {gradeGroup
+                                                                .grade.name}"
+                                                            class="inline-flex rounded-[3px] p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D] dark:hover:bg-neutral-800"
+                                                        >
+                                                            <Plus
+                                                                class="h-3 w-3"
+                                                            />
+                                                        </Link>
+                                                    {/if}
+                                                </td>
+                                            </tr>
+
+                                            {#if isGradeOpen}
+                                                {#each gradeGroup.rows as row (row.key)}
+                                                    {@const enrolledCount =
+                                                        row.section
+                                                            .active_enrollments_count ??
+                                                        0}
+                                                    {@const cap =
+                                                        row.section.capacity ??
+                                                        30}
+                                                    {@const vacancies =
+                                                        Math.max(
+                                                            0,
+                                                            cap - enrolledCount,
+                                                        )}
+                                                    {@const spaceLabel =
+                                                        formatPhysicalSpace(
+                                                            row.section,
+                                                        )}
+                                                    <tr
+                                                        class="group bg-white transition-colors hover:bg-[#f3f8f8] dark:bg-neutral-900 dark:hover:bg-neutral-800/60"
+                                                    >
+                                                        <td class="px-3 py-2">
+                                                            <input
+                                                                type="checkbox"
+                                                                aria-label="Seleccionar sección {row
+                                                                    .section
+                                                                    .section}"
+                                                                checked={selectedIds.has(
+                                                                    row.section
+                                                                        .id,
+                                                                )}
+                                                                onchange={() =>
+                                                                    toggleSelectRow(
+                                                                        row
+                                                                            .section
+                                                                            .id,
+                                                                    )}
+                                                                class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                                            />
+                                                        </td>
+                                                        <th
+                                                            scope="row"
+                                                            class="py-2 pr-3 pl-7 font-bold whitespace-nowrap uppercase text-[#212529] dark:text-white"
+                                                        >
+                                                            SECCIÓN "{(
+                                                                row.section
+                                                                    .section ??
+                                                                ''
+                                                            ).toUpperCase()}"
+                                                        </th>
+                                                        <td
+                                                            class="px-3 py-2 whitespace-nowrap uppercase text-[#495057] dark:text-neutral-300"
+                                                        >
+                                                            <span>
+                                                                {(
+                                                                    row.level
+                                                                        .name ??
+                                                                    ''
+                                                                ).toUpperCase()}
+                                                            </span>
+                                                            <span
+                                                                class="mx-1 text-[#adb5bd] dark:text-neutral-500"
+                                                            >
+                                                                /
+                                                            </span>
+                                                            <span
+                                                                class="font-medium text-[#212529] dark:text-neutral-200"
+                                                            >
+                                                                {(
+                                                                    row.grade
+                                                                        .name ??
+                                                                    ''
+                                                                ).toUpperCase()}
+                                                            </span>
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 whitespace-nowrap uppercase"
+                                                        >
+                                                            {#if editingInlineShiftId === row.section.id}
+                                                                <select
+                                                                    aria-label="Cambiar turno"
+                                                                    value={row
+                                                                        .section
+                                                                        .school_shift_id
+                                                                        ? String(
+                                                                              row
+                                                                                  .section
+                                                                                  .school_shift_id,
+                                                                          )
+                                                                        : ''}
+                                                                    onchange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        handleInlineShiftChange(
+                                                                            row.section,
+                                                                            (
+                                                                                e.currentTarget as HTMLSelectElement
+                                                                            )
+                                                                                .value,
+                                                                        )}
+                                                                    onblur={() =>
+                                                                        (editingInlineShiftId =
+                                                                            null)}
+                                                                    class="rounded-[3px] border border-[#00A09D] bg-white px-2 py-0.5 text-xs uppercase focus:outline-none dark:bg-neutral-800"
+                                                                >
+                                                                    <option
+                                                                        value=""
+                                                                    >
+                                                                        SIN
+                                                                        TURNO
+                                                                    </option>
+                                                                    {#each shifts as sh (sh.id)}
+                                                                        <option
+                                                                            value={String(
+                                                                                sh.id,
+                                                                            )}
+                                                                        >
+                                                                            {(
+                                                                                sh.name ??
+                                                                                ''
+                                                                            ).toUpperCase()}
+                                                                            ({formatTimeShort(
+                                                                                sh.start_time,
+                                                                            )} - {formatTimeShort(
+                                                                                sh.end_time,
+                                                                            )})
+                                                                        </option>
+                                                                    {/each}
+                                                                </select>
+                                                            {:else}
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={!canManage ||
+                                                                        updatingInlineId ===
+                                                                            row
+                                                                                .section
+                                                                                .id}
+                                                                    onclick={() => {
+                                                                        if (
+                                                                            canManage
+                                                                        ) {
+                                                                            editingInlineShiftId =
+                                                                                row
+                                                                                    .section
+                                                                                    .id;
+                                                                        }
+                                                                    }}
+                                                                    class="inline-flex items-center gap-1.5 text-left text-xs uppercase {canManage
+                                                                        ? 'hover:text-[#00A09D]'
+                                                                        : 'cursor-default'}"
+                                                                >
+                                                                    {#if updatingInlineId === row.section.id}
+                                                                        <span
+                                                                            class="text-[#6c757d]"
+                                                                        >
+                                                                            GUARDANDO...
+                                                                        </span>
+                                                                    {:else if row.section.shift}
+                                                                        {#if isAfternoonOrNightShift(row.section.shift)}
+                                                                            <span
+                                                                                class="rounded-[3px] bg-[#eef2f6] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#334155] dark:bg-neutral-800 dark:text-neutral-200"
+                                                                            >
+                                                                                {(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .name ??
+                                                                                    ''
+                                                                                ).toUpperCase()}
+                                                                            </span>
+                                                                            <span
+                                                                                class="text-[11px] text-[#6c757d]"
+                                                                            >
+                                                                                ({formatTimeShort(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .start_time,
+                                                                                )}
+                                                                                -
+                                                                                {formatTimeShort(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .end_time,
+                                                                                )})
+                                                                            </span>
+                                                                        {:else}
+                                                                            <span
+                                                                                class="text-[#495057] dark:text-neutral-300"
+                                                                            >
+                                                                                {(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .name ??
+                                                                                    ''
+                                                                                ).toUpperCase()}
+                                                                                ({formatTimeShort(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .start_time,
+                                                                                )}
+                                                                                -
+                                                                                {formatTimeShort(
+                                                                                    row
+                                                                                        .section
+                                                                                        .shift
+                                                                                        .end_time,
+                                                                                )})
+                                                                            </span>
+                                                                        {/if}
+                                                                    {:else}
+                                                                        <span
+                                                                            class="text-[#8f8f8f] underline decoration-dotted"
+                                                                        >
+                                                                            ASIGNAR
+                                                                            TURNO
+                                                                        </span>
+                                                                    {/if}
+                                                                </button>
+                                                            {/if}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 whitespace-nowrap uppercase text-[#495057] dark:text-neutral-300"
+                                                        >
+                                                            {#if spaceLabel}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1.5"
+                                                                >
+                                                                    <Building2
+                                                                        aria-hidden="true"
+                                                                        class="h-3.5 w-3.5 shrink-0 text-[#868e96]"
+                                                                    />
+                                                                    <span>
+                                                                        {spaceLabel}
+                                                                    </span>
+                                                                </span>
+                                                            {:else if canManage}
+                                                                <Link
+                                                                    href={toUrl(
+                                                                        institutionalRoutes.structure.classrooms.edit(
+                                                                            {
+                                                                                classroom:
+                                                                                    row
+                                                                                        .section
+                                                                                        .id,
+                                                                            },
+                                                                        ),
+                                                                    )}
+                                                                    class="text-[11px] text-[#adb5bd] hover:text-[#00A09D]"
+                                                                >
+                                                                    — SIN
+                                                                    ESPACIO
+                                                                </Link>
+                                                            {:else}
+                                                                <span
+                                                                    class="text-[11px] text-[#adb5bd]"
+                                                                >
+                                                                    — SIN
+                                                                    ESPACIO
+                                                                </span>
+                                                            {/if}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 text-right font-mono text-[12px] tabular-nums text-[#495057] dark:text-neutral-300"
+                                                        >
+                                                            {cap}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 text-right font-mono text-[12px] tabular-nums text-[#212529] dark:text-neutral-200"
+                                                        >
+                                                            {enrolledCount}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 text-right font-mono text-[12px] font-bold tabular-nums {vacancies ===
+                                                            0
+                                                                ? 'text-[#dc3545] dark:text-rose-400'
+                                                                : 'text-[#16a34a] dark:text-emerald-400'}"
+                                                        >
+                                                            {vacancies}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 text-center whitespace-nowrap"
+                                                        >
+                                                            {#if row.section.is_active === false}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#e9ecef] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#6c757d]"
+                                                                >
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        class="h-1.5 w-1.5 rounded-full bg-[#6c757d]"
+                                                                    ></span>
+                                                                    INACTIVA
+                                                                </span>
+                                                            {:else if row.section.status === 'ENROLLING'}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#fef3c7] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
+                                                                >
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        class="h-1.5 w-1.5 rounded-full bg-[#d97706]"
+                                                                    ></span>
+                                                                    EN MATRÍCULA
+                                                                </span>
+                                                            {:else if vacancies === 0}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#fde8e8] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#c81e1e] dark:bg-rose-950/60 dark:text-rose-300"
+                                                                >
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        class="h-1.5 w-1.5 rounded-full bg-[#e02424]"
+                                                                    ></span>
+                                                                    COMPLETO
+                                                                </span>
+                                                            {:else}
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#def7ec] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#046c4e] dark:bg-emerald-950/60 dark:text-emerald-300"
+                                                                >
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        class="h-1.5 w-1.5 rounded-full bg-[#0e9f6e]"
+                                                                    ></span>
+                                                                    {vacancies}
+                                                                    {vacancies ===
+                                                                    1
+                                                                        ? 'LIBRE'
+                                                                        : 'LIBRES'}
+                                                                </span>
+                                                            {/if}
+                                                        </td>
+                                                        <td
+                                                            class="px-3 py-2 text-right whitespace-nowrap"
+                                                        >
+                                                            {#if canManage}
+                                                                <div
+                                                                    class="inline-flex items-center justify-end gap-0.5"
+                                                                >
+                                                                    <Link
+                                                                        href={toUrl(
+                                                                            institutionalRoutes.structure.classrooms.edit(
+                                                                                {
+                                                                                    classroom:
+                                                                                        row
+                                                                                            .section
+                                                                                            .id,
+                                                                                },
+                                                                            ),
+                                                                        )}
+                                                                        title="Editar sección"
+                                                                        class="rounded-[3px] p-1 text-[#868e96] hover:bg-[#e9ecef] hover:text-[#212529] dark:hover:bg-neutral-800 dark:hover:text-white"
+                                                                    >
+                                                                        <Pencil
+                                                                            class="h-3.5 w-3.5"
+                                                                        />
+                                                                    </Link>
+                                                                    <button
+                                                                        type="button"
+                                                                        onclick={() =>
+                                                                            (deletingClassroom =
+                                                                                row.section)}
+                                                                        title="Eliminar sección"
+                                                                        class="rounded-[3px] p-1 text-[#adb5bd] opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:bg-rose-50 hover:text-rose-600"
+                                                                    >
+                                                                        <Trash2
+                                                                            class="h-3.5 w-3.5"
+                                                                        />
+                                                                    </button>
+                                                                </div>
+                                                            {/if}
+                                                        </td>
+                                                    </tr>
+                                                {/each}
+                                            {/if}
+                                        {/each}
+                                    {/if}
+                                {:else}
+                                    <tr>
+                                        <td
+                                            colspan="10"
+                                            class="px-4 py-14 text-center text-xs uppercase text-[#6c757d]"
+                                        >
+                                            NO SE ENCONTRARON SECCIONES NI AULAS
+                                            PARA LOS FILTROS SELECCIONADOS.
+                                            {#if hasActiveFilters}
+                                                <button
+                                                    type="button"
+                                                    onclick={() => {
+                                                        searchQuery = '';
+                                                        selectedLevelId = null;
+                                                        selectedShiftFilter =
+                                                            '';
+                                                    }}
+                                                    class="ml-2 font-semibold uppercase text-[#00A09D] hover:underline"
+                                                >
+                                                    LIMPIAR FILTROS
+                                                </button>
+                                            {/if}
+                                        </td>
+                                    </tr>
+                                {/each}
+                            {:else}
+                                <!-- Flat Paginated Table View -->
+                                {#each paginatedRows as row (row.key)}
+                                    {@const accent = getLevelAccent(
+                                        row.level.code,
+                                        row.levelIndex,
+                                    )}
+                                    {@const enrolledCount =
+                                        row.section.active_enrollments_count ??
+                                        0}
+                                    {@const cap = row.section.capacity ?? 30}
+                                    {@const vacancies = Math.max(
+                                        0,
+                                        cap - enrolledCount,
+                                    )}
+                                    {@const spaceLabel = formatPhysicalSpace(
+                                        row.section,
+                                    )}
+                                    <tr
+                                        class="group even:bg-[#fcfcfc] hover:bg-[#f3f8f8] dark:even:bg-neutral-900/60 dark:hover:bg-neutral-800/60"
+                                    >
+                                        <td class="px-3 py-2">
+                                            <input
+                                                type="checkbox"
+                                                aria-label="Seleccionar sección {row
+                                                    .section.section}"
+                                                checked={selectedIds.has(
+                                                    row.section.id,
+                                                )}
+                                                onchange={() =>
+                                                    toggleSelectRow(
+                                                        row.section.id,
+                                                    )}
+                                                class="h-3.5 w-3.5 rounded-[2px] border-[#ced4da] accent-[#714B67]"
+                                            />
+                                        </td>
+                                        <th
+                                            scope="row"
+                                            class="px-3 py-2 font-bold whitespace-nowrap uppercase text-[#212529] dark:text-white"
+                                        >
+                                            <div
+                                                class="flex items-center gap-2"
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    class="h-2 w-2 shrink-0 {accent.dot}"
+                                                ></span>
+                                                <span>
+                                                    SECCIÓN "{(
+                                                        row.section.section ??
+                                                        ''
+                                                    ).toUpperCase()}"
                                                 </span>
                                             </div>
-                                        </div>
-                                    </th>
-                                    <td class="px-4 py-2.5">
-                                        {#if editingInlineShiftId === row.section.id}
-                                            <select
-                                                aria-label="Cambiar turno"
-                                                value={row.section
-                                                    .school_shift_id
-                                                    ? String(
-                                                          row.section
-                                                              .school_shift_id,
-                                                      )
-                                                    : ''}
-                                                onchange={(e) =>
-                                                    handleInlineShiftChange(
-                                                        row.section,
-                                                        (
-                                                            e.currentTarget as HTMLSelectElement
-                                                        ).value,
-                                                    )}
-                                                onblur={() =>
-                                                    (editingInlineShiftId =
-                                                        null)}
-                                                class="border border-[#00A09D] bg-white px-2 py-0.5 text-xs focus:outline-none dark:bg-neutral-800"
+                                        </th>
+                                        <td
+                                            class="px-3 py-2 whitespace-nowrap uppercase"
+                                        >
+                                            <div
+                                                class="inline-flex items-center gap-1.5"
                                             >
-                                                <option value="">
-                                                    Sin turno
-                                                </option>
-                                                {#each shifts as sh (sh.id)}
-                                                    <option
-                                                        value={String(sh.id)}
-                                                    >
-                                                        {sh.name} ({formatTimeShort(
-                                                            sh.start_time,
-                                                        )}–{formatTimeShort(
-                                                            sh.end_time,
-                                                        )})
-                                                    </option>
-                                                {/each}
-                                            </select>
-                                        {:else}
-                                            <button
-                                                type="button"
-                                                disabled={updatingInlineId ===
-                                                    row.section.id}
-                                                onclick={() =>
-                                                    (editingInlineShiftId =
-                                                        row.section.id)}
-                                                class="inline-flex items-center gap-1.5 border border-[#dee2e6] bg-[#f8f9fa] px-2.5 py-0.5 text-xs text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-                                            >
-                                                <Clock
-                                                    class="h-3 w-3 text-[#714B67]"
-                                                />
-                                                {#if updatingInlineId === row.section.id}
-                                                    <span>Guardando...</span>
-                                                {:else if row.section.shift}
-                                                    <span>
-                                                        {row.section.shift.name}
-                                                        · {formatTimeShort(
-                                                            row.section.shift
-                                                                .start_time,
-                                                        )}–{formatTimeShort(
-                                                            row.section.shift
-                                                                .end_time,
+                                                <span
+                                                    class="inline-flex border px-2 py-0.5 text-[10.5px] font-semibold uppercase {accent.tag}"
+                                                >
+                                                    {(
+                                                        row.level.name ?? ''
+                                                    ).toUpperCase()}
+                                                </span>
+                                                <span
+                                                    class="text-[#adb5bd] dark:text-neutral-500"
+                                                >
+                                                    /
+                                                </span>
+                                                <span
+                                                    class="font-semibold text-[#212529] dark:text-white"
+                                                >
+                                                    {(
+                                                        row.grade.name ?? ''
+                                                    ).toUpperCase()}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 whitespace-nowrap uppercase text-[#495057] dark:text-neutral-300"
+                                        >
+                                            {#if row.section.shift}
+                                                {(
+                                                    row.section.shift.name ?? ''
+                                                ).toUpperCase()} ({formatTimeShort(
+                                                    row.section.shift
+                                                        .start_time,
+                                                )} - {formatTimeShort(
+                                                    row.section.shift.end_time,
+                                                )})
+                                            {:else}
+                                                —
+                                            {/if}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 whitespace-nowrap uppercase text-[#495057] dark:text-neutral-300"
+                                        >
+                                            {spaceLabel || '—'}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12px] tabular-nums text-[#495057] dark:text-neutral-300"
+                                        >
+                                            {cap}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12px] tabular-nums text-[#212529] dark:text-neutral-200"
+                                        >
+                                            {enrolledCount}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right font-mono text-[12px] font-bold tabular-nums {vacancies ===
+                                            0
+                                                ? 'text-[#dc3545]'
+                                                : 'text-[#16a34a]'}"
+                                        >
+                                            {vacancies}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-center whitespace-nowrap"
+                                        >
+                                            {#if row.section.is_active === false}
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#e9ecef] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#6c757d]"
+                                                >
+                                                    INACTIVA
+                                                </span>
+                                            {:else if row.section.status === 'ENROLLING'}
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#fef3c7] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
+                                                >
+                                                    ● EN MATRÍCULA
+                                                </span>
+                                            {:else if vacancies === 0}
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#fde8e8] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#c81e1e]"
+                                                >
+                                                    ● COMPLETO
+                                                </span>
+                                            {:else}
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-[4px] bg-[#def7ec] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#046c4e]"
+                                                >
+                                                    ● {vacancies}
+                                                    {vacancies === 1
+                                                        ? 'LIBRE'
+                                                        : 'LIBRES'}
+                                                </span>
+                                            {/if}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right whitespace-nowrap"
+                                        >
+                                            {#if canManage}
+                                                <div
+                                                    class="inline-flex items-center justify-end gap-0.5"
+                                                >
+                                                    <Link
+                                                        href={toUrl(
+                                                            institutionalRoutes.structure.classrooms.edit(
+                                                                {
+                                                                    classroom:
+                                                                        row
+                                                                            .section
+                                                                            .id,
+                                                                },
+                                                            ),
                                                         )}
-                                                    </span>
-                                                {:else}
-                                                    <span>Asignar turno</span>
-                                                {/if}
-                                            </button>
-                                        {/if}
+                                                        title="Editar sección"
+                                                        class="rounded-[3px] p-1 text-[#868e96] hover:bg-[#e9ecef] hover:text-[#212529]"
+                                                    >
+                                                        <Pencil
+                                                            class="h-3.5 w-3.5"
+                                                        />
+                                                    </Link>
+                                                    <button
+                                                        type="button"
+                                                        onclick={() =>
+                                                            (deletingClassroom =
+                                                                row.section)}
+                                                        title="Eliminar sección"
+                                                        class="rounded-[3px] p-1 text-[#868e96] hover:bg-rose-50 hover:text-rose-600"
+                                                    >
+                                                        <Trash2
+                                                            class="h-3.5 w-3.5"
+                                                        />
+                                                    </button>
+                                                </div>
+                                            {/if}
+                                        </td>
+                                    </tr>
+                                {:else}
+                                    <tr>
+                                        <td
+                                            colspan="10"
+                                            class="px-4 py-14 text-center text-xs uppercase text-[#6c757d]"
+                                        >
+                                            NO SE ENCONTRARON AULAS.
+                                        </td>
+                                    </tr>
+                                {/each}
+                            {/if}
+                        </tbody>
+
+                        <!-- Sticky Global Summary Row (Odoo Total Global) -->
+                        {#if allClassrooms.length > 0}
+                            <tfoot class="sticky bottom-0 z-10">
+                                <tr
+                                    class="border-t-2 border-[#ced4da] bg-[#f1f3f5] text-[12px] font-bold uppercase text-[#212529] shadow-[0_-1px_3px_rgba(0,0,0,0.04)] dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+                                >
+                                    <td class="px-3 py-2.5"></td>
+                                    <td colspan="4" class="px-3 py-2.5">
+                                        TOTAL GLOBAL: {hierarchy.length}
+                                        {hierarchy.length === 1
+                                            ? 'NIVEL'
+                                            : 'NIVELES'} · {totalGradesCount}
+                                        {totalGradesCount === 1
+                                            ? 'GRADO'
+                                            : 'GRADOS'} · {enabledSectionsCount}
+                                        {enabledSectionsCount === 1
+                                            ? 'SECCIÓN HABILITADA'
+                                            : 'SECCIONES HABILITADAS'}
                                     </td>
                                     <td
-                                        class="px-4 py-2.5 tabular-nums text-[#4c4c4c] dark:text-neutral-300"
+                                        class="px-3 py-2.5 text-right font-mono text-[12.5px] font-bold tabular-nums"
                                     >
-                                        <strong>
-                                            {row.section.capacity ?? 30}
-                                        </strong>
-                                        <span class="text-xs text-[#6c757d]">
-                                            alumnos
+                                        {totalCapacity.toLocaleString('es-PE')}
+                                    </td>
+                                    <td
+                                        class="px-3 py-2.5 text-right font-mono text-[12.5px] font-bold tabular-nums"
+                                    >
+                                        {totalEnrollments.toLocaleString(
+                                            'es-PE',
+                                        )}
+                                    </td>
+                                    <td
+                                        class="px-3 py-2.5 text-right font-mono text-[12.5px] font-bold tabular-nums text-[#008784] dark:text-teal-400"
+                                    >
+                                        {totalVacancies.toLocaleString('es-PE')}
+                                    </td>
+                                    <td class="px-3 py-2.5 text-center">
+                                        <span
+                                            class="inline-flex items-center rounded-[4px] border border-[#cbd5e1] bg-[#e2e8f0] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tabular-nums text-[#1e293b] dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100"
+                                        >
+                                            {globalOccupancyPct}% AFORO TOTAL
                                         </span>
                                     </td>
-                                    <td class="px-4 py-2.5 text-right">
-                                        <div
-                                            class="inline-flex items-center gap-1"
-                                        >
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    openCreate(
-                                                        row.level.id,
-                                                        row.grade.id,
-                                                        row.grade.name,
-                                                    )}
-                                                class="border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-                                            >
-                                                + Sección
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    openEdit(row.section)}
-                                                title="Editar"
-                                                class="p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#00A09D]"
-                                            >
-                                                <Pencil class="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    (deletingClassroom =
-                                                        row.section)}
-                                                title="Eliminar"
-                                                class="p-1 text-[#6c757d] hover:bg-rose-50 hover:text-rose-600"
-                                            >
-                                                <Trash2 class="h-3.5 w-3.5" />
-                                            </button>
-                                        </div>
-                                    </td>
+                                    <td class="px-3 py-2.5"></td>
                                 </tr>
-                            {:else}
-                                <tr>
-                                    <td
-                                        colspan="4"
-                                        class="px-4 py-12 text-center text-xs text-[#6c757d]"
-                                    >
-                                        No se encontraron aulas.
-                                        {#if hasActiveFilters}
-                                            <button
-                                                type="button"
-                                                onclick={() => {
-                                                    searchQuery = '';
-                                                    selectedLevelId = null;
-                                                    selectedShiftFilter = '';
-                                                }}
-                                                class="ml-2 font-semibold text-[#00A09D] hover:underline"
-                                            >
-                                                Limpiar filtros
-                                            </button>
-                                        {/if}
-                                    </td>
-                                </tr>
-                            {/each}
-                        </tbody>
+                            </tfoot>
+                        {/if}
                     </table>
                 </div>
             </div>
         {:else}
+            <!-- Kanban Cards View -->
             <div
-                class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:px-6"
+                class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:px-5"
             >
                 {#each sortedRows as row (row.key)}
                     {@const accent = getLevelAccent(
                         row.level.code,
                         row.levelIndex,
                     )}
+                    {@const enrolledCount =
+                        row.section.active_enrollments_count ?? 0}
+                    {@const cap = row.section.capacity ?? 30}
+                    {@const vacancies = Math.max(0, cap - enrolledCount)}
+                    {@const spaceLabel = formatPhysicalSpace(row.section)}
                     <article
-                        class="flex flex-col justify-between border border-[#dee2e6] border-l-[3px] {accent.borderLeft} bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
+                        class="flex flex-col justify-between border border-[#dee2e6] border-l-[3px] {accent.borderLeft} bg-white p-3.5 uppercase shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-neutral-800 dark:bg-neutral-900"
                     >
                         <div>
                             <div class="flex items-start justify-between gap-2">
                                 <h3
-                                    class="text-[13px] font-bold text-[#212529] dark:text-white"
+                                    class="text-[13px] font-bold uppercase text-[#212529] dark:text-white"
                                 >
-                                    {row.grade.name}
+                                    {(row.grade.name ?? '').toUpperCase()}
                                     <span class="text-[#00A09D]">
-                                        · Sec. {row.section.section}
+                                        · SEC. "{(
+                                            row.section.section ?? ''
+                                        ).toUpperCase()}"
                                     </span>
                                 </h3>
                                 <span
-                                    class="border px-1.5 py-0.5 text-[10px] font-semibold {accent.tag}"
+                                    class="border px-1.5 py-0.5 text-[10px] font-semibold uppercase {accent.tag}"
                                 >
-                                    {row.level.name}
+                                    {(row.level.name ?? '').toUpperCase()}
                                 </span>
                             </div>
                             <div
-                                class="mt-2 space-y-1 text-xs text-[#6c757d] dark:text-neutral-400"
+                                class="mt-2.5 space-y-1 text-xs uppercase text-[#6c757d] dark:text-neutral-400"
                             >
                                 {#if row.section.shift}
                                     <p class="flex items-center gap-1.5">
                                         <Clock
                                             class="h-3.5 w-3.5 text-[#714B67]"
                                         />
-                                        {row.section.shift.name} ({formatTimeShort(
+                                        {(
+                                            row.section.shift.name ?? ''
+                                        ).toUpperCase()} ({formatTimeShort(
                                             row.section.shift.start_time,
-                                        )}–{formatTimeShort(
+                                        )} - {formatTimeShort(
                                             row.section.shift.end_time,
                                         )})
                                     </p>
                                 {/if}
+                                {#if spaceLabel}
+                                    <p class="flex items-center gap-1.5">
+                                        <Building2 class="h-3.5 w-3.5" />
+                                        {spaceLabel}
+                                    </p>
+                                {/if}
                                 <p class="flex items-center gap-1.5">
                                     <Users class="h-3.5 w-3.5" />
-                                    Aforo: {row.section.capacity ?? 30} alumnos
+                                    MATRÍCULA: {enrolledCount} / {cap} · VACANTES:
+                                    <strong
+                                        class={vacancies === 0
+                                            ? 'text-[#dc3545]'
+                                            : 'text-[#16a34a]'}
+                                    >
+                                        {vacancies}
+                                    </strong>
                                 </p>
                             </div>
                         </div>
                         <div
-                            class="mt-3 flex justify-end gap-1 border-t border-[#eceef0] pt-2 dark:border-neutral-800"
+                            class="mt-3 flex items-center justify-between border-t border-[#eceef0] pt-2 dark:border-neutral-800"
                         >
-                            <button
-                                type="button"
-                                onclick={() => openEdit(row.section)}
-                                class="px-2 py-0.5 text-[11px] font-medium text-[#00A09D] hover:bg-[#e6f6f5]"
-                            >
-                                Editar
-                            </button>
-                            <button
-                                type="button"
-                                onclick={() =>
-                                    (deletingClassroom = row.section)}
-                                class="px-2 py-0.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
-                            >
-                                Eliminar
-                            </button>
+                            {#if row.section.is_active === false}
+                                <span
+                                    class="rounded-[3px] bg-[#e9ecef] px-2 py-0.5 text-[10px] font-semibold text-[#6c757d]"
+                                >
+                                    ● INACTIVA
+                                </span>
+                            {:else if row.section.status === 'ENROLLING'}
+                                <span
+                                    class="rounded-[3px] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-semibold text-[#92400e] dark:bg-amber-950/60 dark:text-amber-300"
+                                >
+                                    ● EN MATRÍCULA
+                                </span>
+                            {:else if vacancies === 0}
+                                <span
+                                    class="rounded-[3px] bg-[#fde8e8] px-2 py-0.5 text-[10px] font-semibold text-[#c81e1e]"
+                                >
+                                    ● COMPLETO
+                                </span>
+                            {:else}
+                                <span
+                                    class="rounded-[3px] bg-[#def7ec] px-2 py-0.5 text-[10px] font-semibold text-[#046c4e]"
+                                >
+                                    ● {vacancies}
+                                    {vacancies === 1 ? 'LIBRE' : 'LIBRES'}
+                                </span>
+                            {/if}
+
+                            {#if canManage}
+                                <div class="flex gap-1">
+                                    <Link
+                                        href={toUrl(
+                                            institutionalRoutes.structure.classrooms.edit(
+                                                {
+                                                    classroom: row.section.id,
+                                                },
+                                            ),
+                                        )}
+                                        class="px-2 py-0.5 text-[11px] font-semibold uppercase text-[#00A09D] hover:bg-[#e6f6f5]"
+                                    >
+                                        EDITAR
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onclick={() =>
+                                            (deletingClassroom = row.section)}
+                                        class="px-2 py-0.5 text-[11px] font-semibold uppercase text-rose-600 hover:bg-rose-50"
+                                    >
+                                        ELIMINAR
+                                    </button>
+                                </div>
+                            {/if}
                         </div>
                     </article>
                 {/each}
@@ -993,247 +2332,124 @@
         {/if}
     </div>
 
-    <!-- Odoo 13 Footer -->
+    <!-- Odoo 13 Enterprise Bottom Status Bar -->
     <footer
-        class="mt-auto flex flex-col gap-2 border-t border-[#dee2e6] bg-white px-4 py-2.5 text-xs text-[#6c757d] sm:flex-row sm:items-center sm:justify-between md:px-6 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
+        class="shrink-0 border-t border-[#dee2e6] bg-[#f8f9fa] px-4 py-2 text-[11.5px] uppercase text-[#6c757d] md:px-5 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
     >
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>
-                <strong class="text-[#212529] dark:text-white">
-                    {allClassrooms.length}
-                </strong> aulas
-            </span>
-            <span>·</span>
-            <span>
-                Aforo total:
-                <strong class="text-[#00A09D]">
-                    {totalCapacity.toLocaleString('es-PE')} alumnos
-                </strong>
-            </span>
-        </div>
+        <div
+            class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="inline-flex items-center gap-1.5">
+                    <CheckCircle2 class="h-3.5 w-3.5 text-[#16a34a]" />
+                    <span>ESTRUCTURA ACADÉMICA ACTIVA</span>
+                </span>
+                <span aria-hidden="true" class="text-[#ced4da]">|</span>
+                <span>
+                    ESPACIOS FÍSICOS ASIGNADOS:
+                    <strong class="text-[#212529] dark:text-white">
+                        {assignedSpaceCount} / {allClassrooms.length} AULAS ({allClassrooms.length >
+                        0
+                            ? Math.round(
+                                  (assignedSpaceCount / allClassrooms.length) *
+                                      100,
+                              )
+                            : 0}%)
+                    </strong>
+                </span>
+            </div>
 
-        <div class="flex items-center gap-3">
-            <span class="tabular-nums">
-                Mostrando {rangeStart}–{rangeEnd} de {sortedRows.length}
-            </span>
+            <div class="font-medium text-[#6c757d]">
+                GESTIÓN INSTITUCIONAL · MÓDULO DE ESTRUCTURA ACADÉMICA
+            </div>
         </div>
     </footer>
 </div>
 
-<!-- Modal Crear / Editar Aula -->
-{#if showModal}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <button
-            type="button"
-            tabindex="-1"
-            aria-label="Cerrar"
-            onclick={() => (showModal = false)}
-            class="fixed inset-0 bg-black/45"
-        ></button>
+<!-- Modal Confirmar Eliminación de Sección / Aula -->
+<dialog
+    bind:this={deleteDialogEl}
+    aria-labelledby="delete-classroom-title"
+    {...{ closedby: 'any' } as Record<string, string>}
+    oncancel={(e) => {
+        if (isDeleting) {
+            e.preventDefault();
+        }
+    }}
+    onclose={() => {
+        deletingClassroom = null;
+        if (deleteDialogEl) {
+            deleteDialogEl.returnValue = '';
+        }
+    }}
+    class="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-[6px] border border-[#ced4da] bg-white p-0 text-left uppercase shadow-2xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+>
+    <div>
         <div
-            role="dialog"
-            aria-modal="true"
-            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+            class="flex items-center justify-between border-b border-[#dee2e6] bg-[#f8f9fa] px-5 py-3 dark:border-neutral-800 dark:bg-neutral-900"
         >
-            <div
-                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3"
-            >
-                <h3 class="text-sm font-bold text-[#212529] dark:text-white">
-                    {editingClassroom ? 'Editar Aula' : 'Crear Aula / Sección'}
-                </h3>
-                <button type="button" onclick={() => (showModal = false)}>
-                    <X class="h-4 w-4 text-[#6c757d]" />
-                </button>
+            <div class="flex items-center gap-2 text-rose-600">
+                <AlertTriangle aria-hidden="true" class="h-4 w-4" />
+                <h1 id="delete-classroom-title" class="text-sm font-bold uppercase">
+                    ELIMINAR SECCIÓN / AULA
+                </h1>
             </div>
-            <form onsubmit={handleSave} class="space-y-3.5 p-5">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label
-                            for="m-level"
-                            class="block text-xs font-semibold text-[#4c4c4c]"
-                        >
-                            Nivel *
-                        </label>
-                        <select
-                            id="m-level"
-                            value={form.educational_level_id}
-                            onchange={(e) =>
-                                handleLevelChange(
-                                    Number(
-                                        (e.currentTarget as HTMLSelectElement)
-                                            .value,
-                                    ),
-                                )}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                        >
-                            {#each levels as lvl (lvl.id)}
-                                <option value={lvl.id}>{lvl.name}</option>
-                            {/each}
-                        </select>
-                    </div>
-                    <div>
-                        <label
-                            for="m-grade"
-                            class="block text-xs font-semibold text-[#4c4c4c]"
-                        >
-                            Grado *
-                        </label>
-                        <select
-                            id="m-grade"
-                            value={form.grade_id ? String(form.grade_id) : ''}
-                            onchange={(e) =>
-                                handleGradeSelect(
-                                    (e.currentTarget as HTMLSelectElement).value,
-                                )}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                        >
-                            {#each availableGradesForLevel as g (g.id)}
-                                <option value={String(g.id)}>{g.name}</option>
-                            {/each}
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label
-                            for="m-sec"
-                            class="block text-xs font-semibold text-[#4c4c4c]"
-                        >
-                            Sección *
-                        </label>
-                        <input
-                            id="m-sec"
-                            type="text"
-                            required
-                            bind:value={form.section}
-                            oninput={(e) =>
-                                (form.section =
-                                    e.currentTarget.value.toUpperCase())}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                        />
-                        {#if form.errors.section}
-                            <p class="mt-1 text-xs text-rose-600">
-                                {form.errors.section}
-                            </p>
-                        {/if}
-                    </div>
-                    <div>
-                        <label
-                            for="m-cap"
-                            class="block text-xs font-semibold text-[#4c4c4c]"
-                        >
-                            Aforo
-                        </label>
-                        <input
-                            id="m-cap"
-                            type="number"
-                            min="1"
-                            bind:value={form.capacity}
-                            class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                        />
-                    </div>
-                </div>
-                <div>
-                    <label
-                        for="m-shift"
-                        class="block text-xs font-semibold text-[#4c4c4c]"
-                    >
-                        Turno
-                    </label>
-                    <select
-                        id="m-shift"
-                        bind:value={form.school_shift_id}
-                        class="mt-1 w-full border border-[#ced4da] px-2.5 py-1.5 text-xs focus:border-[#00A09D] focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                    >
-                        <option value={null}>Sin turno</option>
-                        {#each shifts as sh (sh.id)}
-                            <option value={sh.id}>
-                                {sh.name} ({formatTimeShort(
-                                    sh.start_time,
-                                )}–{formatTimeShort(sh.end_time)})
-                            </option>
-                        {/each}
-                    </select>
-                </div>
-                <div class="flex gap-2 border-t border-[#dee2e6] pt-3.5">
-                    <button
-                        type="submit"
-                        disabled={form.processing}
-                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#008784]"
-                    >
-                        Guardar
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => (showModal = false)}
-                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
-                    >
-                        Descartar
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-{/if}
-
-{#if deletingClassroom}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <button
-            type="button"
-            tabindex="-1"
-            aria-label="Cerrar"
-            onclick={() => (deletingClassroom = null)}
-            class="fixed inset-0 bg-black/45"
-        ></button>
-        <div
-            role="dialog"
-            aria-modal="true"
-            class="relative z-10 w-full max-w-md border border-[#dee2e6] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
-        >
-            <div
-                class="flex items-center justify-between border-b border-[#dee2e6] px-5 py-3"
+            <button
+                type="button"
+                aria-label="Cerrar confirmación"
+                disabled={isDeleting}
+                onclick={() => (deletingClassroom = null)}
+                class="rounded-[4px] p-1 text-[#6c757d] hover:bg-[#e9ecef] hover:text-[#212529] dark:hover:bg-neutral-800"
             >
-                <div class="flex items-center gap-2 text-rose-600">
-                    <AlertTriangle class="h-4 w-4" />
-                    <h3 class="text-sm font-bold">Eliminar Aula</h3>
-                </div>
+                <X class="h-4 w-4" />
+            </button>
+        </div>
+        <div class="p-5 text-xs uppercase">
+            <p class="text-[#212529] dark:text-neutral-200">
+                ¿CONFIRMA ELIMINAR
+                <strong>
+                    {(deletingClassroom?.grade ?? '').toUpperCase()} - SECCIÓN "{(
+                        deletingClassroom?.section ?? ''
+                    ).toUpperCase()}"
+                </strong>?
+            </p>
+            <div
+                class="mt-4 flex gap-2 border-t border-[#dee2e6] pt-3.5 dark:border-neutral-800"
+            >
                 <button
                     type="button"
+                    {...{ autofocus: true } as Record<string, boolean>}
+                    disabled={isDeleting}
                     onclick={() => (deletingClassroom = null)}
+                    class="rounded-[4px] border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-semibold uppercase text-[#495057] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
-                    <X class="h-4 w-4 text-[#6c757d]" />
+                    CANCELAR
                 </button>
-            </div>
-            <div class="p-5 text-xs">
-                <p>
-                    ¿Eliminar
-                    <strong>
-                        {deletingClassroom.grade} - Sección {deletingClassroom.section}
-                    </strong>?
-                </p>
-                <div class="mt-4 flex gap-2 border-t border-[#dee2e6] pt-3">
-                    <button
-                        type="button"
-                        disabled={isDeleting}
-                        onclick={confirmDelete}
-                        class="bg-rose-600 px-3.5 py-1.5 text-xs font-semibold uppercase text-white hover:bg-rose-700"
-                    >
-                        {isDeleting ? 'Eliminando...' : 'Aceptar'}
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => (deletingClassroom = null)}
-                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c]"
-                    >
-                        Cancelar
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    disabled={isDeleting}
+                    onclick={confirmDelete}
+                    class="rounded-[4px] bg-rose-600 px-3.5 py-1.5 text-xs font-bold uppercase text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                    {isDeleting ? 'ELIMINANDO...' : 'ELIMINAR SECCIÓN'}
+                </button>
             </div>
         </div>
     </div>
-{/if}
+</dialog>
 
 <style>
+    dialog:modal {
+        overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+        background-color: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(1.5px);
+        overflow: hidden;
+        overscroll-behavior: contain;
+    }
+
     .sr-only-status {
         position: absolute;
         width: 1px;

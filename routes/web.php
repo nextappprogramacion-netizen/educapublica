@@ -141,12 +141,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('school-years/{schoolYear}/archive', [InstitutionalSchoolYearController::class, 'archive'])->name('school-years.archive');
         Route::delete('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'destroy'])->name('school-years.destroy');
 
-        // Estructura Educativa (Vistas independientes: Aulas, Grados, Niveles, Turnos)
+        // Estructura Educativa (Vistas independientes: Aulas, Grados, Niveles, Turnos, Tutores, Aforos, Período Lectivo)
         Route::redirect('structure', '/institutional/structure/classrooms');
         Route::get('structure/classrooms', [AcademicStructureController::class, 'classrooms'])->name('structure.classrooms');
+        Route::get('structure/classrooms/create', [AcademicStructureController::class, 'createClassroom'])->name('structure.classrooms.create');
+        Route::get('structure/classrooms/{classroom}/edit', [AcademicStructureController::class, 'editClassroom'])->name('structure.classrooms.edit');
         Route::get('structure/grades', [AcademicStructureController::class, 'grades'])->name('structure.grades');
         Route::get('structure/levels', [AcademicStructureController::class, 'levels'])->name('structure.levels');
         Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])->name('structure.shifts');
+        Route::get('structure/tutors', [AcademicStructureController::class, 'tutors'])->name('structure.tutors');
+        Route::get('structure/capacity', [AcademicStructureController::class, 'capacity'])->name('structure.capacity');
+        Route::get('structure/academic-period', [AcademicStructureController::class, 'academicPeriod'])->name('structure.academic-period');
 
         Route::post('levels', [AcademicStructureController::class, 'storeLevel'])->name('levels.store');
         Route::put('levels/{educationalLevel}', [AcademicStructureController::class, 'updateLevel'])->name('levels.update');
@@ -169,6 +174,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('calendar/events', [SchoolCalendarController::class, 'storeEvent'])->name('calendar.events.store');
         Route::put('calendar/events/{event}', [SchoolCalendarController::class, 'updateEvent'])->name('calendar.events.update');
         Route::delete('calendar/events/{event}', [SchoolCalendarController::class, 'destroyEvent'])->name('calendar.events.destroy');
+
+        // Matrículas, Estudiantes y Docentes
+        Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->name('enrollments.index');
+        Route::get('students', [StudentController::class, 'index'])->name('students.index');
+        Route::get('teachers', [AcademicStructureController::class, 'teachers'])->name('teachers.index');
     });
 });
 

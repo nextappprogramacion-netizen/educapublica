@@ -160,7 +160,7 @@
     }
 </script>
 
-<AppHead title="Estructura Educativa - Nivel Educativo" />
+<AppHead title="Niveles y Grados - Nivel Educativo" />
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950">
     <!-- Odoo 13 Control Panel -->
@@ -172,7 +172,7 @@
         >
             <div class="flex items-center gap-2 text-[17px]">
                 <span class="text-[#777] dark:text-neutral-400">
-                    Estructura Educativa
+                    Niveles y Grados
                 </span>
                 <span class="text-[#adb5bd]">/</span>
                 <h1 class="font-medium text-[#4c4c4c] dark:text-white">
@@ -413,14 +413,21 @@
                     ></textarea>
                 </div>
                 {#if editingLevel}
-                    <label class="flex items-center gap-2 text-xs">
+                    <div class="flex items-center gap-2">
                         <input
+                            id="l-active"
+                            name="is_active"
                             type="checkbox"
                             bind:checked={form.is_active}
                             class="accent-[#00A09D]"
                         />
-                        <span>Activo</span>
-                    </label>
+                        <label
+                            for="l-active"
+                            class="text-xs text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Activo
+                        </label>
+                    </div>
                 {/if}
                 <div class="flex gap-2 border-t border-[#dee2e6] pt-3.5">
                     <button

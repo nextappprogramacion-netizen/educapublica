@@ -5,19 +5,29 @@ namespace App\Modules\InstitutionalManagement\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\InstitutionalManagement\Actions\CreateClassroom;
 use App\Modules\InstitutionalManagement\Actions\CreateGrade;
+use App\Modules\InstitutionalManagement\Enums\ClassroomStatus;
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Requests\StoreGradeRequest;
 use App\Modules\InstitutionalManagement\Services\AcademicStructureService;
+use App\Modules\Students\Enums\EnrollmentStatus;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
+use BackedEnum;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class AcademicStructureController extends Controller
 {
@@ -32,7 +42,72 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('view', Institution::class);
 
-        return Inertia::render('institutional/structure/Classrooms', $this->sharedStructurePayload());
+        return Inertia::render('institutional/structure/Classrooms', [
+            ...$this->sharedStructurePayload(),
+            ...$this->classroomsModalPayload(),
+        ]);
+    }
+
+    /**
+     * Create classroom / section standalone view.
+     */
+    public function createClassroom(Request $request): Response
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $levelId = $request->integer('level_id') ?: null;
+        $gradeId = $request->integer('grade_id') ?: null;
+        $shiftId = $request->integer('shift_id') ?: null;
+        $capacity = $request->integer('capacity') ?: null;
+        $grade = $request->filled('grade') ? mb_strtoupper(trim((string) $request->string('grade')), 'UTF-8') : null;
+        $section = $request->filled('section') ? mb_strtoupper(trim((string) $request->string('section')), 'UTF-8') : null;
+
+        return Inertia::render('institutional/structure/classrooms/Create', [
+            ...$this->sharedStructurePayload(),
+            ...$this->classroomsModalPayload(includeStudents: false),
+            'availableStudents' => $this->availableStudentsForClassroom(),
+            'initialDefaults' => [
+                'level_id' => $levelId,
+                'grade_id' => $gradeId,
+                'grade' => $grade,
+                'shift_id' => $shiftId,
+                'capacity' => $capacity,
+                'section' => $section,
+            ],
+        ]);
+    }
+
+    /**
+     * Edit classroom / section standalone view.
+     */
+    public function editClassroom(Classroom $classroom): Response
+    {
+        Gate::authorize('manageStructure', Institution::class);
+
+        $targetYear = $this->resolveTargetSchoolYear();
+
+        $classroom->load(['educationalLevel', 'gradeModel', 'shift']);
+        $classroom->loadCount([
+            'enrollments as active_enrollments_count' => function ($query) use ($targetYear): void {
+                $query->where('status', 'ACTIVE');
+                if ($targetYear !== null) {
+                    $query->where('school_year_id', $targetYear->id);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            },
+        ]);
+
+        $modalPayload = $this->classroomsModalPayload(classroomId: $classroom->id);
+
+        return Inertia::render('institutional/structure/classrooms/Edit', [
+            ...$this->sharedStructurePayload(),
+            'currentSchoolYear' => $modalPayload['currentSchoolYear'],
+            'institutionTolerances' => $modalPayload['institutionTolerances'],
+            'classroomStudents' => $modalPayload['classroomStudents'][$classroom->id] ?? [],
+            'availableStudents' => $this->availableStudentsForClassroom($classroom->id),
+            'classroom' => $classroom,
+        ]);
     }
 
     /**
@@ -66,6 +141,56 @@ class AcademicStructureController extends Controller
     }
 
     /**
+     * Tutor assignments independent view.
+     */
+    public function tutors(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Tutors', $this->sharedStructurePayload());
+    }
+
+    /**
+     * Capacity and infrastructure independent view.
+     */
+    public function capacity(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/Capacity', $this->sharedStructurePayload());
+    }
+
+    /**
+     * Academic period configuration independent view.
+     */
+    public function academicPeriod(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/structure/AcademicPeriod', $this->sharedStructurePayload());
+    }
+
+    /**
+     * Institutional enrollments independent view.
+     */
+    public function enrollments(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/Enrollments');
+    }
+
+    /**
+     * Institutional teachers independent view.
+     */
+    public function teachers(): Response
+    {
+        Gate::authorize('view', Institution::class);
+
+        return Inertia::render('institutional/Teachers');
+    }
+
+    /**
      * Shared payload for educational structure views.
      *
      * @return array<string, mixed>
@@ -77,7 +202,225 @@ class AcademicStructureController extends Controller
             'levels' => EducationalLevel::active()->orderBy('id')->get(),
             'grades' => Grade::with('level')->active()->orderBy('display_order')->get(),
             'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
+            'allShifts' => SchoolShift::orderBy('start_time')->get(),
+            'canManage' => request()->user()?->can('manageStructure', Institution::class) ?? false,
         ];
+    }
+
+    protected function resolveTargetSchoolYear(): ?SchoolYear
+    {
+        return SchoolYear::where('is_current', true)->first()
+            ?? SchoolYear::where('is_active', true)->first()
+            ?? SchoolYear::where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->first();
+    }
+
+    /**
+     * Additional context for the classrooms create/edit views.
+     *
+     * @return array<string, mixed>
+     */
+    protected function classroomsModalPayload(bool $includeStudents = true, ?int $classroomId = null): array
+    {
+        $targetYear = $this->resolveTargetSchoolYear();
+
+        /** @var array<int, list<array{id: int, enrollment_id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, age: int|null, status: string, enrolled_at: string|null}>> $classroomStudents */
+        $classroomStudents = [];
+
+        if ($includeStudents && $targetYear !== null) {
+            $enrollments = StudentEnrollment::query()
+                ->with(['student:id,code,document_type,document_number,first_name,last_name,photo_path,birth_date,status'])
+                ->where('school_year_id', $targetYear->id)
+                ->where('status', 'ACTIVE')
+                ->when($classroomId !== null, fn ($q) => $q->where('classroom_id', $classroomId))
+                ->get();
+
+            foreach ($enrollments as $enrollment) {
+                if ($enrollment->student === null) {
+                    continue;
+                }
+
+                $classroomStudents[$enrollment->classroom_id][] = [
+                    'id' => $enrollment->student->id,
+                    'enrollment_id' => $enrollment->id,
+                    'code' => mb_strtoupper((string) $enrollment->student->code, 'UTF-8'),
+                    'document_number' => $enrollment->student->document_number
+                        ? mb_strtoupper((string) $enrollment->student->document_number, 'UTF-8')
+                        : null,
+                    'first_name' => mb_strtoupper((string) $enrollment->student->first_name, 'UTF-8'),
+                    'last_name' => mb_strtoupper((string) $enrollment->student->last_name, 'UTF-8'),
+                    'photo_url' => $enrollment->student->photo_url,
+                    'age' => $enrollment->student->birth_date?->age,
+                    'status' => $enrollment->status instanceof BackedEnum
+                        ? (string) $enrollment->status->value
+                        : (string) $enrollment->status,
+                    'enrolled_at' => $enrollment->enrolled_at?->format('Y-m-d'),
+                ];
+            }
+
+            foreach ($classroomStudents as $cid => $list) {
+                usort($list, fn (array $a, array $b): int => strcasecmp(
+                    "{$a['last_name']} {$a['first_name']}",
+                    "{$b['last_name']} {$b['first_name']}"
+                ));
+                $classroomStudents[$cid] = $list;
+            }
+        }
+
+        $institution = Institution::current();
+
+        return [
+            'currentSchoolYear' => $targetYear ? [
+                'id' => $targetYear->id,
+                'name' => mb_strtoupper((string) $targetYear->name, 'UTF-8'),
+                'status' => $targetYear->status instanceof BackedEnum
+                    ? (string) $targetYear->status->value
+                    : (string) $targetYear->status,
+            ] : null,
+            'institutionTolerances' => [
+                'entry_tolerance_minutes' => $institution?->entry_tolerance_minutes ?? 10,
+                'early_exit_tolerance_minutes' => $institution?->early_exit_tolerance_minutes ?? 15,
+            ],
+            'classroomStudents' => $classroomStudents,
+        ];
+    }
+
+    /**
+     * Active students eligible to be added to a classroom for the current school year.
+     *
+     * @return list<array{id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, age: int|null, current_classroom_id: int|null, current_classroom_label: string|null}>
+     */
+    protected function availableStudentsForClassroom(?int $classroomId = null): array
+    {
+        $targetYear = $this->resolveTargetSchoolYear();
+
+        $activeEnrollmentsByStudent = collect();
+
+        if ($targetYear !== null) {
+            $activeEnrollmentsByStudent = StudentEnrollment::query()
+                ->with(['classroom:id,grade,section,educational_level_id', 'classroom.educationalLevel:id,name'])
+                ->where('school_year_id', $targetYear->id)
+                ->where('status', EnrollmentStatus::Active->value)
+                ->get()
+                ->keyBy('student_id');
+        }
+
+        return Student::query()
+            ->select(['id', 'code', 'document_number', 'first_name', 'last_name', 'photo_path', 'birth_date', 'status'])
+            ->where('status', StudentStatus::Active->value)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get()
+            ->map(function (Student $student) use ($activeEnrollmentsByStudent, $classroomId): array {
+                /** @var StudentEnrollment|null $enrollment */
+                $enrollment = $activeEnrollmentsByStudent->get($student->id);
+                $enrolledClassroom = $enrollment?->classroom;
+
+                $currentClassroomLabel = null;
+                if ($enrolledClassroom !== null && $enrolledClassroom->id !== $classroomId) {
+                    $levelName = $enrolledClassroom->educationalLevel?->name;
+                    $parts = array_filter([
+                        $levelName ? mb_strtoupper((string) $levelName, 'UTF-8') : null,
+                        mb_strtoupper(trim("{$enrolledClassroom->grade} \"{$enrolledClassroom->section}\""), 'UTF-8'),
+                    ]);
+                    $currentClassroomLabel = implode(' · ', $parts);
+                }
+
+                return [
+                    'id' => $student->id,
+                    'code' => mb_strtoupper((string) $student->code, 'UTF-8'),
+                    'document_number' => $student->document_number
+                        ? mb_strtoupper((string) $student->document_number, 'UTF-8')
+                        : null,
+                    'first_name' => mb_strtoupper((string) $student->first_name, 'UTF-8'),
+                    'last_name' => mb_strtoupper((string) $student->last_name, 'UTF-8'),
+                    'photo_url' => $student->photo_url,
+                    'age' => $student->birth_date?->age,
+                    'current_classroom_id' => $enrolledClassroom?->id,
+                    'current_classroom_label' => $currentClassroomLabel,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Synchronize active student enrollments for a classroom in the current school year.
+     *
+     * @param  list<int>  $studentIds
+     */
+    protected function syncClassroomEnrollments(Classroom $classroom, array $studentIds, bool $isUpdate): void
+    {
+        $uniqueIds = array_values(array_unique(array_map('intval', $studentIds)));
+
+        if ($classroom->capacity !== null && count($uniqueIds) > $classroom->capacity) {
+            throw new InvalidArgumentException(
+                'La cantidad de estudiantes seleccionados ('.count($uniqueIds).") supera el aforo normativo de la sección ({$classroom->capacity})."
+            );
+        }
+
+        $targetYear = $this->resolveTargetSchoolYear();
+        if ($targetYear === null) {
+            if ($uniqueIds !== []) {
+                throw new InvalidArgumentException('No existe un período lectivo activo para matricular estudiantes.');
+            }
+
+            return;
+        }
+
+        DB::transaction(function () use ($classroom, $targetYear, $uniqueIds, $isUpdate): void {
+            $today = now()->toDateString();
+
+            if ($isUpdate) {
+                StudentEnrollment::query()
+                    ->where('classroom_id', $classroom->id)
+                    ->where('school_year_id', $targetYear->id)
+                    ->where('status', EnrollmentStatus::Active->value)
+                    ->when($uniqueIds !== [], fn ($q) => $q->whereNotIn('student_id', $uniqueIds))
+                    ->update([
+                        'status' => EnrollmentStatus::Withdrawn->value,
+                        'withdrawn_at' => $today,
+                    ]);
+            }
+
+            if ($uniqueIds === []) {
+                return;
+            }
+
+            $existingInThisClassroom = StudentEnrollment::query()
+                ->where('classroom_id', $classroom->id)
+                ->where('school_year_id', $targetYear->id)
+                ->where('status', EnrollmentStatus::Active->value)
+                ->whereIn('student_id', $uniqueIds)
+                ->pluck('student_id')
+                ->all();
+
+            $toAssign = array_values(array_diff($uniqueIds, $existingInThisClassroom));
+
+            if ($toAssign === []) {
+                return;
+            }
+
+            // Close any active enrollment in another classroom for the same school year before reassigning
+            StudentEnrollment::query()
+                ->whereIn('student_id', $toAssign)
+                ->where('school_year_id', $targetYear->id)
+                ->where('status', EnrollmentStatus::Active->value)
+                ->where('classroom_id', '!=', $classroom->id)
+                ->update([
+                    'status' => EnrollmentStatus::Transferred->value,
+                    'withdrawn_at' => $today,
+                ]);
+
+            foreach ($toAssign as $studentId) {
+                StudentEnrollment::create([
+                    'student_id' => $studentId,
+                    'classroom_id' => $classroom->id,
+                    'school_year_id' => $targetYear->id,
+                    'status' => EnrollmentStatus::Active->value,
+                    'enrolled_at' => $today,
+                ]);
+            }
+        });
     }
 
     /**
@@ -121,7 +464,7 @@ class AcademicStructureController extends Controller
             $this->service->updateLevel($educationalLevel, $validated, $request->user());
 
             return back()->with('success', 'Nivel educativo actualizado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -137,7 +480,7 @@ class AcademicStructureController extends Controller
             $this->service->deleteLevel($educationalLevel, request()->user());
 
             return back()->with('success', 'Nivel educativo eliminado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -164,16 +507,25 @@ class AcademicStructureController extends Controller
         $this->uppercaseRequestFields($request, ['name']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('grades', 'name')
+                    ->where('educational_level_id', $grade->educational_level_id)
+                    ->ignore($grade->id),
+            ],
             'display_order' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'name.unique' => 'Ya existe un grado con ese nombre dentro del mismo nivel educativo.',
         ]);
 
         try {
             $this->service->updateGrade($grade, $validated, $request->user());
 
             return back()->with('success', 'Grado académico actualizado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -189,7 +541,7 @@ class AcademicStructureController extends Controller
             $this->service->deleteGrade($grade, request()->user());
 
             return back()->with('success', 'Grado eliminado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -201,24 +553,58 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
-        $this->uppercaseRequestFields($request, ['grade', 'section', 'description']);
+        $this->uppercaseRequestFields($request, ['grade', 'section', 'code', 'description', 'tutor', 'co_tutor', 'status']);
 
         $validated = $request->validate([
             'educational_level_id' => ['required', 'exists:educational_levels,id'],
             'grade_id' => ['nullable', 'exists:grades,id'],
             'school_shift_id' => ['nullable', 'exists:school_shifts,id'],
-            'grade' => ['required', 'string', 'max:50'],
+            'grade' => ['required_without:grade_id', 'nullable', 'string', 'max:50'],
             'section' => ['required', 'string', 'max:50'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
+            'code' => ['nullable', 'string', 'max:20'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
             'description' => ['nullable', 'string', 'max:255'],
+            'tutor' => ['nullable', 'string', 'max:150'],
+            'co_tutor' => ['nullable', 'string', 'max:150'],
+            'is_active' => ['nullable', 'boolean'],
+            'status' => ['nullable', Rule::enum(ClassroomStatus::class)],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer', 'exists:students,id'],
         ]);
 
-        try {
-            $action->execute($validated, $request->user());
+        /** @var list<int> $studentIds */
+        $studentIds = $validated['student_ids'] ?? [];
+        unset($validated['student_ids']);
 
-            return back()->with('success', 'Sección o aula registrada correctamente.');
-        } catch (\Throwable $e) {
-            return back()->withErrors(['section' => $e->getMessage()]);
+        try {
+            $classroom = DB::transaction(function () use ($action, $validated, $request, $studentIds): Classroom {
+                $created = $action->execute($validated, $request->user());
+
+                if ($studentIds !== []) {
+                    $this->syncClassroomEnrollments($created, $studentIds, isUpdate: false);
+                }
+
+                return $created;
+            });
+
+            $redirectData = [
+                ...$validated,
+                'educational_level_id' => $classroom->educational_level_id,
+                'grade_id' => $classroom->grade_id,
+                'grade' => $classroom->grade,
+                'school_shift_id' => $classroom->school_shift_id,
+                'capacity' => $classroom->capacity,
+                'section' => $classroom->section,
+            ];
+
+            return $this->classroomSaveRedirect($request, $redirectData, 'Sección o aula registrada correctamente.');
+        } catch (InvalidArgumentException $e) {
+            $message = $e->getMessage();
+            if (str_contains($message, 'código de aula física')) {
+                return back()->withErrors(['code' => $message, 'error' => $message]);
+            }
+
+            return back()->withErrors(['section' => $message, 'error' => $message]);
         }
     }
 
@@ -229,25 +615,107 @@ class AcademicStructureController extends Controller
     {
         Gate::authorize('manageStructure', Institution::class);
 
-        $this->uppercaseRequestFields($request, ['grade', 'section', 'description']);
+        $this->uppercaseRequestFields($request, ['grade', 'section', 'code', 'description', 'tutor', 'co_tutor', 'status']);
 
         $validated = $request->validate([
+            'educational_level_id' => ['sometimes', 'required', 'exists:educational_levels,id'],
             'grade_id' => ['nullable', 'exists:grades,id'],
             'school_shift_id' => ['nullable', 'exists:school_shifts,id'],
             'grade' => ['required', 'string', 'max:50'],
             'section' => ['required', 'string', 'max:50'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
+            'code' => ['nullable', 'string', 'max:20'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
             'description' => ['nullable', 'string', 'max:255'],
+            'tutor' => ['nullable', 'string', 'max:150'],
+            'co_tutor' => ['nullable', 'string', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
+            'status' => ['nullable', Rule::enum(ClassroomStatus::class)],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer', 'exists:students,id'],
         ]);
 
-        try {
-            $this->service->updateClassroom($classroom, $validated, $request->user());
+        $hasStudentIds = $request->has('student_ids');
+        /** @var list<int> $studentIds */
+        $studentIds = $validated['student_ids'] ?? [];
+        unset($validated['student_ids']);
 
-            return back()->with('success', 'Sección o aula actualizada correctamente.');
-        } catch (\Throwable $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+        try {
+            DB::transaction(function () use ($classroom, $validated, $request, $hasStudentIds, $studentIds): void {
+                $this->service->updateClassroom($classroom, $validated, $request->user());
+
+                if ($hasStudentIds) {
+                    $classroom->refresh();
+                    $this->syncClassroomEnrollments($classroom, $studentIds, isUpdate: true);
+                }
+            });
+
+            $redirectData = [
+                'educational_level_id' => $validated['educational_level_id'] ?? $classroom->educational_level_id,
+                ...$validated,
+            ];
+
+            return $this->classroomSaveRedirect(
+                $request,
+                $redirectData,
+                'Sección o aula actualizada correctamente.',
+                allowInlineBack: true,
+            );
+        } catch (InvalidArgumentException $e) {
+            $message = $e->getMessage();
+            if (str_contains($message, 'código de aula física')) {
+                return back()->withErrors(['code' => $message, 'error' => $message]);
+            }
+            if (str_contains($message, 'Ya existe una sección')) {
+                return back()->withErrors(['section' => $message, 'error' => $message]);
+            }
+
+            return back()->withErrors(['error' => $message]);
         }
+    }
+
+    /**
+     * Redirect after creating or updating a classroom.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function classroomSaveRedirect(
+        Request $request,
+        array $data,
+        string $successMessage,
+        bool $allowInlineBack = false,
+    ): RedirectResponse {
+        if ($allowInlineBack && $request->boolean('inline')) {
+            return back()->with('success', $successMessage);
+        }
+
+        if ($request->boolean('save_and_new')) {
+            $nextSection = $this->nextSectionLabel((string) ($data['section'] ?? 'A'));
+
+            return redirect()
+                ->route('institutional.structure.classrooms.create', array_filter([
+                    'level_id' => $data['educational_level_id'] ?? null,
+                    'grade_id' => $data['grade_id'] ?? null,
+                    'grade' => $data['grade'] ?? null,
+                    'shift_id' => $data['school_shift_id'] ?? null,
+                    'capacity' => $data['capacity'] ?? null,
+                    'section' => $nextSection,
+                ], fn (mixed $value): bool => $value !== null && $value !== ''))
+                ->with('success', $successMessage);
+        }
+
+        return redirect()
+            ->route('institutional.structure.classrooms')
+            ->with('success', $successMessage);
+    }
+
+    protected function nextSectionLabel(string $current): string
+    {
+        $trimmed = mb_strtoupper(trim($current), 'UTF-8');
+        if (preg_match('/^[A-Y]$/', $trimmed) === 1) {
+            return chr(ord($trimmed) + 1);
+        }
+
+        return 'A';
     }
 
     /**
@@ -261,7 +729,7 @@ class AcademicStructureController extends Controller
             $this->service->deleteClassroom($classroom, request()->user());
 
             return back()->with('success', 'Sección o aula eliminada correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -313,7 +781,7 @@ class AcademicStructureController extends Controller
             $this->service->updateShift($schoolShift, $validated, $request->user());
 
             return back()->with('success', 'Turno escolar actualizado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -329,7 +797,7 @@ class AcademicStructureController extends Controller
             $this->service->deleteShift($schoolShift, request()->user());
 
             return back()->with('success', 'Turno escolar eliminado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }

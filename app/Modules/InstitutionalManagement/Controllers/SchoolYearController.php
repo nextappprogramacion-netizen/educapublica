@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class SchoolYearController extends Controller
 {
@@ -67,7 +68,7 @@ class SchoolYearController extends Controller
             $this->service->updateYear($schoolYear, $request->validated(), $request->user());
 
             return back()->with('success', 'Año escolar actualizado exitosamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -94,7 +95,7 @@ class SchoolYearController extends Controller
             $action->execute($schoolYear, $request->user(), $reason);
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido activado como año vigente.");
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -114,7 +115,7 @@ class SchoolYearController extends Controller
             $this->service->closeYear($schoolYear, $request->user(), $reason);
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido cerrado.");
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -130,7 +131,7 @@ class SchoolYearController extends Controller
             $this->service->archiveYear($schoolYear, $request->user());
 
             return back()->with('success', "El año escolar {$schoolYear->name} ha sido archivado.");
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -148,7 +149,7 @@ class SchoolYearController extends Controller
             $this->service->deleteYear($schoolYear, $request->user());
 
             return back()->with('success', "El año escolar {$yearName} ha sido eliminado correctamente.");
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }

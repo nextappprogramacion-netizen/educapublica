@@ -92,6 +92,11 @@ class SchoolYearService
 
             $year->update($data);
 
+            $activeCalendar = $year->calendar()->first();
+            if ($activeCalendar) {
+                $this->calendarService->seedPeruNationalHolidaysForCalendar($activeCalendar, $user);
+            }
+
             $this->auditService->log(
                 action: 'UPDATE_SCHOOL_YEAR',
                 auditable: $year,
@@ -112,7 +117,7 @@ class SchoolYearService
     public function activateYear(SchoolYear $year, ?User $user = null, ?string $reason = null): SchoolYear
     {
         return DB::transaction(function () use ($year, $user, $reason) {
-            if ($year->status === SchoolYearStatus::CLOSED || $year->status === SchoolYearStatus::ARCHIVED) {
+            if ($year->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException("No se puede activar un año escolar en estado {$year->status->label()}.");
             }
 

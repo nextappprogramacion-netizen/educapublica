@@ -22,6 +22,20 @@ class SchoolCalendarService
     ) {}
 
     /**
+     * Resolve the non-draft SchoolYear containing a Lima date (preferring current/active).
+     */
+    protected function resolveYearForDate(string $dateString): ?SchoolYear
+    {
+        return SchoolYear::query()
+            ->where('status', '!=', SchoolYearStatus::DRAFT->value)
+            ->whereDate('starts_at', '<=', $dateString)
+            ->whereDate('ends_at', '>=', $dateString)
+            ->orderByDesc('is_current')
+            ->orderByDesc('is_active')
+            ->first();
+    }
+
+    /**
      * Determine whether a given calendar date is an official school/academic day.
      * Checks weekends, school year bounds, and events that affect attendance.
      */
@@ -35,22 +49,9 @@ class SchoolCalendarService
         }
 
         $dateString = $limaDate->toDateString();
-
-        // Resolve the SchoolYear containing the target date, falling back to current/active year
-        $targetYear = SchoolYear::query()
-            ->whereDate('starts_at', '<=', $dateString)
-            ->whereDate('ends_at', '>=', $dateString)
-            ->orderByDesc('is_current')
-            ->orderByDesc('is_active')
-            ->first()
-            ?? SchoolYear::where('is_current', true)->first()
-            ?? SchoolYear::where('is_active', true)->first();
+        $targetYear = $this->resolveYearForDate($dateString);
 
         if (! $targetYear) {
-            return false;
-        }
-
-        if ($dateString < $targetYear->starts_at->toDateString() || $dateString > $targetYear->ends_at->toDateString()) {
             return false;
         }
 
@@ -63,36 +64,40 @@ class SchoolCalendarService
     }
 
     /**
-     * Get all active calendar events for a specific date within the current school year.
+     * Get all active calendar events for a specific date within its corresponding non-draft school year.
      *
      * @return Collection<int, SchoolCalendarEvent>
      */
     public function getEventsForDate(CarbonInterface $date): Collection
     {
         $dateString = Carbon::parse($date)->setTimezone('America/Lima')->toDateString();
+        $targetYear = $this->resolveYearForDate($dateString);
+
+        if (! $targetYear) {
+            return new Collection;
+        }
 
         return SchoolCalendarEvent::with('calendar.schoolYear')
             ->active()
-            ->whereHas('calendar', function ($q) {
-                $q->where('status', 'ACTIVE')
-                    ->whereHas('schoolYear', fn ($sq) => $sq->where('is_current', true));
-            })
+            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
             ->onDate($dateString)
             ->get();
     }
 
     /**
-     * Check if a given date has active events affecting student attendance in the current school year.
+     * Check if a given date has active events affecting student attendance in its non-draft school year.
      */
     public function isAttendanceAffected(CarbonInterface $date): bool
     {
         $dateString = Carbon::parse($date)->setTimezone('America/Lima')->toDateString();
+        $targetYear = $this->resolveYearForDate($dateString);
+
+        if (! $targetYear) {
+            return false;
+        }
 
         return SchoolCalendarEvent::active()
-            ->whereHas('calendar', function ($q) {
-                $q->where('status', 'ACTIVE')
-                    ->whereHas('schoolYear', fn ($sq) => $sq->where('is_current', true));
-            })
+            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
             ->onDate($dateString)
             ->where('affects_attendance', true)
             ->exists();
@@ -160,6 +165,12 @@ class SchoolCalendarService
                 $data['affects_attendance'] = $type?->defaultAffectsAttendance() ?? false;
             }
 
+            if (($data['is_all_day'] ?? true) === true) {
+                $data['is_all_day'] = true;
+                $data['start_time'] = null;
+                $data['end_time'] = null;
+            }
+
             $data['created_by'] = $user?->id;
             $data['status'] = $data['status'] ?? 'ACTIVE';
 
@@ -191,8 +202,16 @@ class SchoolCalendarService
                 throw new InvalidArgumentException('No se pueden modificar eventos en el calendario de un año escolar archivado.');
             }
 
-            if (isset($data['start_date'], $data['end_date']) && $data['end_date'] < $data['start_date']) {
+            $effectiveStart = (string) ($data['start_date'] ?? $event->start_date->toDateString());
+            $effectiveEnd = (string) ($data['end_date'] ?? $event->end_date->toDateString());
+
+            if ($effectiveEnd < $effectiveStart) {
                 throw new InvalidArgumentException('La fecha final no puede ser anterior a la fecha de inicio.');
+            }
+
+            if (array_key_exists('is_all_day', $data) && (bool) $data['is_all_day'] === true) {
+                $data['start_time'] = null;
+                $data['end_time'] = null;
             }
 
             $oldValues = $event->toArray();

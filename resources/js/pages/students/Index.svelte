@@ -48,6 +48,7 @@
     const flash = $derived(
         page.props.flash as { success?: string; error?: string } | undefined,
     );
+    const currentIndexUrl = $derived(page.url.split('?')[0]);
 
     let viewMode = $state<'list' | 'kanban'>('list');
     let tableContainerEl = $state<HTMLDivElement | null>(null);
@@ -81,7 +82,7 @@
 
         dynamicPerPage = optimal;
         router.get(
-            studentsRoutes.index(),
+            currentIndexUrl,
             {
                 search: search.trim() || undefined,
                 educational_level_id: selectedLevelId || undefined,
@@ -202,7 +203,7 @@
 
     function applyFilters() {
         router.get(
-            studentsRoutes.index(),
+            currentIndexUrl,
             {
                 search: search.trim() || undefined,
                 educational_level_id: selectedLevelId || undefined,
@@ -230,7 +231,7 @@
             : '';
         selectedStatus = '';
         router.get(
-            studentsRoutes.index(),
+            currentIndexUrl,
             {
                 per_page: dynamicPerPage || undefined,
             },

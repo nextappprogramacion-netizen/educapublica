@@ -79,6 +79,31 @@ export interface SchoolShift {
     is_active: boolean;
 }
 
+export interface ClassroomEnrolledStudent {
+    id: number;
+    enrollment_id: number;
+    code: string;
+    document_number?: string | null;
+    first_name: string;
+    last_name: string;
+    photo_url?: string | null;
+    age?: number | null;
+    status: string;
+    enrolled_at?: string | null;
+}
+
+export interface AvailableClassroomStudent {
+    id: number;
+    code: string;
+    document_number?: string | null;
+    first_name: string;
+    last_name: string;
+    photo_url?: string | null;
+    age?: number | null;
+    current_classroom_id?: number | null;
+    current_classroom_label?: string | null;
+}
+
 export interface Classroom {
     id: number;
     educational_level_id: number;
@@ -88,8 +113,12 @@ export interface Classroom {
     section: string;
     code?: string | null;
     capacity?: number | null;
+    active_enrollments_count?: number;
     description?: string | null;
+    tutor?: string | null;
+    co_tutor?: string | null;
     is_active: boolean;
+    status?: 'ACTIVE' | 'ENROLLING' | 'CLOSED';
     full_name?: string;
     educational_level?: EducationalLevel;
     grade_model?: Grade;

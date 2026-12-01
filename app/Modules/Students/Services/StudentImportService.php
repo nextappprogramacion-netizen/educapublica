@@ -3,13 +3,16 @@
 namespace App\Modules\Students\Services;
 
 use App\Models\User;
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Actions\AssignStudentClassroom;
 use App\Modules\Students\Actions\CreateStudent;
+use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentImportBatch;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -106,9 +109,9 @@ class StudentImportService
                     if (! empty($row['classroom_id']) && ! empty($row['school_year_id'])) {
                         $this->assignStudentClassroomAction->execute(
                             $student,
-                            $row['classroom_id'],
-                            $row['school_year_id'],
-                            Carbon::today()->toDateString()
+                            (int) $row['classroom_id'],
+                            (int) $row['school_year_id'],
+                            null
                         );
                     }
 
@@ -164,9 +167,23 @@ class StudentImportService
         }, $rawRows[0]);
 
         $levels = EducationalLevel::all();
-        $classrooms = Classroom::with('educationalLevel')->get();
+        $classrooms = Classroom::with(['educationalLevel', 'shift'])->get();
         $schoolYears = SchoolYear::all();
-        $activeYear = SchoolYear::active()->first();
+        $activeYear = SchoolYear::where('is_current', true)->first()
+            ?? SchoolYear::active()->first();
+
+        /** @var array<string, int> $occupiedSeatsMap */
+        $occupiedSeatsMap = [];
+        $enrollmentCounts = StudentEnrollment::query()
+            ->where('status', EnrollmentStatus::Active->value)
+            ->selectRaw('classroom_id, school_year_id, COUNT(*) as total')
+            ->groupBy('classroom_id', 'school_year_id')
+            ->get();
+        foreach ($enrollmentCounts as $ec) {
+            $occupiedSeatsMap["{$ec->classroom_id}:{$ec->school_year_id}"] = (int) $ec->total;
+        }
+
+        $utf8Eq = static fn (?string $a, ?string $b): bool => mb_strtoupper(trim((string) $a), 'UTF-8') === mb_strtoupper(trim((string) $b), 'UTF-8');
 
         $existingCodes = Student::withTrashed()->pluck('code')->all();
         $existingCodesMap = array_fill_keys(array_map('strtoupper', $existingCodes), true);
@@ -256,53 +273,78 @@ class StudentImportService
                 }
             }
 
-            // 5. Nivel, Grado, Sección
+            // 5. Nivel, Grado, Sección y Turno
+            $matchedClassroom = null;
             $matchedClassroomId = null;
             $levelInput = $rowData['nivel'] ?? null;
             $gradeInput = $rowData['grado'] ?? null;
             $sectionInput = $rowData['seccion'] ?? null;
+            $shiftInput = $rowData['turno'] ?? $rowData['turno_escolar'] ?? null;
 
             if ($levelInput || $gradeInput || $sectionInput) {
                 $matchedLevel = null;
                 if ($levelInput) {
-                    $matchedLevel = $levels->first(function ($l) use ($levelInput) {
-                        return strcasecmp($l->name, $levelInput) === 0 || strcasecmp($l->code, $levelInput) === 0;
-                    });
+                    $matchedLevel = $levels->first(fn ($l) => $utf8Eq($l->name, $levelInput) || $utf8Eq($l->code, $levelInput));
                 }
 
                 if (! $matchedLevel && $levelInput) {
                     $rowErrors[] = "El nivel educativo '{$levelInput}' no existe.";
                 } else {
-                    $matchedClassroom = $classrooms->first(function ($c) use ($matchedLevel, $gradeInput, $sectionInput) {
+                    $matchingAll = $classrooms->filter(function ($c) use ($matchedLevel, $gradeInput, $sectionInput, $shiftInput, $utf8Eq) {
                         $levelMatch = $matchedLevel ? $c->educational_level_id === $matchedLevel->id : true;
-                        $gradeMatch = $gradeInput ? strcasecmp(trim($c->grade), trim($gradeInput)) === 0 : true;
-                        $sectionMatch = $sectionInput ? strcasecmp(trim($c->section), trim($sectionInput)) === 0 : true;
+                        $gradeMatch = $gradeInput ? $utf8Eq($c->grade, $gradeInput) : true;
+                        $sectionMatch = $sectionInput ? $utf8Eq($c->section, $sectionInput) : true;
+                        $shiftMatch = $shiftInput
+                            ? ($c->shift !== null && ($utf8Eq($c->shift->name, $shiftInput) || $utf8Eq($c->shift->code, $shiftInput)))
+                            : true;
 
-                        return $levelMatch && $gradeMatch && $sectionMatch;
-                    });
+                        return $levelMatch && $gradeMatch && $sectionMatch && $shiftMatch;
+                    })->values();
 
-                    if (! $matchedClassroom) {
-                        $rowErrors[] = "No se encontró el aula para nivel '{$levelInput}', grado '{$gradeInput}' y sección '{$sectionInput}'.";
-                    } else {
+                    $activeCandidates = $matchingAll->filter(fn ($c) => (bool) $c->is_active)->values();
+
+                    if ($activeCandidates->count() > 1) {
+                        $rowErrors[] = "Existen múltiples turnos activos para nivel '{$levelInput}', grado '{$gradeInput}' y sección '{$sectionInput}'. Indique la columna 'turno'.";
+                    } elseif ($activeCandidates->count() === 1) {
+                        $matchedClassroom = $activeCandidates->first();
                         $matchedClassroomId = $matchedClassroom->id;
+                    } elseif ($matchingAll->isNotEmpty()) {
+                        $rowErrors[] = "La sección '{$sectionInput}' ({$gradeInput}) se encuentra inactiva o clausurada.";
+                    } else {
+                        $rowErrors[] = "No se encontró el aula para nivel '{$levelInput}', grado '{$gradeInput}' y sección '{$sectionInput}'"
+                            .($shiftInput ? " en el turno '{$shiftInput}'." : '.');
                     }
                 }
             }
 
-            // 6. Año Escolar
+            // 6. Año Escolar y Aforo disponible
+            $matchedYear = null;
             $matchedYearId = null;
             $yearInput = $rowData['anio_escolar'] ?? null;
             if ($yearInput) {
-                $matchedYear = $schoolYears->first(function ($y) use ($yearInput) {
-                    return strcasecmp($y->name, $yearInput) === 0;
-                });
+                $matchedYear = $schoolYears->first(fn ($y) => $utf8Eq($y->name, $yearInput));
                 if (! $matchedYear) {
                     $rowErrors[] = "El año escolar '{$yearInput}' no existe.";
                 } else {
                     $matchedYearId = $matchedYear->id;
                 }
             } else {
+                $matchedYear = $activeYear;
                 $matchedYearId = $activeYear?->id;
+            }
+
+            if ($matchedClassroom && $matchedYear) {
+                if ($matchedYear->status === SchoolYearStatus::CLOSED || $matchedYear->status === SchoolYearStatus::ARCHIVED) {
+                    $rowErrors[] = "El año escolar '{$matchedYear->name}' está cerrado o archivado y no admite matrículas.";
+                } elseif (count($rowErrors) === 0 && $matchedClassroom->capacity !== null && $matchedClassroom->capacity > 0) {
+                    $seatKey = "{$matchedClassroom->id}:{$matchedYear->id}";
+                    $currentSeats = $occupiedSeatsMap[$seatKey] ?? 0;
+                    if ($currentSeats >= $matchedClassroom->capacity) {
+                        $rowErrors[] = "El aula '{$matchedClassroom->full_name}' alcanzó su aforo máximo ({$matchedClassroom->capacity} cupos).";
+                    } else {
+                        $occupiedSeatsMap[$seatKey] = $currentSeats + 1;
+                    }
+                }
             }
 
             $formattedRow = [

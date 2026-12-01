@@ -32,7 +32,12 @@ class StoreGradeRequest extends FormRequest
     {
         return [
             'educational_level_id' => ['required', 'exists:educational_levels,id'],
-            'name' => ['required', 'string', 'max:100'],
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('grades', 'name')->where('educational_level_id', $this->educational_level_id),
+            ],
             'code' => [
                 'required',
                 'string',
@@ -52,6 +57,7 @@ class StoreGradeRequest extends FormRequest
         return [
             'educational_level_id.required' => 'El nivel educativo es obligatorio.',
             'name.required' => 'El nombre del grado es obligatorio.',
+            'name.unique' => 'Ya existe un grado con ese nombre dentro del mismo nivel educativo.',
             'code.required' => 'El código del grado es obligatorio.',
             'code.unique' => 'Ya existe un grado con ese código dentro del mismo nivel educativo.',
         ];

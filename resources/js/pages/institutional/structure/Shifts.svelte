@@ -25,10 +25,14 @@
     let {
         hierarchy = [],
         shifts = [],
+        allShifts = [],
     }: {
         hierarchy: EducationalLevel[];
         shifts: SchoolShift[];
+        allShifts?: SchoolShift[];
     } = $props();
+
+    const shiftCatalog = $derived(allShifts.length > 0 ? allShifts : shifts);
 
     let searchQuery = $state<string>('');
     let dismissedError = $state<string | null>(null);
@@ -54,6 +58,7 @@
         custom_tolerance_minutes: null as number | null,
         custom_early_exit_tolerance_minutes: null as number | null,
         description: '',
+        is_active: true,
     });
 
     function formatTimeShort(time?: string | null): string {
@@ -74,8 +79,8 @@
 
     const filteredShifts = $derived.by(() => {
         const q = searchQuery.trim().toLowerCase();
-        if (!q) return shifts;
-        return shifts.filter(
+        if (!q) return shiftCatalog;
+        return shiftCatalog.filter(
             (s) =>
                 s.name.toLowerCase().includes(q) ||
                 s.code.toLowerCase().includes(q) ||
@@ -93,6 +98,7 @@
         form.custom_tolerance_minutes = null;
         form.custom_early_exit_tolerance_minutes = null;
         form.description = '';
+        form.is_active = true;
         showModal = true;
     }
 
@@ -107,6 +113,7 @@
         form.custom_early_exit_tolerance_minutes =
             shift.custom_early_exit_tolerance_minutes ?? null;
         form.description = (shift.description ?? '').toUpperCase();
+        form.is_active = shift.is_active !== false;
         showModal = true;
     }
 
@@ -177,7 +184,7 @@
     }
 </script>
 
-<AppHead title="Estructura Educativa - Turnos" />
+<AppHead title="Niveles y Grados - Turnos" />
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f9fa] dark:bg-neutral-950">
     <!-- Odoo 13 Control Panel -->
@@ -189,7 +196,7 @@
         >
             <div class="flex items-center gap-2 text-[17px]">
                 <span class="text-[#777] dark:text-neutral-400">
-                    Estructura Educativa
+                    Niveles y Grados
                 </span>
                 <span class="text-[#adb5bd]">/</span>
                 <h1 class="font-medium text-[#4c4c4c] dark:text-white">
@@ -272,7 +279,14 @@
                             <td
                                 class="px-4 py-2.5 font-semibold text-[#212529] dark:text-white"
                             >
-                                {shift.name}
+                                <span>{shift.name}</span>
+                                {#if shift.is_active === false}
+                                    <span
+                                        class="ml-1.5 border border-[#ced4da] bg-[#e9ecef] px-1.5 py-0.5 text-[10px] font-semibold text-[#6c757d]"
+                                    >
+                                        Inactivo
+                                    </span>
+                                {/if}
                             </td>
                             <td
                                 class="px-4 py-2.5 font-mono text-xs text-[#6c757d]"
@@ -492,6 +506,23 @@
                         />
                     </div>
                 </div>
+                {#if editingShift}
+                    <div class="flex items-center gap-2">
+                        <input
+                            id="s-active"
+                            name="is_active"
+                            type="checkbox"
+                            bind:checked={form.is_active}
+                            class="accent-[#00A09D]"
+                        />
+                        <label
+                            for="s-active"
+                            class="text-xs text-[#4c4c4c] dark:text-neutral-300"
+                        >
+                            Activo
+                        </label>
+                    </div>
+                {/if}
                 <div class="flex gap-2 border-t border-[#dee2e6] pt-3.5">
                     <button
                         type="submit"

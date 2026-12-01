@@ -52,13 +52,19 @@ class InstitutionService
                 'modular_code',
                 'local_code',
                 'ruc',
+                'country',
+                'department',
+                'province',
+                'district',
                 'address',
+                'reference',
                 'phone',
                 'email',
                 'website',
                 'entry_tolerance_minutes',
                 'early_exit_tolerance_minutes',
                 'unclosed_departure_policy',
+                'logo_path',
             ]);
 
             $oldLogoPath = $institution->logo_path;

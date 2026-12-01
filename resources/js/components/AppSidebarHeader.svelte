@@ -1,7 +1,9 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
     import BookOpen from '@lucide/svelte/icons/book-open';
+    import Building2 from '@lucide/svelte/icons/building-2';
     import Calendar from '@lucide/svelte/icons/calendar';
+    import CalendarCog from '@lucide/svelte/icons/calendar-cog';
     import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Clock from '@lucide/svelte/icons/clock';
@@ -10,11 +12,13 @@
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Layers from '@lucide/svelte/icons/layers';
     import Settings from '@lucide/svelte/icons/settings';
+    import UserCheck from '@lucide/svelte/icons/user-check';
     import Breadcrumbs from '@/components/Breadcrumbs.svelte';
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
+        DropdownMenuSeparator,
         DropdownMenuTrigger,
     } from '@/components/ui/dropdown-menu';
     import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -46,6 +50,9 @@
     const isInstStructureActive = $derived(currentPath.startsWith('/institutional/structure'));
     const isInstSchoolYearsActive = $derived(currentPath.startsWith('/institutional/school-years'));
     const isInstCalendarActive = $derived(currentPath.startsWith('/institutional/calendar'));
+    const isInstEnrollmentsActive = $derived(currentPath.startsWith('/institutional/enrollments'));
+    const isInstStudentsActive = $derived(currentPath.startsWith('/institutional/students'));
+    const isInstTeachersActive = $derived(currentPath.startsWith('/institutional/teachers'));
     const isInstSettingsActive = $derived(currentPath.startsWith('/institutional/settings'));
 
     const isQrModule = $derived(currentPath.startsWith('/qr-identification'));
@@ -95,14 +102,14 @@
     const structureMenuItems = [
         {
             key: 'classrooms',
-            title: 'Aulas',
+            title: 'Secciones & Aulas',
             description: 'Secciones, capacidad y asignación de turnos',
             href: toUrl(institutional.structure.classrooms()),
             icon: DoorOpen,
         },
         {
             key: 'grades',
-            title: 'Grados',
+            title: 'Grados Curriculares',
             description: 'Catálogo y orden de grados académicos',
             href: toUrl(institutional.structure.grades()),
             icon: BookOpen,
@@ -121,7 +128,67 @@
             href: toUrl(institutional.structure.shifts()),
             icon: Clock,
         },
+        {
+            key: 'tutors',
+            title: 'Asignaciones de Tutores',
+            description: 'Tutores responsables por aula y sección',
+            href: toUrl(institutional.structure.tutors()),
+            icon: UserCheck,
+        },
+        {
+            key: 'capacity',
+            title: 'Aforos y Capacidad de Infraestructura',
+            description: 'Capacidad normativa y aforo de aulas',
+            href: toUrl(institutional.structure.capacity()),
+            icon: Building2,
+        },
+        {
+            key: 'academicPeriod',
+            title: 'Configuración de Período Lectivo',
+            description: 'Parámetros y vigencia del período lectivo',
+            href: toUrl(institutional.structure.academicPeriod()),
+            icon: CalendarCog,
+        },
     ];
+
+    const institutionalNavItems = $derived([
+        {
+            key: 'schoolYears',
+            title: 'Años Escolares',
+            href: toUrl(institutional.schoolYears.index()),
+            active: isInstSchoolYearsActive,
+        },
+        {
+            key: 'calendar',
+            title: 'Calendario',
+            href: toUrl(institutional.calendar.index()),
+            active: isInstCalendarActive,
+        },
+        {
+            key: 'enrollments',
+            title: 'Matrículas',
+            href: toUrl(institutional.enrollments.index()),
+            active: isInstEnrollmentsActive,
+        },
+        {
+            key: 'students',
+            title: 'Estudiantes',
+            href: toUrl(institutional.students.index()),
+            active: isInstStudentsActive,
+        },
+        {
+            key: 'teachers',
+            title: 'Docentes',
+            href: toUrl(institutional.teachers.index()),
+            active: isInstTeachersActive,
+        },
+        {
+            key: 'settings',
+            title: 'Configuración',
+            href: toUrl(institutional.settings.edit()),
+            active: isInstSettingsActive,
+        },
+    ]);
 </script>
 
 {#if isInstitutionalModule}
@@ -158,7 +225,7 @@
                                     ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
                                     : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
                             >
-                                <span>Estructura Educativa</span>
+                                <span>Niveles y Grados</span>
                                 <ChevronDown
                                     class="size-3.5 shrink-0 transition-transform duration-150 {structureMenuOpen
                                         ? 'rotate-180'
@@ -174,12 +241,15 @@
                     <DropdownMenuContent
                         align="start"
                         sideOffset={0}
-                        class="w-60 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                        class="w-80 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                     >
                         <div class="flex flex-col">
                             {#each structureMenuItems as item (item.key)}
                                 {@const isItemActive =
                                     currentPath === item.href}
+                                {#if item.key === 'shifts' || item.key === 'academicPeriod'}
+                                    <DropdownMenuSeparator />
+                                {/if}
                                 <DropdownMenuItem asChild>
                                     {#snippet children({ onClick })}
                                         <Link
@@ -203,32 +273,16 @@
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Link
-                    href={toUrl(institutional.schoolYears.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isInstSchoolYearsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
-                >
-                    <span>Años Escolares</span>
-                </Link>
-
-                <Link
-                    href={toUrl(institutional.calendar.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isInstCalendarActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
-                >
-                    <span>Calendario</span>
-                </Link>
-
-                <Link
-                    href={toUrl(institutional.settings.edit())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isInstSettingsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
-                >
-                    <span>Configuración</span>
-                </Link>
+                {#each institutionalNavItems as navItem (navItem.key)}
+                    <Link
+                        href={navItem.href}
+                        class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {navItem.active
+                            ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
+                            : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    >
+                        <span>{navItem.title}</span>
+                    </Link>
+                {/each}
             </nav>
         </div>
     </header>

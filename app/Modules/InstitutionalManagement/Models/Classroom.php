@@ -21,7 +21,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $code
  * @property int|null $capacity
  * @property string|null $description
+ * @property string|null $tutor
+ * @property string|null $co_tutor
  * @property bool $is_active
+ * @property string $status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read string $full_name
@@ -44,7 +47,10 @@ class Classroom extends Model
         'code',
         'capacity',
         'description',
+        'tutor',
+        'co_tutor',
         'is_active',
+        'status',
     ];
 
     protected $appends = [
@@ -53,7 +59,7 @@ class Classroom extends Model
 
     protected static function booted(): void
     {
-        $upperFields = ['grade', 'section', 'description', 'code'];
+        $upperFields = ['grade', 'section', 'description', 'code', 'tutor', 'co_tutor', 'status'];
 
         static::retrieved(function (Classroom $classroom) use ($upperFields): void {
             foreach ($upperFields as $field) {
@@ -133,10 +139,10 @@ class Classroom extends Model
             get: function () {
                 $levelName = $this->educationalLevel?->name ?? '';
                 if ($levelName !== '') {
-                    return "{$levelName} - {$this->grade} - {$this->section}";
+                    return mb_strtoupper("{$levelName} - {$this->grade} - {$this->section}", 'UTF-8');
                 }
 
-                return "{$this->grade} - {$this->section}";
+                return mb_strtoupper("{$this->grade} - {$this->section}", 'UTF-8');
             }
         );
     }

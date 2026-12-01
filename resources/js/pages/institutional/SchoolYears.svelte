@@ -529,7 +529,7 @@
                                         >
                                             Calendario
                                         </Link>
-                                        {#if sy.status === 'DRAFT'}
+                                        {#if sy.status === 'DRAFT' || sy.status === 'CLOSED'}
                                             <button
                                                 type="button"
                                                 onclick={() => {
@@ -538,7 +538,9 @@
                                                 }}
                                                 class="bg-[#00A09D] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#008784]"
                                             >
-                                                Activar
+                                                {sy.status === 'CLOSED'
+                                                    ? 'Reactivar'
+                                                    : 'Activar'}
                                             </button>
                                         {/if}
                                         {#if sy.is_current || sy.status === 'ACTIVE'}
@@ -646,7 +648,7 @@
                         >
                             Calendario
                         </Link>
-                        {#if sy.status === 'DRAFT'}
+                        {#if sy.status === 'DRAFT' || sy.status === 'CLOSED'}
                             <button
                                 type="button"
                                 onclick={() => {
@@ -655,7 +657,9 @@
                                 }}
                                 class="bg-[#00A09D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#008784]"
                             >
-                                Activar
+                                {sy.status === 'CLOSED'
+                                    ? 'Reactivar'
+                                    : 'Activar'}
                             </button>
                         {/if}
                         {#if sy.is_current || sy.status === 'ACTIVE'}

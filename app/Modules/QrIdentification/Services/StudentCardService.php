@@ -2,6 +2,7 @@
 
 namespace App\Modules\QrIdentification\Services;
 
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\Students\Models\Student;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -50,10 +51,11 @@ class StudentCardService
 
         // Resolve Student Photo as base64 data URI for reliable offline PDF rendering
         $photoBase64 = $this->getStudentPhotoBase64($student);
+        $institution = Institution::current();
 
         return [
-            'institution_name' => config('qr.institution_name', 'I.E. SAN JUAN BAUTISTA'),
-            'institution_short_name' => config('qr.institution_short_name', 'SAN JUAN BAUTISTA'),
+            'institution_name' => $institution?->name ?? config('qr.institution_name', 'I.E. SAN JUAN BAUTISTA'),
+            'institution_short_name' => $institution?->trade_name ?: ($institution?->name ?? config('qr.institution_short_name', 'SAN JUAN BAUTISTA')),
             'school_year' => $schoolYear,
             'student' => [
                 'id' => $student->id,

@@ -37,8 +37,8 @@ class StoreSchoolYearRequest extends FormRequest
             'code' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
-            'enrollment_start_date' => ['nullable', 'date'],
-            'enrollment_end_date' => ['nullable', 'date', 'after_or_equal:enrollment_start_date'],
+            'enrollment_start_date' => ['nullable', 'required_with:enrollment_end_date', 'date'],
+            'enrollment_end_date' => ['nullable', 'required_with:enrollment_start_date', 'date', 'after_or_equal:enrollment_start_date'],
         ];
     }
 
@@ -62,6 +62,11 @@ class StoreSchoolYearRequest extends FormRequest
                 if ($enrollmentStart && $enrollmentStart > $endsAt) {
                     $v->errors()->add('enrollment_start_date', 'El inicio de matrícula no puede ser posterior al fin del año escolar.');
                 }
+
+                $enrollmentEnd = $this->input('enrollment_end_date');
+                if ($enrollmentEnd && $enrollmentEnd > $endsAt) {
+                    $v->errors()->add('enrollment_end_date', 'El fin de matrícula no puede ser posterior al fin del año escolar.');
+                }
             }
         });
     }
@@ -77,6 +82,8 @@ class StoreSchoolYearRequest extends FormRequest
             'starts_at.required' => 'La fecha de inicio es obligatoria.',
             'ends_at.required' => 'La fecha de fin es obligatoria.',
             'ends_at.after' => 'La fecha de fin debe ser posterior a la fecha de inicio.',
+            'enrollment_start_date.required_with' => 'Debe indicar la fecha de inicio de matrícula cuando define una fecha de fin.',
+            'enrollment_end_date.required_with' => 'Debe indicar la fecha de fin de matrícula cuando define una fecha de inicio.',
             'enrollment_end_date.after_or_equal' => 'El fin de matrícula debe ser igual o posterior al inicio.',
         ];
     }

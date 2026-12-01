@@ -3,10 +3,8 @@
 namespace App\Modules\Students\Actions;
 
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
-use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
-use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Services\StudentService;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -15,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 class CreateStudent
 {
     public function __construct(
-        protected StudentService $studentService
+        protected StudentService $studentService,
+        protected AssignStudentClassroom $assignStudentClassroom
     ) {}
 
     /**
@@ -53,23 +52,23 @@ class CreateStudent
                 'guardian_email' => ! empty($data['guardian_email']) ? trim($data['guardian_email']) : null,
             ]);
 
-            // Optional initial enrollment
-            $classroomId = $data['classroom_id'] ?? null;
-            $schoolYearId = $data['school_year_id'] ?? null;
+            // Optional initial enrollment enforcing classroom active state, capacity, and open school year
+            $classroomId = ! empty($data['classroom_id']) ? (int) $data['classroom_id'] : null;
+            $schoolYearId = ! empty($data['school_year_id']) ? (int) $data['school_year_id'] : null;
 
             if ($classroomId) {
                 if (! $schoolYearId) {
-                    $schoolYearId = SchoolYear::active()->value('id');
+                    $schoolYearId = SchoolYear::where('is_current', true)->value('id')
+                        ?? SchoolYear::active()->value('id');
                 }
 
                 if ($schoolYearId) {
-                    StudentEnrollment::create([
-                        'student_id' => $student->id,
-                        'classroom_id' => $classroomId,
-                        'school_year_id' => $schoolYearId,
-                        'status' => EnrollmentStatus::Active,
-                        'enrolled_at' => ! empty($data['enrolled_at']) ? Carbon::parse($data['enrolled_at']) : Carbon::today(),
-                    ]);
+                    $this->assignStudentClassroom->execute(
+                        student: $student,
+                        classroomId: $classroomId,
+                        schoolYearId: (int) $schoolYearId,
+                        enrolledAt: ! empty($data['enrolled_at']) ? (string) $data['enrolled_at'] : null,
+                    );
                 }
             }
 

@@ -5,7 +5,10 @@ namespace App\Modules\InstitutionalManagement\Requests;
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\Students\Models\StudentEnrollment;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -41,8 +44,8 @@ class UpdateSchoolYearRequest extends FormRequest
             'code' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
-            'enrollment_start_date' => ['nullable', 'date'],
-            'enrollment_end_date' => ['nullable', 'date', 'after_or_equal:enrollment_start_date'],
+            'enrollment_start_date' => ['nullable', 'required_with:enrollment_end_date', 'date'],
+            'enrollment_end_date' => ['nullable', 'required_with:enrollment_start_date', 'date', 'after_or_equal:enrollment_start_date'],
         ];
     }
 
@@ -78,6 +81,11 @@ class UpdateSchoolYearRequest extends FormRequest
                     $v->errors()->add('enrollment_start_date', 'El inicio de matrícula no puede ser posterior al fin del año escolar.');
                 }
 
+                $enrollmentEnd = $this->input('enrollment_end_date');
+                if ($enrollmentEnd && $enrollmentEnd > $endsAt) {
+                    $v->errors()->add('enrollment_end_date', 'El fin de matrícula no puede ser posterior al fin del año escolar.');
+                }
+
                 if ($yearId) {
                     $hasOutOfRangeEvents = SchoolCalendarEvent::active()
                         ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $yearId))
@@ -89,6 +97,29 @@ class UpdateSchoolYearRequest extends FormRequest
 
                     if ($hasOutOfRangeEvents) {
                         $v->errors()->add('starts_at', 'Existen eventos activos en el calendario que quedarían fuera del nuevo rango de fechas del año escolar.');
+                    }
+
+                    $hasEnrollmentAfterEnd = StudentEnrollment::where('school_year_id', $yearId)
+                        ->whereNotNull('enrolled_at')
+                        ->whereDate('enrolled_at', '>', $endsAt)
+                        ->exists();
+
+                    if ($hasEnrollmentAfterEnd) {
+                        $v->errors()->add('ends_at', 'Existen matrículas registradas con fecha posterior al nuevo fin del año escolar.');
+                    }
+
+                    if (Schema::hasTable('attendance_incidents')) {
+                        $hasOutOfRangeIncidents = DB::table('attendance_incidents')
+                            ->where('school_year_id', $yearId)
+                            ->where(function ($q) use ($startsAt, $endsAt) {
+                                $q->whereDate('incident_date', '<', $startsAt)
+                                    ->orWhereDate('incident_date', '>', $endsAt);
+                            })
+                            ->exists();
+
+                        if ($hasOutOfRangeIncidents) {
+                            $v->errors()->add('starts_at', 'Existen incidencias de asistencia registradas que quedarían fuera del nuevo rango del año escolar.');
+                        }
                     }
                 }
             }
@@ -103,6 +134,9 @@ class UpdateSchoolYearRequest extends FormRequest
         return [
             'name.required' => 'El nombre del año escolar es obligatorio.',
             'ends_at.after' => 'La fecha de fin debe ser posterior a la fecha de inicio.',
+            'enrollment_start_date.required_with' => 'Debe indicar la fecha de inicio de matrícula cuando define una fecha de fin.',
+            'enrollment_end_date.required_with' => 'Debe indicar la fecha de fin de matrícula cuando define una fecha de inicio.',
+            'enrollment_end_date.after_or_equal' => 'El fin de matrícula debe ser igual o posterior al inicio.',
         ];
     }
 }

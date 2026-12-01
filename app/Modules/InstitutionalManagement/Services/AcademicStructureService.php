@@ -3,10 +3,13 @@
 namespace App\Modules\InstitutionalManagement\Services;
 
 use App\Models\User;
+use App\Modules\InstitutionalManagement\Enums\ClassroomStatus;
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -18,22 +21,40 @@ class AcademicStructureService
     ) {}
 
     /**
-     * Get complete institutional academic hierarchy: Levels -> Grades -> Classrooms with shifts.
+     * Get complete institutional academic hierarchy: Levels -> Grades -> Classrooms with shifts and active enrollments count.
      *
      * @return Collection<int, EducationalLevel>
      */
     public function getHierarchy(): Collection
     {
+        $targetYearId = SchoolYear::where('is_current', true)->value('id')
+            ?? SchoolYear::where('is_active', true)->value('id')
+            ?? SchoolYear::where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->value('id');
+
+        $enrollmentCountConstraint = function ($eq) use ($targetYearId): void {
+            $eq->where('status', 'ACTIVE');
+            if ($targetYearId !== null) {
+                $eq->where('school_year_id', $targetYearId);
+            } else {
+                $eq->whereRaw('1 = 0');
+            }
+        };
+
         return EducationalLevel::with([
-            'grades' => function ($q) {
+            'grades' => function ($q) use ($enrollmentCountConstraint) {
                 $q->orderBy('display_order')->with([
-                    'classrooms' => function ($cq) {
-                        $cq->with('shift')->orderBy('section');
+                    'classrooms' => function ($cq) use ($enrollmentCountConstraint) {
+                        $cq->with('shift')
+                            ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
+                            ->orderBy('section');
                     },
                 ]);
             },
-            'classrooms' => function ($q) {
-                $q->with(['gradeModel', 'shift'])->orderBy('grade')->orderBy('section');
+            'classrooms' => function ($q) use ($enrollmentCountConstraint) {
+                $q->with(['gradeModel', 'shift'])
+                    ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
+                    ->orderBy('grade')
+                    ->orderBy('section');
             },
         ])
             ->orderBy('id')
@@ -163,6 +184,23 @@ class AcademicStructureService
 
             $oldValues = $grade->toArray();
             $oldName = $grade->name;
+
+            if (isset($data['name'])) {
+                $targetGradeName = mb_strtoupper(trim((string) $data['name']), 'UTF-8');
+
+                if ($targetGradeName !== $oldName) {
+                    foreach ($grade->classrooms as $classroom) {
+                        $this->ensureUniqueClassroom(
+                            levelId: $grade->educational_level_id,
+                            gradeName: $targetGradeName,
+                            section: $classroom->section,
+                            shiftId: $classroom->school_shift_id,
+                            ignoreClassroomId: $classroom->id,
+                        );
+                    }
+                }
+            }
+
             $grade->update($data);
 
             if (isset($data['name']) && $grade->name !== $oldName) {
@@ -220,16 +258,43 @@ class AcademicStructureService
             if (! empty($data['grade_id'])) {
                 $gradeModel = Grade::find($data['grade_id']);
                 if ($gradeModel) {
-                    $data['grade'] = $gradeModel->name;
+                    $data['grade'] = mb_strtoupper(trim($gradeModel->name), 'UTF-8');
                     $data['educational_level_id'] = $gradeModel->educational_level_id;
                 }
             }
 
+            foreach (['grade', 'section', 'code', 'description', 'tutor', 'co_tutor'] as $upperField) {
+                if (isset($data[$upperField]) && is_string($data[$upperField])) {
+                    $trimmed = mb_strtoupper(trim($data[$upperField]), 'UTF-8');
+                    $data[$upperField] = ($trimmed === '' && in_array($upperField, ['code', 'description', 'tutor', 'co_tutor'], true))
+                        ? null
+                        : $trimmed;
+                }
+            }
+
+            $data = $this->normalizeClassroomStatusPayload($data);
+            $levelId = (int) $data['educational_level_id'];
+            $gradeId = ! empty($data['grade_id']) ? (int) $data['grade_id'] : null;
+            $shiftId = isset($data['school_shift_id']) && $data['school_shift_id'] !== '' ? (int) $data['school_shift_id'] : null;
+
+            $this->ensureActiveParentHierarchy(
+                levelId: $levelId,
+                gradeId: $gradeId,
+                shiftId: $shiftId,
+                isClassroomActive: (bool) $data['is_active'],
+            );
+
             $this->ensureUniqueClassroom(
-                levelId: (int) $data['educational_level_id'],
+                levelId: $levelId,
                 gradeName: (string) $data['grade'],
                 section: (string) $data['section'],
-                shiftId: isset($data['school_shift_id']) ? (int) $data['school_shift_id'] : null,
+                shiftId: $shiftId,
+            );
+
+            $this->ensureNoPhysicalRoomConflict(
+                code: $data['code'] ?? null,
+                shiftId: $shiftId,
+                isClassroomActive: (bool) $data['is_active'],
             );
 
             $classroom = Classroom::create($data);
@@ -255,7 +320,18 @@ class AcademicStructureService
     public function updateClassroom(Classroom $classroom, array $data, ?User $user = null): Classroom
     {
         return DB::transaction(function () use ($classroom, $data, $user) {
-            $activeEnrollmentsCount = $classroom->enrollments()->where('status', 'ACTIVE')->count();
+            $data = $this->normalizeClassroomStatusPayload($data, $classroom);
+
+            $activeEnrollmentsCount = (int) ($classroom->enrollments()
+                ->where('status', 'ACTIVE')
+                ->whereHas('schoolYear', fn ($q) => $q->whereIn('status', [
+                    SchoolYearStatus::ACTIVE->value,
+                    SchoolYearStatus::DRAFT->value,
+                ]))
+                ->selectRaw('school_year_id, COUNT(*) as total')
+                ->groupBy('school_year_id')
+                ->pluck('total')
+                ->max() ?? 0);
 
             if (
                 array_key_exists('is_active', $data)
@@ -278,8 +354,22 @@ class AcademicStructureService
             if (! empty($data['grade_id'])) {
                 $gradeModel = Grade::find($data['grade_id']);
                 if ($gradeModel) {
-                    $data['grade'] = $gradeModel->name;
+                    $data['grade'] = mb_strtoupper(trim($gradeModel->name), 'UTF-8');
                     $data['educational_level_id'] = $gradeModel->educational_level_id;
+                }
+            } elseif (
+                isset($data['educational_level_id'])
+                && (int) $data['educational_level_id'] !== (int) $classroom->educational_level_id
+            ) {
+                $data['grade_id'] = null;
+            }
+
+            foreach (['grade', 'section', 'code', 'description', 'tutor', 'co_tutor'] as $upperField) {
+                if (isset($data[$upperField]) && is_string($data[$upperField])) {
+                    $trimmed = mb_strtoupper(trim($data[$upperField]), 'UTF-8');
+                    $data[$upperField] = ($trimmed === '' && in_array($upperField, ['code', 'description', 'tutor', 'co_tutor'], true))
+                        ? null
+                        : $trimmed;
                 }
             }
 
@@ -287,21 +377,47 @@ class AcademicStructureService
             $targetGradeId = array_key_exists('grade_id', $data)
                 ? ($data['grade_id'] !== null ? (int) $data['grade_id'] : null)
                 : $classroom->grade_id;
+            $targetGradeName = (string) ($data['grade'] ?? $classroom->grade);
+            $targetShiftId = array_key_exists('school_shift_id', $data)
+                ? ($data['school_shift_id'] !== null ? (int) $data['school_shift_id'] : null)
+                : $classroom->school_shift_id;
+            $targetIsActive = array_key_exists('is_active', $data)
+                ? (bool) $data['is_active']
+                : (bool) $classroom->is_active;
+            $targetCode = array_key_exists('code', $data)
+                ? $data['code']
+                : $classroom->code;
 
             if (
-                ($targetLevelId !== (int) $classroom->educational_level_id || $targetGradeId !== $classroom->grade_id)
+                (
+                    $targetLevelId !== (int) $classroom->educational_level_id
+                    || $targetGradeId !== $classroom->grade_id
+                    || ($targetGradeId === null && $targetGradeName !== $classroom->grade)
+                )
                 && $classroom->enrollments()->exists()
             ) {
                 throw new InvalidArgumentException('No se puede cambiar el nivel o grado de un aula que ya tiene matrículas registradas.');
             }
 
+            $this->ensureActiveParentHierarchy(
+                levelId: $targetLevelId,
+                gradeId: $targetGradeId,
+                shiftId: $targetShiftId,
+                isClassroomActive: $targetIsActive,
+            );
+
             $this->ensureUniqueClassroom(
-                levelId: (int) ($data['educational_level_id'] ?? $classroom->educational_level_id),
-                gradeName: (string) ($data['grade'] ?? $classroom->grade),
+                levelId: $targetLevelId,
+                gradeName: $targetGradeName,
                 section: (string) ($data['section'] ?? $classroom->section),
-                shiftId: array_key_exists('school_shift_id', $data)
-                    ? ($data['school_shift_id'] !== null ? (int) $data['school_shift_id'] : null)
-                    : $classroom->school_shift_id,
+                shiftId: $targetShiftId,
+                ignoreClassroomId: $classroom->id,
+            );
+
+            $this->ensureNoPhysicalRoomConflict(
+                code: $targetCode,
+                shiftId: $targetShiftId,
+                isClassroomActive: $targetIsActive,
                 ignoreClassroomId: $classroom->id,
             );
 
@@ -451,5 +567,129 @@ class AcademicStructureService
         if ($query->exists()) {
             throw new InvalidArgumentException("Ya existe una sección '{$normalizedSection}' registrada para {$normalizedGrade} en el mismo nivel y turno.");
         }
+    }
+
+    /**
+     * Ensure an active classroom is never attached to an inactive EducationalLevel, Grade, or SchoolShift.
+     */
+    protected function ensureActiveParentHierarchy(
+        int $levelId,
+        ?int $gradeId,
+        ?int $shiftId,
+        bool $isClassroomActive
+    ): void {
+        if (! $isClassroomActive) {
+            return;
+        }
+
+        $level = EducationalLevel::find($levelId);
+        if (! $level || ! $level->is_active) {
+            throw new InvalidArgumentException('No se puede registrar ni activar una sección en un nivel educativo inactivo.');
+        }
+
+        if ($gradeId !== null) {
+            $grade = Grade::find($gradeId);
+            if (! $grade || ! $grade->is_active) {
+                throw new InvalidArgumentException('No se puede registrar ni activar una sección en un grado curricular inactivo.');
+            }
+        }
+
+        if ($shiftId !== null) {
+            $shift = SchoolShift::find($shiftId);
+            if (! $shift || ! $shift->is_active) {
+                throw new InvalidArgumentException('No se puede registrar ni activar una sección con un turno escolar inactivo.');
+            }
+        }
+    }
+
+    /**
+     * Prevent two active sections from occupying the same physical room code during overlapping shifts.
+     */
+    protected function ensureNoPhysicalRoomConflict(
+        ?string $code,
+        ?int $shiftId,
+        bool $isClassroomActive,
+        ?int $ignoreClassroomId = null
+    ): void {
+        if (! $isClassroomActive || $code === null || trim($code) === '') {
+            return;
+        }
+
+        $normalizedCode = mb_strtoupper(trim($code), 'UTF-8');
+
+        $existingWithCode = Classroom::with('shift')
+            ->where('is_active', true)
+            ->where('code', $normalizedCode)
+            ->when($ignoreClassroomId !== null, fn ($q) => $q->where('id', '!=', $ignoreClassroomId))
+            ->get();
+
+        if ($existingWithCode->isEmpty()) {
+            return;
+        }
+
+        if ($shiftId === null) {
+            throw new InvalidArgumentException("El código de aula física '{$normalizedCode}' ya está asignado a otra sección activa. Asigne turnos distintos si comparten el mismo ambiente.");
+        }
+
+        $targetShift = SchoolShift::find($shiftId);
+        if (! $targetShift) {
+            return;
+        }
+
+        $targetStart = substr((string) $targetShift->start_time, 0, 5);
+        $targetEnd = substr((string) $targetShift->end_time, 0, 5);
+
+        foreach ($existingWithCode as $other) {
+            if ($other->school_shift_id === null || (int) $other->school_shift_id === $shiftId) {
+                throw new InvalidArgumentException("El código de aula física '{$normalizedCode}' ya está ocupado por la sección {$other->full_name} en el mismo horario.");
+            }
+
+            if ($other->shift !== null) {
+                $otherStart = substr((string) $other->shift->start_time, 0, 5);
+                $otherEnd = substr((string) $other->shift->end_time, 0, 5);
+
+                if ($otherStart < $targetEnd && $otherEnd > $targetStart) {
+                    throw new InvalidArgumentException("El código de aula física '{$normalizedCode}' tiene cruce horario con {$other->full_name} ({$other->shift->name}: {$otherStart} - {$otherEnd}).");
+                }
+            }
+        }
+    }
+
+    /**
+     * Synchronize classroom `status` and `is_active` fields.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeClassroomStatusPayload(array $data, ?Classroom $existing = null): array
+    {
+        if (array_key_exists('status', $data) && $data['status'] !== null && trim((string) $data['status']) !== '') {
+            $normalizedStatus = mb_strtoupper(trim((string) $data['status']), 'UTF-8');
+            $data['status'] = $normalizedStatus;
+            $data['is_active'] = $normalizedStatus !== ClassroomStatus::Closed->value;
+
+            return $data;
+        }
+
+        if (array_key_exists('is_active', $data)) {
+            $isActive = (bool) $data['is_active'];
+            $data['is_active'] = $isActive;
+            if (! $isActive) {
+                $data['status'] = ClassroomStatus::Closed->value;
+            } elseif ($existing !== null && $existing->status === ClassroomStatus::Enrolling->value) {
+                $data['status'] = ClassroomStatus::Enrolling->value;
+            } else {
+                $data['status'] = ClassroomStatus::Active->value;
+            }
+
+            return $data;
+        }
+
+        if ($existing === null) {
+            $data['is_active'] = true;
+            $data['status'] = ClassroomStatus::Active->value;
+        }
+
+        return $data;
     }
 }

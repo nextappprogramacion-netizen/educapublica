@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class SchoolCalendarController extends Controller
 {
@@ -112,7 +113,7 @@ class SchoolCalendarController extends Controller
             $action->execute($request->validated(), $request->user());
 
             return back()->with('success', 'Evento registrado en el calendario escolar.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -128,7 +129,7 @@ class SchoolCalendarController extends Controller
             $this->service->updateEvent($event, $request->validated(), $request->user());
 
             return back()->with('success', 'Evento actualizado correctamente.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -144,7 +145,7 @@ class SchoolCalendarController extends Controller
             $this->service->deleteEvent($event, request()->user());
 
             return back()->with('success', 'Evento eliminado del calendario.');
-        } catch (\Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }

@@ -22,7 +22,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -60,9 +59,7 @@ class AttendanceScanController extends Controller
 
         $gates = AttendanceGate::active()->orderBy('name')->get();
         $institution = Institution::current();
-        $logoUrl = $institution?->logo_path
-            ? Storage::url($institution->logo_path)
-            : config('qr.institution_logo');
+        $logoUrl = $institution?->logo_url ?? config('qr.institution_logo');
 
         return Inertia::render('attendance/Scanner', [
             'gates' => $gates,
@@ -73,7 +70,7 @@ class AttendanceScanController extends Controller
             'qrUrlPattern' => config('qr.url_pattern'),
             'institution' => [
                 'name' => $institution?->name ?? config('qr.institution_name', 'Institución Educativa'),
-                'short_name' => $institution?->short_name ?? config('qr.institution_short_name', 'EDUCA'),
+                'short_name' => $institution?->trade_name ?: ($institution?->name ?? config('qr.institution_short_name', 'EDUCA')),
                 'logo_url' => $logoUrl,
             ],
         ]);

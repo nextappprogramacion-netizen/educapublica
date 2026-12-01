@@ -2,7 +2,9 @@
 
 namespace App\Modules\Students\Actions;
 
+use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\Classroom;
+use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
@@ -23,12 +25,26 @@ class AssignStudentClassroom
         bool $enforceCapacity = true
     ): StudentEnrollment {
         return DB::transaction(function () use ($student, $classroomId, $schoolYearId, $enrolledAt, $enforceCapacity) {
-            $classroom = Classroom::findOrFail($classroomId);
+            $schoolYear = SchoolYear::findOrFail($schoolYearId);
+            if ($schoolYear->status === SchoolYearStatus::CLOSED || $schoolYear->status === SchoolYearStatus::ARCHIVED) {
+                throw ValidationException::withMessages([
+                    'school_year_id' => "No se pueden registrar matrículas ni traslados en un año escolar en estado {$schoolYear->status->label()}.",
+                ]);
+            }
+
+            $classroom = Classroom::lockForUpdate()->findOrFail($classroomId);
             if (! $classroom->is_active) {
                 throw ValidationException::withMessages([
                     'classroom_id' => "El aula {$classroom->full_name} se encuentra inactiva y no admite nuevas matrículas.",
                 ]);
             }
+
+            if ($enrolledAt !== null && Carbon::parse($enrolledAt)->toDateString() > $schoolYear->ends_at->toDateString()) {
+                throw ValidationException::withMessages([
+                    'enrolled_at' => 'La fecha de matrícula no puede ser posterior al fin del año escolar.',
+                ]);
+            }
+
             $enrollDate = $enrolledAt ? Carbon::parse($enrolledAt) : Carbon::today();
 
             // Check if there is an active enrollment for this school year

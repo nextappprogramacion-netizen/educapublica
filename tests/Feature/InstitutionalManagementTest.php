@@ -16,6 +16,7 @@ use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Services\SchoolCalendarService;
+use App\Modules\QrIdentification\Services\StudentCardService;
 use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
@@ -24,6 +25,8 @@ use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -98,6 +101,9 @@ test('authorized user can view institutional structure and settings', function (
         ['route' => 'institutional.structure.grades', 'component' => 'institutional/structure/Grades'],
         ['route' => 'institutional.structure.levels', 'component' => 'institutional/structure/Levels'],
         ['route' => 'institutional.structure.shifts', 'component' => 'institutional/structure/Shifts'],
+        ['route' => 'institutional.structure.tutors', 'component' => 'institutional/structure/Tutors'],
+        ['route' => 'institutional.structure.capacity', 'component' => 'institutional/structure/Capacity'],
+        ['route' => 'institutional.structure.academic-period', 'component' => 'institutional/structure/AcademicPeriod'],
     ];
 
     foreach ($structurePages as $pageSpec) {
@@ -118,6 +124,26 @@ test('authorized user can view institutional structure and settings', function (
         ->component('institutional/Settings')
         ->has('institution')
     );
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.enrollments.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('institutional/Enrollments'));
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.teachers.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('institutional/Teachers'));
+
+    $this->actingAs($this->admin)
+        ->get(route('institutional.students.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('students/Index')
+            ->has('students')
+            ->has('filters')
+            ->has('formData')
+        );
 });
 
 test('unauthorized user cannot update institutional data', function () {
@@ -1162,4 +1188,1024 @@ test('reads and saves all institutional text fields in UTF-8 uppercase', functio
         'name' => 'SEXTO GRADO BILINGÜE',
         'code' => '6P-BIL',
     ]);
+
+    // 3. Classrooms store, update, and read via /institutional/structure/classrooms always use UTF-8 uppercase
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => 'tercer grado ñandú',
+        'section' => 'bilingüe-a',
+        'code' => 'aul-3b',
+        'description' => 'pabellón sur segundo piso',
+        'capacity' => 28,
+    ])->assertSessionHasNoErrors();
+
+    $createdClassroom = Classroom::where('code', 'AUL-3B')->firstOrFail();
+    $this->assertDatabaseHas('classrooms', [
+        'id' => $createdClassroom->id,
+        'grade' => 'TERCER GRADO ÑANDÚ',
+        'section' => 'BILINGÜE-A',
+        'code' => 'AUL-3B',
+        'description' => 'PABELLÓN SUR SEGUNDO PISO',
+    ]);
+
+    // Even if legacy lowercase row exists in DB, reading /institutional/structure/classrooms returns uppercase
+    DB::table('classrooms')->where('id', $createdClassroom->id)->update([
+        'grade' => 'cuarto grado águilas',
+        'section' => 'sección-ñ',
+        'description' => 'aula remodelada',
+    ]);
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.classrooms'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/Classrooms')
+            ->where('hierarchy', function ($hierarchy) use ($createdClassroom): bool {
+                foreach ($hierarchy as $lvl) {
+                    foreach ($lvl['classrooms'] ?? [] as $c) {
+                        if ($c['id'] === $createdClassroom->id) {
+                            return $c['grade'] === 'CUARTO GRADO ÁGUILAS'
+                                && $c['section'] === 'SECCIÓN-Ñ'
+                                && $c['description'] === 'AULA REMODELADA'
+                                && $c['full_name'] === 'PRIMARIA - CUARTO GRADO ÁGUILAS - SECCIÓN-Ñ';
+                        }
+                    }
+                }
+
+                return false;
+            })
+        );
+});
+
+/* =========================================================================
+   6. REGRESIÓN DE LÓGICA DE NEGOCIO AVANZADA E INTEGRACIÓN TRANSVERSAL
+   ========================================================================= */
+
+test('allows same grade and section across different school shifts while blocking duplicates in the same shift', function () {
+    $afternoonShift = SchoolShift::create([
+        'name' => 'Tarde',
+        'code' => 'AFTERNOON-TEST',
+        'start_time' => '13:30:00',
+        'end_time' => '18:30:00',
+        'is_active' => true,
+    ]);
+
+    $grade = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '3.º Grado Doble Turno',
+        'code' => '3P-DT',
+        'display_order' => 30,
+    ]);
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => $grade->name,
+        'section' => 'A',
+        'capacity' => 30,
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => $grade->name,
+        'section' => 'A',
+        'capacity' => 30,
+    ])->assertSessionHasNoErrors();
+
+    expect(
+        Classroom::where('grade_id', $grade->id)->where('section', 'A')->count()
+    )->toBe(2);
+
+    // Same shift duplicate is still rejected
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => $grade->name,
+        'section' => 'A',
+    ])->assertSessionHasErrors(['section']);
+});
+
+test('classroom capacity and deactivation ignore historical enrollments from closed or archived years', function () {
+    $closedYear = SchoolYear::create([
+        'name' => '2024',
+        'code' => '2024',
+        'starts_at' => '2024-03-01',
+        'ends_at' => '2024-12-20',
+        'status' => SchoolYearStatus::CLOSED,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    $currentYear = SchoolYear::create([
+        'name' => '2026',
+        'code' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => SchoolYearStatus::ACTIVE,
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $grade = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '4.º Grado Hist',
+        'code' => '4P-HIST',
+        'display_order' => 40,
+    ]);
+
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => $grade->name,
+        'section' => 'B',
+        'capacity' => 30,
+        'is_active' => true,
+    ]);
+
+    // 4 students with ACTIVE final status in CLOSED 2024 year
+    for ($i = 1; $i <= 4; $i++) {
+        $student = Student::create([
+            'code' => "ALU-2024-0{$i}",
+            'first_name' => "Hist {$i}",
+            'last_name' => 'Cerrado',
+            'status' => StudentStatus::Active,
+        ]);
+
+        StudentEnrollment::create([
+            'student_id' => $student->id,
+            'school_year_id' => $closedYear->id,
+            'classroom_id' => $classroom->id,
+            'status' => EnrollmentStatus::Active,
+            'enrolled_at' => '2024-03-01',
+        ]);
+    }
+
+    // 2 active students in CURRENT 2026 year
+    $currentEnrollments = [];
+    for ($i = 1; $i <= 2; $i++) {
+        $student = Student::create([
+            'code' => "ALU-2026-0{$i}",
+            'first_name' => "Actual {$i}",
+            'last_name' => 'Vigente',
+            'status' => StudentStatus::Active,
+        ]);
+
+        $currentEnrollments[] = StudentEnrollment::create([
+            'student_id' => $student->id,
+            'school_year_id' => $currentYear->id,
+            'classroom_id' => $classroom->id,
+            'status' => EnrollmentStatus::Active,
+            'enrolled_at' => '2026-03-01',
+        ]);
+    }
+
+    // Lowering capacity to 2 succeeds (historical 4 in closed year do not block)
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.classrooms'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/Classrooms')
+            ->where('hierarchy', function ($hierarchy) use ($classroom): bool {
+                foreach ($hierarchy as $lvl) {
+                    foreach ($lvl['classrooms'] ?? [] as $c) {
+                        if ($c['id'] === $classroom->id) {
+                            return $c['active_enrollments_count'] === 2;
+                        }
+                    }
+                }
+
+                return false;
+            })
+        );
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => $grade->name,
+            'section' => 'B',
+            'capacity' => 2,
+            'is_active' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($classroom->fresh()->capacity)->toBe(2);
+
+    // Lowering capacity to 1 fails because current open year has 2 active students
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => $grade->name,
+            'section' => 'B',
+            'capacity' => 1,
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors(['error']);
+
+    // Once current year students withdraw, classroom can be deactivated despite 2024 history
+    foreach ($currentEnrollments as $enrollment) {
+        $enrollment->update(['status' => EnrollmentStatus::Withdrawn]);
+    }
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => $grade->name,
+            'section' => 'B',
+            'capacity' => 20,
+            'is_active' => false,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($classroom->fresh()->is_active)->toBeFalse();
+});
+
+test('prevents duplicate grade names within the same level and exposes inactive shifts in structure payload', function () {
+    $gradeA = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '5.º Grado Único',
+        'code' => '5P-U1',
+        'display_order' => 50,
+    ]);
+
+    $gradeB = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => '6.º Grado Único',
+        'code' => '6P-U1',
+        'display_order' => 60,
+    ]);
+
+    $this->actingAs($this->director)->post(route('institutional.grades.store'), [
+        'educational_level_id' => $this->level->id,
+        'name' => '5.º grado único',
+        'code' => '5P-U2',
+    ])->assertSessionHasErrors(['name']);
+
+    $this->actingAs($this->director)->put(route('institutional.grades.update', $gradeB), [
+        'name' => $gradeA->name,
+    ])->assertSessionHasErrors(['name']);
+
+    $inactiveShift = SchoolShift::create([
+        'name' => 'Sabatino Inactivo',
+        'code' => 'SAB-INACT',
+        'start_time' => '08:00:00',
+        'end_time' => '12:00:00',
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.shifts'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('allShifts')
+            ->where('allShifts', fn ($shifts) => collect($shifts)->contains('id', $inactiveShift->id))
+        );
+});
+
+test('supports reactivating closed school years, reseeds holidays on date expansion, and excludes draft years from school days', function () {
+    $year2026 = SchoolYear::create([
+        'name' => '2026',
+        'code' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => SchoolYearStatus::CLOSED,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    $cal2026 = SchoolCalendar::create([
+        'school_year_id' => $year2026->id,
+        'name' => 'Calendario 2026',
+        'status' => 'ACTIVE',
+    ]);
+
+    $draft2027 = SchoolYear::create([
+        'name' => '2027',
+        'code' => '2027',
+        'starts_at' => '2027-03-01',
+        'ends_at' => '2027-12-20',
+        'status' => SchoolYearStatus::DRAFT,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    SchoolCalendar::create([
+        'school_year_id' => $draft2027->id,
+        'name' => 'Calendario 2027',
+        'status' => 'ACTIVE',
+    ]);
+
+    $calendarService = app(SchoolCalendarService::class);
+
+    // Dates in a DRAFT year are not active official school days yet
+    expect($calendarService->isSchoolDay(Carbon::parse('2027-04-12', 'America/Lima')))->toBeFalse();
+
+    // Closed year can be reactivated if closed by mistake
+    $this->actingAs($this->director)
+        ->patch(route('institutional.school-years.activate', $year2026), [
+            'reason' => 'Reapertura operativa 2026',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($year2026->fresh()->status)->toBe(SchoolYearStatus::ACTIVE)
+        ->and($year2026->fresh()->is_current)->toBeTrue();
+
+    // Expanding ends_at to Dec 30 seeds Christmas (2026-12-25) automatically
+    $this->actingAs($this->director)
+        ->put(route('institutional.school-years.update', $year2026), [
+            'name' => '2026',
+            'starts_at' => '2026-03-01',
+            'ends_at' => '2026-12-30',
+            'enrollment_start_date' => '2026-01-15',
+            'enrollment_end_date' => '2026-02-28',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(
+        SchoolCalendarEvent::where('school_calendar_id', $cal2026->id)
+            ->whereDate('start_date', '2026-12-25')
+            ->exists()
+    )->toBeTrue();
+
+    // Incomplete enrollment range (start without end) is rejected
+    $this->actingAs($this->director)
+        ->put(route('institutional.school-years.update', $year2026), [
+            'name' => '2026',
+            'starts_at' => '2026-03-01',
+            'ends_at' => '2026-12-30',
+            'enrollment_start_date' => '2026-01-15',
+        ])
+        ->assertSessionHasErrors(['enrollment_end_date']);
+
+    // Partial-day event switched back to all-day clears start_time and end_time
+    $partialEvent = SchoolCalendarEvent::create([
+        'school_calendar_id' => $cal2026->id,
+        'title' => 'Jornada Pedagógica',
+        'event_type' => SchoolCalendarEventType::INSTITUTIONAL_EVENT,
+        'scope' => SchoolHolidayScope::INSTITUTIONAL,
+        'start_date' => '2026-08-10',
+        'end_date' => '2026-08-10',
+        'is_all_day' => false,
+        'start_time' => '09:00',
+        'end_time' => '12:00',
+        'affects_attendance' => false,
+        'status' => 'ACTIVE',
+    ]);
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.calendar.events.update', $partialEvent), [
+            'title' => 'Jornada Día Completo',
+            'event_type' => SchoolCalendarEventType::INSTITUTIONAL_EVENT->value,
+            'scope' => SchoolHolidayScope::INSTITUTIONAL->value,
+            'start_date' => '2026-08-10',
+            'end_date' => '2026-08-10',
+            'is_all_day' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $partialEvent->refresh();
+    expect($partialEvent->is_all_day)->toBeTrue()
+        ->and($partialEvent->start_time)->toBeNull()
+        ->and($partialEvent->end_time)->toBeNull();
+});
+
+test('blocks student enrollments in closed/archived years, feeds Institution into QR cards, and allows read-only settings access', function () {
+    $closedYear = SchoolYear::create([
+        'name' => '2023',
+        'code' => '2023',
+        'starts_at' => '2023-03-01',
+        'ends_at' => '2023-12-20',
+        'status' => SchoolYearStatus::CLOSED,
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade' => '1.º Grado',
+        'section' => 'Q',
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'code' => 'ALU-CLOSED-ENR-01',
+        'first_name' => 'Lucía',
+        'last_name' => 'Rojas',
+        'status' => StudentStatus::Active,
+    ]);
+
+    // Cannot enroll student into a CLOSED school year
+    $this->actingAs($this->admin)
+        ->post(route('students.enrollments.store', $student), [
+            'classroom_id' => $classroom->id,
+            'school_year_id' => $closedYear->id,
+        ])
+        ->assertSessionHasErrors(['school_year_id']);
+
+    // Updating institution records full audit (district + reason) and feeds QR card service
+    $this->actingAs($this->director)
+        ->post(route('institutional.settings.update'), [
+            'name' => 'I.E. Emblemática Ricardo Palma',
+            'trade_name' => 'Ricardo Palma',
+            'country' => 'Perú',
+            'district' => 'Miraflores',
+            'address' => 'Av. Angamos Este 1551',
+            'reason' => 'Actualización anual R.D. 045',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $audit = InstitutionalAudit::where('action', 'UPDATE_INSTITUTION')->latest('id')->firstOrFail();
+    expect($audit->new_values['district'] ?? null)->toBe('MIRAFLORES')
+        ->and($audit->reason)->toBe('ACTUALIZACIÓN ANUAL R.D. 045');
+
+    $cardData = app(StudentCardService::class)->getCardData($student);
+    expect($cardData['institution_name'])->toBe('I.E. EMBLEMÁTICA RICARDO PALMA')
+        ->and($cardData['institution_short_name'])->toBe('RICARDO PALMA');
+
+    // User with only institution.view can view settings in read-only mode, but cannot update
+    $viewerOnly = User::factory()->create([
+        'role' => 'inspector',
+        'permissions' => ['institution.view'],
+    ]);
+
+    $this->actingAs($viewerOnly)
+        ->get(route('institutional.settings.edit'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/Settings')
+            ->where('canManage', false)
+        );
+
+    $this->actingAs($viewerOnly)
+        ->post(route('institutional.settings.update'), [
+            'name' => 'Intento Bloqueado',
+            'country' => 'Perú',
+            'address' => 'Dirección X',
+        ])
+        ->assertForbidden();
+});
+
+test('enforces active parent hierarchy, prevents physical room double-booking in overlapping shifts, and exposes modal student roster', function () {
+    $inactiveLevel = EducationalLevel::create([
+        'name' => 'Nivel Suspendido',
+        'code' => 'NIV-SUSP',
+        'is_active' => false,
+    ]);
+
+    $inactiveGrade = Grade::create([
+        'educational_level_id' => $this->level->id,
+        'name' => 'Grado Suspendido',
+        'code' => 'GRD-SUSP',
+        'display_order' => 90,
+        'is_active' => false,
+    ]);
+
+    $inactiveShift = SchoolShift::create([
+        'name' => 'Turno Suspendido',
+        'code' => 'SHF-SUSP',
+        'start_time' => '18:00:00',
+        'end_time' => '21:00:00',
+        'is_active' => false,
+    ]);
+
+    // 1. Cannot create active classroom in inactive level, inactive grade, or inactive shift
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $inactiveLevel->id,
+        'grade' => '1.º Grado',
+        'section' => 'A',
+        'is_active' => true,
+    ])->assertSessionHasErrors(['section']);
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $inactiveGrade->id,
+        'grade' => $inactiveGrade->name,
+        'section' => 'A',
+        'is_active' => true,
+    ])->assertSessionHasErrors(['section']);
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $inactiveShift->id,
+        'grade' => '1.º Grado',
+        'section' => 'A',
+        'is_active' => true,
+    ])->assertSessionHasErrors(['section']);
+
+    // 2. Physical room code B-101 cannot be double-booked in the same/overlapping shift,
+    //    but CAN be shared across non-overlapping consecutive shifts (Mañana 07:30-13:30 & Tarde 13:30-18:30)
+    $afternoonShift = SchoolShift::create([
+        'name' => 'Tarde Regular',
+        'code' => 'TAR-REG',
+        'start_time' => '13:30:00',
+        'end_time' => '18:30:00',
+        'is_active' => true,
+    ]);
+
+    $overlappingShift = SchoolShift::create([
+        'name' => 'Jornada Extendida',
+        'code' => 'JORN-EXT',
+        'start_time' => '12:00:00',
+        'end_time' => '16:30:00',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '1.º Grado',
+        'section' => 'A',
+        'code' => 'B-101',
+        'capacity' => 25,
+    ])->assertSessionHasNoErrors();
+
+    // Same shift with same room B-101 fails with code error
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '2.º Grado',
+        'section' => 'A',
+        'code' => 'b-101',
+        'capacity' => 25,
+    ])->assertSessionHasErrors(['code']);
+
+    // Overlapping shift (12:00-16:30 vs 07:30-13:30) with same room B-101 fails
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $overlappingShift->id,
+        'grade' => '2.º Grado',
+        'section' => 'B',
+        'code' => 'B-101',
+        'capacity' => 25,
+    ])->assertSessionHasErrors(['code']);
+
+    // Non-overlapping afternoon shift (13:30-18:30) sharing room B-101 succeeds
+    $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => '1.º Grado',
+        'section' => 'C',
+        'code' => 'B-101',
+        'capacity' => 25,
+    ])->assertSessionHasNoErrors();
+
+    // 3. Modal payload exposes sorted enrolled students and read-only RBAC flag
+    $year = SchoolYear::create([
+        'name' => '2026',
+        'code' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => SchoolYearStatus::ACTIVE,
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $morningRoom = Classroom::where('code', 'B-101')->where('school_shift_id', $this->shift->id)->firstOrFail();
+
+    $studentZ = Student::create([
+        'code' => 'EST-Z01',
+        'first_name' => 'Mateo',
+        'last_name' => 'Zevallos',
+        'status' => StudentStatus::Active,
+    ]);
+    $studentA = Student::create([
+        'code' => 'EST-A01',
+        'first_name' => 'Sofía',
+        'last_name' => 'Alvarez',
+        'status' => StudentStatus::Active,
+    ]);
+
+    StudentEnrollment::create([
+        'student_id' => $studentZ->id,
+        'classroom_id' => $morningRoom->id,
+        'school_year_id' => $year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => '2026-03-01',
+    ]);
+    StudentEnrollment::create([
+        'student_id' => $studentA->id,
+        'classroom_id' => $morningRoom->id,
+        'school_year_id' => $year->id,
+        'status' => EnrollmentStatus::Active,
+        'enrolled_at' => '2026-03-01',
+    ]);
+
+    $viewerOnly = User::factory()->create([
+        'role' => 'inspector',
+        'permissions' => ['institution.view'],
+    ]);
+
+    $this->actingAs($viewerOnly)
+        ->get(route('institutional.structure.classrooms'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canManage', false)
+            ->where("classroomStudents.{$morningRoom->id}.0.last_name", 'ALVAREZ')
+            ->where("classroomStudents.{$morningRoom->id}.1.last_name", 'ZEVALLOS')
+        );
+});
+
+test('enforces classroom capacity and active state during direct student creation and multi-shift spreadsheet import', function () {
+    $year = SchoolYear::create([
+        'name' => '2026',
+        'code' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => SchoolYearStatus::ACTIVE,
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $afternoonShift = SchoolShift::create([
+        'name' => 'Tarde',
+        'code' => 'TAR-IMP',
+        'start_time' => '13:30:00',
+        'end_time' => '18:30:00',
+        'is_active' => true,
+    ]);
+
+    $limitedRoom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '1.º Grado',
+        'section' => 'A',
+        'capacity' => 1,
+        'is_active' => true,
+    ]);
+
+    $afternoonRoom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $afternoonShift->id,
+        'grade' => '1.º Grado',
+        'section' => 'A',
+        'capacity' => 30,
+        'is_active' => true,
+    ]);
+
+    $inactiveRoom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => '1.º Grado',
+        'section' => 'INACT',
+        'capacity' => 30,
+        'is_active' => false,
+    ]);
+
+    // 1. Direct student creation into inactive classroom fails atomically (no orphan student created)
+    $this->actingAs($this->admin)
+        ->post(route('students.store'), [
+            'code' => 'ALU-INACT-FAIL',
+            'first_name' => 'Pedro',
+            'last_name' => 'Castillo',
+            'classroom_id' => $inactiveRoom->id,
+            'school_year_id' => $year->id,
+        ])
+        ->assertSessionHasErrors(['classroom_id']);
+
+    $this->assertDatabaseMissing('students', ['code' => 'ALU-INACT-FAIL']);
+
+    // 2. First student fills capacity=1; second student into same room fails atomically
+    $this->actingAs($this->admin)
+        ->post(route('students.store'), [
+            'code' => 'ALU-CAP-OK',
+            'first_name' => 'Elena',
+            'last_name' => 'Quispe',
+            'classroom_id' => $limitedRoom->id,
+            'school_year_id' => $year->id,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)
+        ->post(route('students.store'), [
+            'code' => 'ALU-CAP-OVER',
+            'first_name' => 'Jorge',
+            'last_name' => 'Mendoza',
+            'classroom_id' => $limitedRoom->id,
+            'school_year_id' => $year->id,
+        ])
+        ->assertSessionHasErrors(['classroom_id']);
+
+    $this->assertDatabaseMissing('students', ['code' => 'ALU-CAP-OVER']);
+
+    // 3. Spreadsheet import disambiguates multi-shift sections via 'turno' and flags full/ambiguous rows in preview
+    $spreadsheet = new Spreadsheet;
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->fromArray([
+        ['codigo', 'nombres', 'apellidos', 'nivel', 'grado', 'seccion', 'turno', 'anio_escolar'],
+        ['IMP-AMBIG', 'Ana', 'Ambigua', 'Primaria', '1.º Grado', 'A', '', '2026'], // Ambiguous: Mañana and Tarde both exist
+        ['IMP-FULL', 'Luis', 'Sin Cupo', 'Primaria', '1.º Grado', 'A', 'Mañana', '2026'], // Full: Mañana already at 1/1
+        ['IMP-TARDE', 'Carla', 'Turno Tarde', 'Primaria', '1.º Grado', 'A', 'Tarde', '2026'], // Valid: Tarde has 30 seats
+    ]);
+
+    $tempFile = tempnam(sys_get_temp_dir(), 'cls_imp_').'.xlsx';
+    (new Xlsx($spreadsheet))->save($tempFile);
+    $uploaded = new UploadedFile($tempFile, 'secciones_turnos.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+    $preview = $this->actingAs($this->admin)
+        ->post(route('students.import.preview'), ['file' => $uploaded])
+        ->assertOk()
+        ->json();
+
+    expect($preview['valid_rows_count'])->toBe(1)
+        ->and($preview['error_rows_count'])->toBe(2)
+        ->and($preview['preview_rows'][2]['classroom_id'])->toBe($afternoonRoom->id);
+
+    $this->actingAs($this->admin)
+        ->postJson(route('students.import.confirm'), [
+            'temp_path' => $preview['temp_path'],
+            'original_filename' => 'secciones_turnos.xlsx',
+        ])
+        ->assertOk();
+
+    $importedStudent = Student::where('code', 'IMP-TARDE')->firstOrFail();
+    expect($importedStudent->currentEnrollment?->classroom_id)->toBe($afternoonRoom->id);
+
+    @unlink($tempFile);
+});
+
+test('authorized user can open standalone classroom create and edit pages with context and authorization enforced', function () {
+    $grade = Grade::firstOrCreate(
+        ['educational_level_id' => $this->level->id, 'code' => 'STD-1'],
+        ['name' => '1.º Grado', 'display_order' => 1]
+    );
+
+    $classroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade_id' => $grade->id,
+        'school_shift_id' => $this->shift->id,
+        'grade' => $grade->name,
+        'section' => 'A',
+        'capacity' => 28,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.classrooms.create', [
+            'level_id' => $this->level->id,
+            'grade_id' => $grade->id,
+            'grade' => $grade->name,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/classrooms/Create')
+            ->where('initialDefaults.level_id', $this->level->id)
+            ->where('initialDefaults.grade_id', $grade->id)
+            ->where('initialDefaults.grade', '1.º GRADO')
+            ->has('levels')
+            ->has('grades')
+            ->has('shifts')
+        );
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.classrooms.edit', $classroom))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/classrooms/Edit')
+            ->where('classroom.id', $classroom->id)
+            ->where('classroom.section', 'A')
+            ->has('classroomStudents')
+        );
+
+    $viewerOnly = User::factory()->create([
+        'role' => 'inspector',
+        'permissions' => ['institution.view'],
+    ]);
+
+    $this->actingAs($viewerOnly)
+        ->get(route('institutional.structure.classrooms.create'))
+        ->assertForbidden();
+
+    $this->actingAs($viewerOnly)
+        ->get(route('institutional.structure.classrooms.edit', $classroom))
+        ->assertForbidden();
+});
+
+test('classroom create and edit redirects honor save_and_new and inline modes', function () {
+    $grade = Grade::firstOrCreate(
+        ['educational_level_id' => $this->level->id, 'code' => 'REDIR-1'],
+        ['name' => '2.º Grado', 'display_order' => 2]
+    );
+
+    // save_and_new redirects back to create with next section label
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => $grade->name,
+            'section' => 'A',
+            'capacity' => 30,
+            'save_and_new' => true,
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms.create', [
+            'level_id' => $this->level->id,
+            'grade_id' => $grade->id,
+            'grade' => '2.º GRADO',
+            'shift_id' => $this->shift->id,
+            'capacity' => 30,
+            'section' => 'B',
+        ]));
+
+    // Normal save redirects to classrooms list (even if grade string is omitted when grade_id is provided)
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => '',
+            'section' => 'B',
+            'capacity' => 30,
+            'tutor' => 'Prof. Juan Pérez',
+            'co_tutor' => 'Prof. María López',
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    $classroom = Classroom::where('grade_id', $grade->id)->where('section', 'B')->firstOrFail();
+    expect($classroom->tutor)->toBe('PROF. JUAN PÉREZ')
+        ->and($classroom->co_tutor)->toBe('PROF. MARÍA LÓPEZ');
+
+    // Standalone edit redirects to classrooms list
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'educational_level_id' => $this->level->id,
+            'grade_id' => $grade->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => $grade->name,
+            'section' => 'B',
+            'capacity' => 32,
+            'tutor' => 'Prof. Ana Torres',
+            'co_tutor' => 'Prof. Carlos Ruiz',
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    expect($classroom->fresh()->capacity)->toBe(32)
+        ->and($classroom->fresh()->tutor)->toBe('PROF. ANA TORRES')
+        ->and($classroom->fresh()->co_tutor)->toBe('PROF. CARLOS RUIZ');
+});
+
+test('classroom can be created in enrolling status and closed status syncs is_active', function () {
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO MATRICULA',
+            'section' => 'M',
+            'capacity' => 25,
+            'status' => 'ENROLLING',
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    $classroom = Classroom::where('section', 'M')->where('grade', 'GRADO MATRICULA')->firstOrFail();
+    expect($classroom->status)->toBe('ENROLLING')
+        ->and($classroom->is_active)->toBeTrue();
+
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO MATRICULA',
+            'section' => 'M',
+            'capacity' => 25,
+            'status' => 'CLOSED',
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    expect($classroom->fresh()->status)->toBe('CLOSED')
+        ->and($classroom->fresh()->is_active)->toBeFalse();
+
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'grade' => 'GRADO MATRICULA',
+            'section' => 'N',
+            'status' => 'INVALID',
+        ])
+        ->assertSessionHasErrors(['status']);
+});
+
+test('classroom create and edit assign, sync, and transfer students via student_ids', function () {
+    $schoolYear = SchoolYear::firstOrCreate(
+        ['is_current' => true],
+        [
+            'name' => '2026',
+            'starts_at' => '2026-03-01',
+            'ends_at' => '2026-12-20',
+            'status' => SchoolYearStatus::ACTIVE,
+            'is_active' => true,
+        ]
+    );
+
+    $studentA = Student::create([
+        'code' => 'EST-SYNC-001',
+        'document_number' => '70112233',
+        'first_name' => 'Lucia',
+        'last_name' => 'Alvarez',
+        'birth_date' => '2018-05-10',
+        'status' => 'ACTIVE',
+    ]);
+
+    $studentB = Student::create([
+        'code' => 'EST-SYNC-002',
+        'document_number' => '70112234',
+        'first_name' => 'Mateo',
+        'last_name' => 'Zapata',
+        'birth_date' => '2018-08-20',
+        'status' => 'ACTIVE',
+    ]);
+
+    $this->actingAs($this->director)
+        ->get(route('institutional.structure.classrooms.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('institutional/structure/classrooms/Create')
+            ->has('availableStudents')
+        );
+
+    // Create classroom with studentA assigned
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO ALUMNOS',
+            'section' => 'A',
+            'capacity' => 2,
+            'student_ids' => [$studentA->id],
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    $classroom = Classroom::where('grade', 'GRADO ALUMNOS')->where('section', 'A')->firstOrFail();
+
+    expect(StudentEnrollment::where('classroom_id', $classroom->id)
+        ->where('school_year_id', $schoolYear->id)
+        ->where('student_id', $studentA->id)
+        ->where('status', 'ACTIVE')
+        ->exists())->toBeTrue();
+
+    // Update classroom: remove studentA and add studentB
+    $this->actingAs($this->director)
+        ->put(route('institutional.classrooms.update', $classroom), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO ALUMNOS',
+            'section' => 'A',
+            'capacity' => 2,
+            'student_ids' => [$studentB->id],
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    expect(StudentEnrollment::where('classroom_id', $classroom->id)
+        ->where('school_year_id', $schoolYear->id)
+        ->where('student_id', $studentA->id)
+        ->where('status', 'WITHDRAWN')
+        ->exists())->toBeTrue()
+        ->and(StudentEnrollment::where('classroom_id', $classroom->id)
+            ->where('school_year_id', $schoolYear->id)
+            ->where('student_id', $studentB->id)
+            ->where('status', 'ACTIVE')
+            ->exists())->toBeTrue();
+
+    // Create another classroom and transfer studentB into it
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO ALUMNOS',
+            'section' => 'B',
+            'capacity' => 1,
+            'student_ids' => [$studentB->id],
+        ])
+        ->assertRedirect(route('institutional.structure.classrooms'));
+
+    $classroomB = Classroom::where('grade', 'GRADO ALUMNOS')->where('section', 'B')->firstOrFail();
+
+    expect(StudentEnrollment::where('classroom_id', $classroom->id)
+        ->where('school_year_id', $schoolYear->id)
+        ->where('student_id', $studentB->id)
+        ->where('status', 'TRANSFERRED')
+        ->exists())->toBeTrue()
+        ->and(StudentEnrollment::where('classroom_id', $classroomB->id)
+            ->where('school_year_id', $schoolYear->id)
+            ->where('student_id', $studentB->id)
+            ->where('status', 'ACTIVE')
+            ->exists())->toBeTrue();
+
+    // Exceeding capacity is rejected
+    $this->actingAs($this->director)
+        ->post(route('institutional.classrooms.store'), [
+            'educational_level_id' => $this->level->id,
+            'school_shift_id' => $this->shift->id,
+            'grade' => 'GRADO ALUMNOS',
+            'section' => 'C',
+            'capacity' => 1,
+            'student_ids' => [$studentA->id, $studentB->id],
+        ])
+        ->assertSessionHasErrors(['error']);
 });

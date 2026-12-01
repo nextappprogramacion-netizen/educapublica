@@ -22,12 +22,13 @@ class InstitutionController extends Controller
     /**
      * Institutional settings view.
      */
-    public function edit(): Response
+    public function edit(Request $request): Response
     {
-        Gate::authorize('manageInstitution', Institution::class);
+        Gate::authorize('view', Institution::class);
 
         return Inertia::render('institutional/Settings', [
             'institution' => $this->service->getInstitution(),
+            'canManage' => $request->user()?->can('manageInstitution', Institution::class) ?? false,
         ]);
     }
 

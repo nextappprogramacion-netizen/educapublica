@@ -31,8 +31,10 @@
 
     let {
         institution,
+        canManage = true,
     }: {
         institution: Institution;
+        canManage?: boolean;
     } = $props();
 
     type NotebookTab = 'general' | 'location' | 'attendance';
@@ -193,21 +195,29 @@
             class="flex flex-wrap items-center justify-between gap-3"
         >
             <div class="flex items-center gap-2">
-                <button
-                    type="submit"
-                    disabled={form.processing}
-                    class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-60"
-                >
-                    {form.processing ? 'Guardando...' : 'Guardar'}
-                </button>
-                <button
-                    type="button"
-                    onclick={discardChanges}
-                    disabled={form.processing}
-                    class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
-                >
-                    Descartar
-                </button>
+                {#if canManage}
+                    <button
+                        type="submit"
+                        disabled={form.processing}
+                        class="bg-[#00A09D] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white hover:bg-[#008784] disabled:opacity-60"
+                    >
+                        {form.processing ? 'Guardando...' : 'Guardar'}
+                    </button>
+                    <button
+                        type="button"
+                        onclick={discardChanges}
+                        disabled={form.processing}
+                        class="border border-[#ced4da] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                    >
+                        Descartar
+                    </button>
+                {:else}
+                    <span
+                        class="border border-[#ced4da] bg-[#f8f9fa] px-3 py-1 text-xs font-medium text-[#6c757d] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                    >
+                        Modo solo lectura
+                    </span>
+                {/if}
             </div>
 
             <!-- Odoo Statusbar Pipeline -->
@@ -336,34 +346,36 @@
                                 <Landmark class="h-10 w-10 text-[#adb5bd]" />
                             {/if}
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <input
-                                bind:this={fileInputEl}
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                onchange={handleLogoChange}
-                                class="hidden"
-                            />
-                            <button
-                                type="button"
-                                onclick={() => fileInputEl?.click()}
-                                class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-                            >
-                                <Upload class="h-3 w-3" />
-                                <span>Logo</span>
-                            </button>
-                            {#if institution.logo_url}
+                        {#if canManage}
+                            <div class="flex items-center gap-1.5">
+                                <input
+                                    bind:this={fileInputEl}
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    onchange={handleLogoChange}
+                                    class="hidden"
+                                />
                                 <button
                                     type="button"
-                                    disabled={isDeletingLogo}
-                                    onclick={deleteStoredLogo}
-                                    title="Eliminar logo"
-                                    class="border border-[#ced4da] bg-white p-1 text-rose-600 hover:bg-rose-50 dark:border-neutral-700 dark:bg-neutral-800"
+                                    onclick={() => fileInputEl?.click()}
+                                    class="inline-flex items-center gap-1 border border-[#ced4da] bg-white px-2 py-0.5 text-[11px] font-medium text-[#4c4c4c] hover:border-[#00A09D] hover:text-[#00A09D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
                                 >
-                                    <Trash2 class="h-3 w-3" />
+                                    <Upload class="h-3 w-3" />
+                                    <span>Logo</span>
                                 </button>
-                            {/if}
-                        </div>
+                                {#if institution.logo_url}
+                                    <button
+                                        type="button"
+                                        disabled={isDeletingLogo}
+                                        onclick={deleteStoredLogo}
+                                        title="Eliminar logo"
+                                        class="border border-[#ced4da] bg-white p-1 text-rose-600 hover:bg-rose-50 dark:border-neutral-700 dark:bg-neutral-800"
+                                    >
+                                        <Trash2 class="h-3 w-3" />
+                                    </button>
+                                {/if}
+                            </div>
+                        {/if}
                     </div>
                 </div>
 
@@ -718,6 +730,30 @@
                                         {/each}
                                     </div>
                                 </div>
+                            </div>
+                        {/if}
+
+                        {#if canManage}
+                            <div
+                                class="mt-6 border-t border-[#eceef0] pt-4 dark:border-neutral-800"
+                            >
+                                <label
+                                    for="inst-reason"
+                                    class="block text-xs font-bold text-[#4c4c4c] dark:text-neutral-300"
+                                >
+                                    Motivo del cambio (opcional, para auditoría)
+                                </label>
+                                <input
+                                    id="inst-reason"
+                                    name="reason"
+                                    type="text"
+                                    bind:value={form.reason}
+                                    oninput={(e) =>
+                                        (form.reason =
+                                            e.currentTarget.value.toUpperCase())}
+                                    placeholder="EJ. ACTUALIZACIÓN DE RESOLUCIÓN DIRECTORAL O TOLERANCIA..."
+                                    class="mt-1 w-full border-0 border-b border-[#ced4da] bg-transparent py-1 text-xs uppercase focus:border-[#00A09D] focus:outline-none dark:border-neutral-700"
+                                />
                             </div>
                         {/if}
                     </div>
