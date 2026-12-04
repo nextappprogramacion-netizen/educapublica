@@ -2,6 +2,7 @@
 
 namespace App\Modules\InstitutionalManagement\Requests;
 
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,19 +31,28 @@ class StoreGradeRequest extends FormRequest
      */
     public function rules(): array
     {
+        $institutionId = app(TenantContext::class)->idOrFail();
+
         return [
-            'educational_level_id' => ['required', 'exists:educational_levels,id'],
+            'educational_level_id' => [
+                'required',
+                Rule::exists('educational_levels', 'id')->where('institution_id', $institutionId),
+            ],
             'name' => [
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('grades', 'name')->where('educational_level_id', $this->educational_level_id),
+                Rule::unique('grades', 'name')
+                    ->where('institution_id', $institutionId)
+                    ->where('educational_level_id', $this->educational_level_id),
             ],
             'code' => [
                 'required',
                 'string',
                 'max:20',
-                Rule::unique('grades')->where('educational_level_id', $this->educational_level_id),
+                Rule::unique('grades', 'code')
+                    ->where('institution_id', $institutionId)
+                    ->where('educational_level_id', $this->educational_level_id),
             ],
             'display_order' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],

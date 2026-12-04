@@ -4,7 +4,9 @@ namespace App\Modules\InstitutionalManagement\Requests;
 
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreSchoolYearRequest extends FormRequest
@@ -32,8 +34,10 @@ class StoreSchoolYearRequest extends FormRequest
      */
     public function rules(): array
     {
+        $institutionId = app(TenantContext::class)->idOrFail();
+
         return [
-            'name' => ['required', 'string', 'max:50', 'unique:school_years,name'],
+            'name' => ['required', 'string', 'max:50', Rule::unique('school_years', 'name')->where('institution_id', $institutionId)],
             'code' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
@@ -49,7 +53,10 @@ class StoreSchoolYearRequest extends FormRequest
             $endsAt = $this->input('ends_at');
 
             if ($startsAt && $endsAt) {
-                $overlapping = SchoolYear::where('status', '!=', SchoolYearStatus::ARCHIVED->value)
+                $institutionId = app(TenantContext::class)->idOrFail();
+
+                $overlapping = SchoolYear::where('institution_id', $institutionId)
+                    ->where('status', '!=', SchoolYearStatus::ARCHIVED->value)
                     ->whereDate('starts_at', '<=', $endsAt)
                     ->whereDate('ends_at', '>=', $startsAt)
                     ->first();

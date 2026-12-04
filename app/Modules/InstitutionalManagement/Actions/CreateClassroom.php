@@ -15,8 +15,8 @@ class CreateClassroom
     /**
      * @param  array<string, mixed>  $data
      */
-    public function execute(array $data, ?User $user = null): Classroom
+    public function execute(array $data, ?User $user = null, ?int $institutionId = null): Classroom
     {
-        return $this->service->createClassroom($data, $user);
+        return $this->service->createClassroom($data, $user, $institutionId);
     }
 }

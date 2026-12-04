@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ResolveTenant;
 use App\Modules\Attendance\Controllers\AttendanceGateController;
 use App\Modules\Attendance\Controllers\AttendanceHistoryController;
 use App\Modules\Attendance\Controllers\AttendanceScanController;
@@ -136,41 +137,59 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('settings/logo', [InstitutionController::class, 'deleteLogo'])->name('settings.logo.delete');
 
         // Años Escolares
-        Route::get('school-years', [InstitutionalSchoolYearController::class, 'index'])->name('school-years.index');
-        Route::post('school-years', [InstitutionalSchoolYearController::class, 'store'])->name('school-years.store');
-        Route::put('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'update'])->name('school-years.update');
-        Route::patch('school-years/{schoolYear}/activate', [InstitutionalSchoolYearController::class, 'activate'])->name('school-years.activate');
-        Route::patch('school-years/{schoolYear}/close', [InstitutionalSchoolYearController::class, 'close'])->name('school-years.close');
-        Route::patch('school-years/{schoolYear}/archive', [InstitutionalSchoolYearController::class, 'archive'])->name('school-years.archive');
-        Route::delete('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'destroy'])->name('school-years.destroy');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::get('school-years', [InstitutionalSchoolYearController::class, 'index'])->name('school-years.index');
+            Route::post('school-years', [InstitutionalSchoolYearController::class, 'store'])->name('school-years.store');
+            Route::put('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'update'])->name('school-years.update');
+            Route::patch('school-years/{schoolYear}/activate', [InstitutionalSchoolYearController::class, 'activate'])->name('school-years.activate');
+            Route::patch('school-years/{schoolYear}/close', [InstitutionalSchoolYearController::class, 'close'])->name('school-years.close');
+            Route::patch('school-years/{schoolYear}/archive', [InstitutionalSchoolYearController::class, 'archive'])->name('school-years.archive');
+            Route::delete('school-years/{schoolYear}', [InstitutionalSchoolYearController::class, 'destroy'])->name('school-years.destroy');
+        });
 
         // Estructura Educativa (Vistas independientes: Aulas, Grados, Niveles, Turnos, Tutores, Aforos, Período Lectivo)
         Route::redirect('structure', '/institutional/structure/classrooms');
-        Route::get('structure/classrooms', [AcademicStructureController::class, 'classrooms'])->name('structure.classrooms');
-        Route::get('structure/classrooms/create', [AcademicStructureController::class, 'createClassroom'])->name('structure.classrooms.create');
-        Route::get('structure/classrooms/{classroom}/edit', [AcademicStructureController::class, 'editClassroom'])->name('structure.classrooms.edit');
-        Route::get('structure/grades', [AcademicStructureController::class, 'grades'])->name('structure.grades');
-        Route::get('structure/levels', [AcademicStructureController::class, 'levels'])->name('structure.levels');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::get('structure/classrooms', [AcademicStructureController::class, 'classrooms'])->name('structure.classrooms');
+            Route::get('structure/classrooms/create', [AcademicStructureController::class, 'createClassroom'])->name('structure.classrooms.create');
+            Route::get('structure/classrooms/{classroom}/edit', [AcademicStructureController::class, 'editClassroom'])->name('structure.classrooms.edit');
+        });
+        Route::get('structure/grades', [AcademicStructureController::class, 'grades'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.grades');
+        Route::get('structure/levels', [AcademicStructureController::class, 'levels'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.levels');
         Route::get('structure/rooms', [AcademicStructureController::class, 'rooms'])->name('structure.rooms');
-        Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])->name('structure.shifts');
+        Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.shifts');
         Route::get('structure/capacity', [AcademicStructureController::class, 'capacity'])->name('structure.capacity');
         Route::get('structure/academic-period', [AcademicStructureController::class, 'academicPeriod'])->name('structure.academic-period');
 
-        Route::post('levels', [AcademicStructureController::class, 'storeLevel'])->name('levels.store');
-        Route::put('levels/{educationalLevel}', [AcademicStructureController::class, 'updateLevel'])->name('levels.update');
-        Route::delete('levels/{educationalLevel}', [AcademicStructureController::class, 'destroyLevel'])->name('levels.destroy');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::post('levels', [AcademicStructureController::class, 'storeLevel'])->name('levels.store');
+            Route::put('levels/{educationalLevel}', [AcademicStructureController::class, 'updateLevel'])->name('levels.update');
+            Route::delete('levels/{educationalLevel}', [AcademicStructureController::class, 'destroyLevel'])->name('levels.destroy');
+        });
 
-        Route::post('grades', [AcademicStructureController::class, 'storeGrade'])->name('grades.store');
-        Route::put('grades/{grade}', [AcademicStructureController::class, 'updateGrade'])->name('grades.update');
-        Route::delete('grades/{grade}', [AcademicStructureController::class, 'destroyGrade'])->name('grades.destroy');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::post('grades', [AcademicStructureController::class, 'storeGrade'])->name('grades.store');
+            Route::put('grades/{grade}', [AcademicStructureController::class, 'updateGrade'])->name('grades.update');
+            Route::delete('grades/{grade}', [AcademicStructureController::class, 'destroyGrade'])->name('grades.destroy');
+        });
 
-        Route::post('classrooms', [AcademicStructureController::class, 'storeClassroom'])->name('classrooms.store');
-        Route::put('classrooms/{classroom}', [AcademicStructureController::class, 'updateClassroom'])->name('classrooms.update');
-        Route::delete('classrooms/{classroom}', [AcademicStructureController::class, 'destroyClassroom'])->name('classrooms.destroy');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::post('classrooms', [AcademicStructureController::class, 'storeClassroom'])->name('classrooms.store');
+            Route::put('classrooms/{classroom}', [AcademicStructureController::class, 'updateClassroom'])->name('classrooms.update');
+            Route::delete('classrooms/{classroom}', [AcademicStructureController::class, 'destroyClassroom'])->name('classrooms.destroy');
+        });
 
-        Route::post('shifts', [AcademicStructureController::class, 'storeShift'])->name('shifts.store');
-        Route::put('shifts/{schoolShift}', [AcademicStructureController::class, 'updateShift'])->name('shifts.update');
-        Route::delete('shifts/{schoolShift}', [AcademicStructureController::class, 'destroyShift'])->name('shifts.destroy');
+        Route::middleware(ResolveTenant::class)->group(function () {
+            Route::post('shifts', [AcademicStructureController::class, 'storeShift'])->name('shifts.store');
+            Route::put('shifts/{schoolShift}', [AcademicStructureController::class, 'updateShift'])->name('shifts.update');
+            Route::delete('shifts/{schoolShift}', [AcademicStructureController::class, 'destroyShift'])->name('shifts.destroy');
+        });
 
         // Calendario Escolar y Feriados
         Route::get('calendar', [SchoolCalendarController::class, 'index'])->name('calendar.index');

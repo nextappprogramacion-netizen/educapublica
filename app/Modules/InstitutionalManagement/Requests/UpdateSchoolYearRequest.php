@@ -6,6 +6,7 @@ use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Models\StudentEnrollment;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -16,6 +17,13 @@ class UpdateSchoolYearRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        $routeYear = $this->route('schoolYear') ?? $this->route('school_year');
+        $yearModel = $routeYear instanceof SchoolYear ? $routeYear : ($routeYear ? SchoolYear::find($routeYear) : null);
+
+        if ($yearModel !== null && (int) $yearModel->getAttribute('institution_id') !== app(TenantContext::class)->idOrFail()) {
+            abort(404);
+        }
+
         return true;
     }
 
@@ -38,9 +46,10 @@ class UpdateSchoolYearRequest extends FormRequest
     public function rules(): array
     {
         $yearId = $this->route('schoolYear')?->id ?? $this->route('school_year')?->id ?? $this->route('schoolYear');
+        $institutionId = app(TenantContext::class)->idOrFail();
 
         return [
-            'name' => ['required', 'string', 'max:50', Rule::unique('school_years', 'name')->ignore($yearId)],
+            'name' => ['required', 'string', 'max:50', Rule::unique('school_years', 'name')->where('institution_id', $institutionId)->ignore($yearId)],
             'code' => ['nullable', 'string', 'max:20'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
@@ -66,7 +75,10 @@ class UpdateSchoolYearRequest extends FormRequest
             $endsAt = $this->input('ends_at');
 
             if ($startsAt && $endsAt) {
-                $overlapping = SchoolYear::where('status', '!=', SchoolYearStatus::ARCHIVED->value)
+                $institutionId = app(TenantContext::class)->idOrFail();
+
+                $overlapping = SchoolYear::where('institution_id', $institutionId)
+                    ->where('status', '!=', SchoolYearStatus::ARCHIVED->value)
                     ->when($yearId, fn ($q) => $q->where('id', '!=', $yearId))
                     ->whereDate('starts_at', '<=', $endsAt)
                     ->whereDate('ends_at', '>=', $startsAt)

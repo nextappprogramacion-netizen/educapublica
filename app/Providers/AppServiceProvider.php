@@ -14,6 +14,7 @@ use App\Modules\QrIdentification\Models\StudentQrCode;
 use App\Modules\QrIdentification\Policies\StudentQrPolicy;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Policies\StudentPolicy;
+use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(TenantContext::class);
     }
 
     /**

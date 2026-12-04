@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -14,7 +15,8 @@ class SchoolYearService
 {
     public function __construct(
         protected InstitutionalAuditService $auditService,
-        protected SchoolCalendarService $calendarService
+        protected SchoolCalendarService $calendarService,
+        protected TenantContext $tenantContext,
     ) {}
 
     /**
@@ -24,7 +26,10 @@ class SchoolYearService
      */
     public function getAllYears(): Collection
     {
-        return SchoolYear::orderByDesc('starts_at')->get();
+        return SchoolYear::query()
+            ->where('institution_id', $this->tenantContext->idOrFail())
+            ->orderByDesc('starts_at')
+            ->get();
     }
 
     /**
@@ -32,7 +37,10 @@ class SchoolYearService
      */
     public function getCurrentYear(): ?SchoolYear
     {
-        return SchoolYear::where('is_current', true)->first();
+        return SchoolYear::query()
+            ->where('institution_id', $this->tenantContext->idOrFail())
+            ->where('is_current', true)
+            ->first();
     }
 
     /**
@@ -42,20 +50,29 @@ class SchoolYearService
      */
     public function createYear(array $data, ?User $user = null): SchoolYear
     {
-        return DB::transaction(function () use ($data, $user) {
+        $institutionId = $this->tenantContext->idOrFail();
+
+        return DB::transaction(function () use ($data, $user, $institutionId) {
+            unset($data['institution_id']);
             $data['status'] = SchoolYearStatus::DRAFT->value;
             $data['is_current'] = false;
             $data['is_active'] = false;
 
-            $year = SchoolYear::create($data);
+            $year = new SchoolYear;
+            $year->forceFill([
+                ...$data,
+                'institution_id' => $institutionId,
+            ])->save();
 
             // Automatically create default main calendar for the school year
-            $calendar = SchoolCalendar::create([
+            $calendar = new SchoolCalendar;
+            $calendar->forceFill([
+                'institution_id' => $institutionId,
                 'school_year_id' => $year->id,
                 'name' => "Calendario Académico {$year->name}",
                 'description' => "Calendario escolar para el año {$year->name}",
                 'status' => 'ACTIVE',
-            ]);
+            ])->save();
 
             // Pre-populate Peru's official national holidays within this school year's date range
             $this->calendarService->seedPeruNationalHolidaysForCalendar($calendar, $user);
@@ -80,6 +97,8 @@ class SchoolYearService
      */
     public function updateYear(SchoolYear $year, array $data, ?User $user = null): SchoolYear
     {
+        $this->assertOwnership($year);
+
         return DB::transaction(function () use ($year, $data, $user) {
             if ($year->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException('No se puede modificar un año escolar archivado (modo solo lectura).');
@@ -87,8 +106,8 @@ class SchoolYearService
 
             $oldValues = $year->toArray();
 
-            // Prevent changing lifecycle flags via basic update (must use activateYear / closeYear / archiveYear)
-            unset($data['is_current'], $data['is_active'], $data['status']);
+            // Prevent changing lifecycle flags or tenant ownership via basic update
+            unset($data['institution_id'], $data['is_current'], $data['is_active'], $data['status']);
 
             $year->update($data);
 
@@ -116,12 +135,15 @@ class SchoolYearService
      */
     public function activateYear(SchoolYear $year, ?User $user = null, ?string $reason = null): SchoolYear
     {
-        return DB::transaction(function () use ($year, $user, $reason) {
+        $institutionId = $this->assertOwnership($year);
+
+        return DB::transaction(function () use ($year, $user, $reason, $institutionId) {
             if ($year->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException("No se puede activar un año escolar en estado {$year->status->label()}.");
             }
 
-            $previousCurrent = SchoolYear::where('is_current', true)
+            $previousCurrent = SchoolYear::where('institution_id', $institutionId)
+                ->where('is_current', true)
                 ->where('id', '!=', $year->id)
                 ->first();
 
@@ -178,6 +200,8 @@ class SchoolYearService
      */
     public function closeYear(SchoolYear $year, ?User $user = null, ?string $reason = null): SchoolYear
     {
+        $this->assertOwnership($year);
+
         return DB::transaction(function () use ($year, $user, $reason) {
             if ($year->status !== SchoolYearStatus::ACTIVE && ! $year->is_current) {
                 throw new InvalidArgumentException("Solo se puede cerrar un año escolar activo (estado actual: {$year->status->label()}).");
@@ -213,6 +237,8 @@ class SchoolYearService
      */
     public function archiveYear(SchoolYear $year, ?User $user = null): SchoolYear
     {
+        $this->assertOwnership($year);
+
         return DB::transaction(function () use ($year, $user) {
             if ($year->is_current || $year->status === SchoolYearStatus::ACTIVE) {
                 throw new InvalidArgumentException('No se puede archivar el año escolar vigente. Ciérrelo o active otro año primero.');
@@ -252,6 +278,8 @@ class SchoolYearService
      */
     public function deleteYear(SchoolYear $year, ?User $user = null): void
     {
+        $this->assertOwnership($year);
+
         DB::transaction(function () use ($year, $user) {
             if ($year->is_current || $year->status === SchoolYearStatus::ACTIVE) {
                 throw new InvalidArgumentException('No se puede eliminar el año escolar vigente. Ciérrelo o active otro año primero.');
@@ -285,5 +313,16 @@ class SchoolYearService
 
             $year->delete();
         });
+    }
+
+    private function assertOwnership(SchoolYear $year): int
+    {
+        $institutionId = $this->tenantContext->idOrFail();
+
+        if ((int) $year->getAttribute('institution_id') !== $institutionId) {
+            throw new InvalidArgumentException('El año escolar no pertenece a la institución activa.');
+        }
+
+        return $institutionId;
     }
 }

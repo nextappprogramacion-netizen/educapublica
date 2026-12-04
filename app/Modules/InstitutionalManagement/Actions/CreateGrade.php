@@ -15,8 +15,8 @@ class CreateGrade
     /**
      * @param  array<string, mixed>  $data
      */
-    public function execute(array $data, ?User $user = null): Grade
+    public function execute(array $data, ?User $user = null, ?int $institutionId = null): Grade
     {
-        return $this->service->createGrade($data, $user);
+        return $this->service->createGrade($data, $user, $institutionId);
     }
 }

@@ -10,6 +10,8 @@ use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Requests\StoreSchoolYearRequest;
 use App\Modules\InstitutionalManagement\Requests\UpdateSchoolYearRequest;
 use App\Modules\InstitutionalManagement\Services\SchoolYearService;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,18 +28,34 @@ class SchoolYearController extends Controller
     /**
      * List school years with their active state and enrollment stats.
      */
-    public function index(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function index(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
 
-        $years = SchoolYear::withCount('enrollments')
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.school-years.view')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+
+        $years = SchoolYear::query()
+            ->where('institution_id', $institutionId)
+            ->withCount('enrollments')
             ->with('calendar')
             ->orderByDesc('starts_at')
             ->get();
 
+        $currentYear = SchoolYear::query()
+            ->where('institution_id', $institutionId)
+            ->where('is_current', true)
+            ->first();
+
         return Inertia::render('institutional/SchoolYears', [
             'years' => $years,
-            'currentYear' => $this->service->getCurrentYear(),
+            'currentYear' => $currentYear,
         ]);
     }
 
@@ -46,9 +64,10 @@ class SchoolYearController extends Controller
      */
     public function store(
         StoreSchoolYearRequest $request,
-        CreateSchoolYear $action
+        CreateSchoolYear $action,
+        TenantPermissions $tenantPermissions,
     ): RedirectResponse {
-        Gate::authorize('createYear', Institution::class);
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.create');
 
         $action->execute($request->validated(), $request->user());
 
@@ -60,9 +79,12 @@ class SchoolYearController extends Controller
      */
     public function update(
         UpdateSchoolYearRequest $request,
-        SchoolYear $schoolYear
+        SchoolYear $schoolYear,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
     ): RedirectResponse {
-        Gate::authorize('updateYear', Institution::class);
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.update');
+        $this->assertBelongsToInstitution($schoolYear, $tenantContext);
 
         try {
             $this->service->updateYear($schoolYear, $request->validated(), $request->user());
@@ -79,9 +101,12 @@ class SchoolYearController extends Controller
     public function activate(
         Request $request,
         SchoolYear $schoolYear,
-        ActivateSchoolYear $action
+        ActivateSchoolYear $action,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
     ): RedirectResponse {
-        Gate::authorize('activateYear', Institution::class);
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.activate');
+        $this->assertBelongsToInstitution($schoolYear, $tenantContext);
 
         $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
@@ -103,9 +128,14 @@ class SchoolYearController extends Controller
     /**
      * Close a school year.
      */
-    public function close(Request $request, SchoolYear $schoolYear): RedirectResponse
-    {
-        Gate::authorize('updateYear', Institution::class);
+    public function close(
+        Request $request,
+        SchoolYear $schoolYear,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.close');
+        $this->assertBelongsToInstitution($schoolYear, $tenantContext);
 
         $reason = is_string($request->input('reason'))
             ? mb_strtoupper(trim($request->input('reason')), 'UTF-8')
@@ -123,9 +153,14 @@ class SchoolYearController extends Controller
     /**
      * Archive a school year.
      */
-    public function archive(Request $request, SchoolYear $schoolYear): RedirectResponse
-    {
-        Gate::authorize('updateYear', Institution::class);
+    public function archive(
+        Request $request,
+        SchoolYear $schoolYear,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.archive');
+        $this->assertBelongsToInstitution($schoolYear, $tenantContext);
 
         try {
             $this->service->archiveYear($schoolYear, $request->user());
@@ -139,9 +174,14 @@ class SchoolYearController extends Controller
     /**
      * Delete a school year.
      */
-    public function destroy(Request $request, SchoolYear $schoolYear): RedirectResponse
-    {
-        Gate::authorize('updateYear', Institution::class);
+    public function destroy(
+        Request $request,
+        SchoolYear $schoolYear,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $this->authorizePermission($request, $tenantPermissions, 'institutional.school-years.delete');
+        $this->assertBelongsToInstitution($schoolYear, $tenantContext);
 
         $yearName = $schoolYear->name;
 
@@ -151,6 +191,22 @@ class SchoolYearController extends Controller
             return back()->with('success', "El año escolar {$yearName} ha sido eliminado correctamente.");
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    private function authorizePermission(Request $request, TenantPermissions $tenantPermissions, string $permission): void
+    {
+        $user = $request->user();
+
+        if ($user === null || ! $tenantPermissions->allows($user, $permission)) {
+            abort(403);
+        }
+    }
+
+    private function assertBelongsToInstitution(SchoolYear $schoolYear, TenantContext $tenantContext): void
+    {
+        if ((int) $schoolYear->getAttribute('institution_id') !== $tenantContext->idOrFail()) {
+            abort(404);
         }
     }
 }

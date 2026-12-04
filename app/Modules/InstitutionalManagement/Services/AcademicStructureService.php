@@ -26,14 +26,19 @@ class AcademicStructureService
      *
      * @return Collection<int, EducationalLevel>
      */
-    public function getHierarchy(): Collection
+    public function getHierarchy(?int $institutionId = null): Collection
     {
-        $targetYearId = SchoolYear::where('is_current', true)->value('id')
-            ?? SchoolYear::where('is_active', true)->value('id')
-            ?? SchoolYear::where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->value('id');
+        $yearQuery = fn () => SchoolYear::query()->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
 
-        $enrollmentCountConstraint = function ($eq) use ($targetYearId): void {
+        $targetYearId = $yearQuery()->where('is_current', true)->value('id')
+            ?? $yearQuery()->where('is_active', true)->value('id')
+            ?? $yearQuery()->where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->value('id');
+
+        $enrollmentCountConstraint = function ($eq) use ($targetYearId, $institutionId): void {
             $eq->where('status', 'ACTIVE');
+            if ($institutionId !== null) {
+                $eq->where('institution_id', $institutionId);
+            }
             if ($targetYearId !== null) {
                 $eq->where('school_year_id', $targetYearId);
             } else {
@@ -41,24 +46,30 @@ class AcademicStructureService
             }
         };
 
-        return EducationalLevel::with([
-            'coordinatorTeacher:id,code,title,first_name,last_name,specialty,email,educational_level_id,status',
-            'grades' => function ($q) use ($enrollmentCountConstraint) {
-                $q->orderBy('display_order')->with([
-                    'classrooms' => function ($cq) use ($enrollmentCountConstraint) {
-                        $cq->with('shift')
-                            ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
-                            ->orderBy('section');
-                    },
-                ]);
-            },
-            'classrooms' => function ($q) use ($enrollmentCountConstraint) {
-                $q->with(['gradeModel', 'shift'])
-                    ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
-                    ->orderBy('grade')
-                    ->orderBy('section');
-            },
-        ])
+        return EducationalLevel::query()
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+            ->with([
+                'coordinatorTeacher:id,code,title,first_name,last_name,specialty,email,educational_level_id,status',
+                'grades' => function ($q) use ($enrollmentCountConstraint, $institutionId) {
+                    $q->when($institutionId !== null, fn ($gq) => $gq->where('institution_id', $institutionId))
+                        ->orderBy('display_order')
+                        ->with([
+                            'classrooms' => function ($cq) use ($enrollmentCountConstraint, $institutionId) {
+                                $cq->when($institutionId !== null, fn ($crq) => $crq->where('institution_id', $institutionId))
+                                    ->with('shift')
+                                    ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
+                                    ->orderBy('section');
+                            },
+                        ]);
+                },
+                'classrooms' => function ($q) use ($enrollmentCountConstraint, $institutionId) {
+                    $q->when($institutionId !== null, fn ($crq) => $crq->where('institution_id', $institutionId))
+                        ->with(['gradeModel', 'shift'])
+                        ->withCount(['enrollments as active_enrollments_count' => $enrollmentCountConstraint])
+                        ->orderBy('grade')
+                        ->orderBy('section');
+                },
+            ])
             ->orderBy('id')
             ->get();
     }
@@ -94,14 +105,20 @@ class AcademicStructureService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createLevel(array $data, ?User $user = null): EducationalLevel
+    public function createLevel(array $data, ?User $user = null, ?int $institutionId = null): EducationalLevel
     {
-        return DB::transaction(function () use ($data, $user) {
+        return DB::transaction(function () use ($data, $user, $institutionId) {
+            unset($data['institution_id']);
             $data['code'] = mb_strtoupper(trim((string) $data['code']), 'UTF-8');
             $data['is_active'] = $data['is_active'] ?? true;
             $data = $this->resolveLevelCoordinatorData($data);
 
-            $level = EducationalLevel::create($data);
+            $level = new EducationalLevel;
+            $level->forceFill(
+                $institutionId !== null
+                    ? [...$data, 'institution_id' => $institutionId]
+                    : $data
+            )->save();
 
             $this->auditService->log(
                 action: 'CREATE_LEVEL',
@@ -187,10 +204,28 @@ class AcademicStructureService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createGrade(array $data, ?User $user = null): Grade
+    public function createGrade(array $data, ?User $user = null, ?int $institutionId = null): Grade
     {
-        return DB::transaction(function () use ($data, $user) {
-            $grade = Grade::create($data);
+        return DB::transaction(function () use ($data, $user, $institutionId) {
+            unset($data['institution_id']);
+
+            if ($institutionId !== null) {
+                $levelBelongsToInstitution = EducationalLevel::query()
+                    ->where('id', $data['educational_level_id'] ?? null)
+                    ->where('institution_id', $institutionId)
+                    ->exists();
+
+                if (! $levelBelongsToInstitution) {
+                    throw new InvalidArgumentException('El nivel educativo seleccionado no pertenece a la institución activa.');
+                }
+            }
+
+            $grade = new Grade;
+            $grade->forceFill(
+                $institutionId !== null
+                    ? [...$data, 'institution_id' => $institutionId]
+                    : $data
+            )->save();
 
             $this->auditService->log(
                 action: 'CREATE_GRADE',
@@ -286,15 +321,21 @@ class AcademicStructureService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createClassroom(array $data, ?User $user = null): Classroom
+    public function createClassroom(array $data, ?User $user = null, ?int $institutionId = null): Classroom
     {
-        return DB::transaction(function () use ($data, $user) {
+        return DB::transaction(function () use ($data, $user, $institutionId) {
+            unset($data['institution_id']);
+
             // Auto-fill grade string and sync educational_level_id if grade_id is provided
             if (! empty($data['grade_id'])) {
-                $gradeModel = Grade::find($data['grade_id']);
+                $gradeModel = Grade::query()
+                    ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                    ->find($data['grade_id']);
                 if ($gradeModel) {
                     $data['grade'] = mb_strtoupper(trim($gradeModel->name), 'UTF-8');
                     $data['educational_level_id'] = $gradeModel->educational_level_id;
+                } elseif ($institutionId !== null) {
+                    throw new InvalidArgumentException('El grado seleccionado no pertenece a la institución activa.');
                 }
             }
 
@@ -324,15 +365,22 @@ class AcademicStructureService
                 gradeName: (string) $data['grade'],
                 section: (string) $data['section'],
                 shiftId: $shiftId,
+                institutionId: $institutionId,
             );
 
             $this->ensureNoPhysicalRoomConflict(
                 code: $data['code'] ?? null,
                 shiftId: $shiftId,
                 isClassroomActive: (bool) $data['is_active'],
+                institutionId: $institutionId,
             );
 
-            $classroom = Classroom::create($data);
+            $classroom = new Classroom;
+            $classroom->forceFill(
+                $institutionId !== null
+                    ? [...$data, 'institution_id' => $institutionId]
+                    : $data
+            )->save();
 
             $this->auditService->log(
                 action: 'CREATE_CLASSROOM',
@@ -506,10 +554,17 @@ class AcademicStructureService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createShift(array $data, ?User $user = null): SchoolShift
+    public function createShift(array $data, ?User $user = null, ?int $institutionId = null): SchoolShift
     {
-        return DB::transaction(function () use ($data, $user) {
-            $shift = SchoolShift::create($data);
+        return DB::transaction(function () use ($data, $user, $institutionId) {
+            unset($data['institution_id']);
+
+            $shift = new SchoolShift;
+            $shift->forceFill(
+                $institutionId !== null
+                    ? [...$data, 'institution_id' => $institutionId]
+                    : $data
+            )->save();
 
             $this->auditService->log(
                 action: 'CREATE_SHIFT',
@@ -537,6 +592,7 @@ class AcademicStructureService
             }
 
             $oldValues = $shift->toArray();
+            unset($data['institution_id']);
             $shift->update($data);
 
             $this->auditService->log(
@@ -584,12 +640,14 @@ class AcademicStructureService
         string $gradeName,
         string $section,
         ?int $shiftId,
-        ?int $ignoreClassroomId = null
+        ?int $ignoreClassroomId = null,
+        ?int $institutionId = null,
     ): void {
         $normalizedGrade = mb_strtoupper(trim($gradeName), 'UTF-8');
         $normalizedSection = mb_strtoupper(trim($section), 'UTF-8');
 
         $query = Classroom::where('educational_level_id', $levelId)
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
             ->where('grade', $normalizedGrade)
             ->where('section', $normalizedSection)
             ->when(
@@ -644,7 +702,8 @@ class AcademicStructureService
         ?string $code,
         ?int $shiftId,
         bool $isClassroomActive,
-        ?int $ignoreClassroomId = null
+        ?int $ignoreClassroomId = null,
+        ?int $institutionId = null,
     ): void {
         if (! $isClassroomActive || $code === null || trim($code) === '') {
             return;
@@ -653,6 +712,7 @@ class AcademicStructureService
         $normalizedCode = mb_strtoupper(trim($code), 'UTF-8');
 
         $existingWithCode = Classroom::with('shift')
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
             ->where('is_active', true)
             ->where('code', $normalizedCode)
             ->when($ignoreClassroomId !== null, fn ($q) => $q->where('id', '!=', $ignoreClassroomId))

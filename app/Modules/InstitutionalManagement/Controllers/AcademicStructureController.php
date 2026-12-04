@@ -22,6 +22,8 @@ use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use BackedEnum;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,12 +43,24 @@ class AcademicStructureController extends Controller
     /**
      * Classrooms / sections independent view.
      */
-    public function classrooms(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function classrooms(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.view')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
 
         return Inertia::render('institutional/structure/Classrooms', [
-            ...$this->sharedStructurePayload(),
+            'levels' => $this->service->getHierarchy($institutionId),
+            'shifts' => SchoolShift::query()
+                ->where('institution_id', $institutionId)
+                ->orderBy('id')
+                ->get(),
             ...$this->classroomsModalPayload(),
         ]);
     }
@@ -54,9 +68,17 @@ class AcademicStructureController extends Controller
     /**
      * Create classroom / section standalone view.
      */
-    public function createClassroom(Request $request): Response
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function createClassroom(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.create')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
 
         $levelId = $request->integer('level_id') ?: null;
         $gradeId = $request->integer('grade_id') ?: null;
@@ -66,7 +88,11 @@ class AcademicStructureController extends Controller
         $section = $request->filled('section') ? mb_strtoupper(trim((string) $request->string('section')), 'UTF-8') : null;
 
         return Inertia::render('institutional/structure/classrooms/Create', [
-            ...$this->sharedStructurePayload(),
+            'levels' => $this->service->getHierarchy($institutionId),
+            'shifts' => SchoolShift::query()
+                ->where('institution_id', $institutionId)
+                ->orderBy('id')
+                ->get(),
             ...$this->classroomsModalPayload(includeStudents: false),
             'availableStudents' => $this->availableStudentsForClassroom(),
             'initialDefaults' => [
@@ -83,16 +109,35 @@ class AcademicStructureController extends Controller
     /**
      * Edit classroom / section standalone view.
      */
-    public function editClassroom(Classroom $classroom): Response
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function editClassroom(
+        Request $request,
+        Classroom $classroom,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.update')) {
+            abort(403);
+        }
 
-        $targetYear = $this->resolveTargetSchoolYear();
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $classroom->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
+
+        $targetYear = SchoolYear::query()
+            ->where('institution_id', $institutionId)
+            ->where('is_current', true)
+            ->first()
+            ?? SchoolYear::query()
+                ->where('institution_id', $institutionId)
+                ->where('is_active', true)
+                ->first();
 
         $classroom->load(['educationalLevel', 'gradeModel', 'shift']);
         $classroom->loadCount([
-            'enrollments as active_enrollments_count' => function ($query) use ($targetYear): void {
-                $query->where('status', 'ACTIVE');
+            'enrollments as active_enrollments_count' => function ($query) use ($targetYear, $institutionId): void {
+                $query->where('institution_id', $institutionId)->where('status', 'ACTIVE');
                 if ($targetYear !== null) {
                     $query->where('school_year_id', $targetYear->id);
                 } else {
@@ -104,7 +149,11 @@ class AcademicStructureController extends Controller
         $modalPayload = $this->classroomsModalPayload(classroomId: $classroom->id);
 
         return Inertia::render('institutional/structure/classrooms/Edit', [
-            ...$this->sharedStructurePayload(),
+            'levels' => $this->service->getHierarchy($institutionId),
+            'shifts' => SchoolShift::query()
+                ->where('institution_id', $institutionId)
+                ->orderBy('id')
+                ->get(),
             'currentSchoolYear' => $modalPayload['currentSchoolYear'],
             'institutionTolerances' => $modalPayload['institutionTolerances'],
             'classroomStudents' => $modalPayload['classroomStudents'][$classroom->id] ?? [],
@@ -116,23 +165,59 @@ class AcademicStructureController extends Controller
     /**
      * Grades independent view.
      */
-    public function grades(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function grades(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.grades.view')) {
+            abort(403);
+        }
 
-        return Inertia::render('institutional/structure/Grades', $this->sharedStructurePayload());
+        $institutionId = $tenantContext->idOrFail();
+
+        return Inertia::render('institutional/structure/Grades', [
+            'levels' => $this->service->getHierarchy($institutionId),
+            'shifts' => SchoolShift::query()
+                ->where('institution_id', $institutionId)
+                ->orderBy('id')
+                ->get(),
+        ]);
     }
 
     /**
      * Educational levels independent view.
      */
-    public function levels(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function levels(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.levels.view')) {
+            abort(403);
+        }
 
-        $targetYear = $this->resolveTargetSchoolYear();
-        $institution = Institution::current();
+        $institutionId = $tenantContext->idOrFail();
+
+        $targetYear = SchoolYear::query()
+            ->where('institution_id', $institutionId)
+            ->where('is_current', true)
+            ->first()
+            ?? SchoolYear::query()
+                ->where('institution_id', $institutionId)
+                ->where('is_active', true)
+                ->first()
+            ?? SchoolYear::query()
+                ->where('institution_id', $institutionId)
+                ->orderByDesc('starts_at')
+                ->first();
+
+        $institution = Institution::find($institutionId);
+
         $teachers = Teacher::query()
+            ->where('institution_id', $institutionId)
             ->where('status', '!=', 'INACTIVE')
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -149,8 +234,15 @@ class AcademicStructureController extends Controller
                 'status',
             ]);
 
+        $levels = $this->service->getHierarchy($institutionId);
+        $shifts = SchoolShift::query()
+            ->where('institution_id', $institutionId)
+            ->orderBy('id')
+            ->get();
+
         return Inertia::render('institutional/structure/Levels', [
-            ...$this->sharedStructurePayload(),
+            'levels' => $levels,
+            'shifts' => $shifts,
             'teachers' => $teachers,
             'currentSchoolYear' => $targetYear ? [
                 'id' => $targetYear->id,
@@ -179,11 +271,25 @@ class AcademicStructureController extends Controller
     /**
      * School shifts independent view.
      */
-    public function shifts(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function shifts(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.shifts.view')) {
+            abort(403);
+        }
 
-        return Inertia::render('institutional/structure/Shifts', $this->sharedStructurePayload());
+        $institutionId = $tenantContext->idOrFail();
+
+        return Inertia::render('institutional/structure/Shifts', [
+            'levels' => $this->service->getHierarchy($institutionId),
+            'shifts' => SchoolShift::query()
+                ->where('institution_id', $institutionId)
+                ->orderBy('id')
+                ->get(),
+        ]);
     }
 
     /**
@@ -817,17 +923,25 @@ class AcademicStructureController extends Controller
     /**
      * Create Educational Level.
      */
-    public function storeLevel(Request $request): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function storeLevel(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.levels.create')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
 
         $this->uppercaseRequestFields($request, ['name', 'code', 'description', 'coordinator_name']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:educational_levels,name'],
-            'code' => ['required', 'string', 'max:20', 'unique:educational_levels,code'],
+            'name' => ['required', 'string', 'max:100', Rule::unique('educational_levels', 'name')->where('institution_id', $institutionId)],
+            'code' => ['required', 'string', 'max:20', Rule::unique('educational_levels', 'code')->where('institution_id', $institutionId)],
             'description' => ['nullable', 'string', 'max:255'],
-            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->where('institution_id', $institutionId)->whereNull('deleted_at')],
             'coordinator_name' => ['nullable', 'string', 'max:150'],
             'coordinator_email' => ['nullable', 'email', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
@@ -838,7 +952,7 @@ class AcademicStructureController extends Controller
             'coordinator_email.email' => 'El correo del director(a) / coordinador(a) no tiene un formato válido.',
         ]);
 
-        $this->service->createLevel($validated, $request->user());
+        $this->service->createLevel($validated, $user, $institutionId);
 
         return back()->with('success', 'Nivel educativo creado correctamente.');
     }
@@ -846,17 +960,29 @@ class AcademicStructureController extends Controller
     /**
      * Update Educational Level.
      */
-    public function updateLevel(Request $request, EducationalLevel $educationalLevel): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function updateLevel(
+        Request $request,
+        EducationalLevel $educationalLevel,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.levels.update')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $educationalLevel->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
 
         $this->uppercaseRequestFields($request, ['name', 'code', 'description', 'coordinator_name']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('educational_levels', 'name')->ignore($educationalLevel->id)],
-            'code' => ['required', 'string', 'max:20', Rule::unique('educational_levels', 'code')->ignore($educationalLevel->id)],
+            'name' => ['required', 'string', 'max:100', Rule::unique('educational_levels', 'name')->where('institution_id', $institutionId)->ignore($educationalLevel->id)],
+            'code' => ['required', 'string', 'max:20', Rule::unique('educational_levels', 'code')->where('institution_id', $institutionId)->ignore($educationalLevel->id)],
             'description' => ['nullable', 'string', 'max:255'],
-            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+            'coordinator_teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')->where('institution_id', $institutionId)->whereNull('deleted_at')],
             'coordinator_name' => ['nullable', 'string', 'max:150'],
             'coordinator_email' => ['nullable', 'email', 'max:150'],
             'is_active' => ['nullable', 'boolean'],
@@ -868,7 +994,7 @@ class AcademicStructureController extends Controller
         ]);
 
         try {
-            $this->service->updateLevel($educationalLevel, $validated, $request->user());
+            $this->service->updateLevel($educationalLevel, $validated, $user);
 
             return back()->with('success', 'Nivel educativo actualizado correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -879,12 +1005,24 @@ class AcademicStructureController extends Controller
     /**
      * Delete Educational Level.
      */
-    public function destroyLevel(EducationalLevel $educationalLevel): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function destroyLevel(
+        Request $request,
+        EducationalLevel $educationalLevel,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.levels.delete')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $educationalLevel->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
 
         try {
-            $this->service->deleteLevel($educationalLevel, request()->user());
+            $this->service->deleteLevel($educationalLevel, $user);
 
             return back()->with('success', 'Nivel educativo eliminado correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -895,11 +1033,18 @@ class AcademicStructureController extends Controller
     /**
      * Create Grade.
      */
-    public function storeGrade(StoreGradeRequest $request, CreateGrade $action): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function storeGrade(
+        StoreGradeRequest $request,
+        CreateGrade $action,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.grades.create')) {
+            abort(403);
+        }
 
-        $action->execute($request->validated(), $request->user());
+        $action->execute($request->validated(), $user, $tenantContext->idOrFail());
 
         return back()->with('success', 'Grado académico creado correctamente.');
     }
@@ -907,9 +1052,21 @@ class AcademicStructureController extends Controller
     /**
      * Update Grade.
      */
-    public function updateGrade(Request $request, Grade $grade): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function updateGrade(
+        Request $request,
+        Grade $grade,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.grades.update')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $grade->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
 
         $this->uppercaseRequestFields($request, ['name']);
 
@@ -919,6 +1076,7 @@ class AcademicStructureController extends Controller
                 'string',
                 'max:100',
                 Rule::unique('grades', 'name')
+                    ->where('institution_id', $institutionId)
                     ->where('educational_level_id', $grade->educational_level_id)
                     ->ignore($grade->id),
             ],
@@ -929,7 +1087,7 @@ class AcademicStructureController extends Controller
         ]);
 
         try {
-            $this->service->updateGrade($grade, $validated, $request->user());
+            $this->service->updateGrade($grade, $validated, $user);
 
             return back()->with('success', 'Grado académico actualizado correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -940,12 +1098,24 @@ class AcademicStructureController extends Controller
     /**
      * Delete Grade.
      */
-    public function destroyGrade(Grade $grade): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function destroyGrade(
+        Request $request,
+        Grade $grade,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.grades.delete')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $grade->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
 
         try {
-            $this->service->deleteGrade($grade, request()->user());
+            $this->service->deleteGrade($grade, $user);
 
             return back()->with('success', 'Grado eliminado correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -956,16 +1126,25 @@ class AcademicStructureController extends Controller
     /**
      * Create Classroom / Section.
      */
-    public function storeClassroom(Request $request, CreateClassroom $action): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function storeClassroom(
+        Request $request,
+        CreateClassroom $action,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.create')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
 
         $this->uppercaseRequestFields($request, ['grade', 'section', 'code', 'description', 'tutor', 'co_tutor', 'status']);
 
         $validated = $request->validate([
-            'educational_level_id' => ['required', 'exists:educational_levels,id'],
-            'grade_id' => ['nullable', 'exists:grades,id'],
-            'school_shift_id' => ['nullable', 'exists:school_shifts,id'],
+            'educational_level_id' => ['required', Rule::exists('educational_levels', 'id')->where('institution_id', $institutionId)],
+            'grade_id' => ['nullable', Rule::exists('grades', 'id')->where('institution_id', $institutionId)],
+            'school_shift_id' => ['nullable', Rule::exists('school_shifts', 'id')->where('institution_id', $institutionId)],
             'grade' => ['required_without:grade_id', 'nullable', 'string', 'max:50'],
             'section' => ['required', 'string', 'max:50'],
             'code' => ['nullable', 'string', 'max:20'],
@@ -985,7 +1164,7 @@ class AcademicStructureController extends Controller
             'schedule.*.cells.*.teacher' => ['nullable', 'string', 'max:120'],
             'schedule.*.cells.*.color' => ['nullable', 'string', Rule::in(['plum', 'amber', 'emerald', 'sky', 'rose', 'slate'])],
             'student_ids' => ['nullable', 'array'],
-            'student_ids.*' => ['integer', 'exists:students,id'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->where('institution_id', $institutionId)],
         ]);
 
         /** @var list<int> $studentIds */
@@ -993,8 +1172,8 @@ class AcademicStructureController extends Controller
         unset($validated['student_ids']);
 
         try {
-            $classroom = DB::transaction(function () use ($action, $validated, $request, $studentIds): Classroom {
-                $created = $action->execute($validated, $request->user());
+            $classroom = DB::transaction(function () use ($action, $validated, $user, $studentIds, $institutionId): Classroom {
+                $created = $action->execute($validated, $user, $institutionId);
 
                 if ($studentIds !== []) {
                     $this->syncClassroomEnrollments($created, $studentIds, isUpdate: false);
@@ -1027,16 +1206,28 @@ class AcademicStructureController extends Controller
     /**
      * Update Classroom / Section.
      */
-    public function updateClassroom(Request $request, Classroom $classroom): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function updateClassroom(
+        Request $request,
+        Classroom $classroom,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.update')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
+        if ((int) $classroom->getAttribute('institution_id') !== $institutionId) {
+            abort(404);
+        }
 
         $this->uppercaseRequestFields($request, ['grade', 'section', 'code', 'description', 'tutor', 'co_tutor', 'status']);
 
         $validated = $request->validate([
-            'educational_level_id' => ['sometimes', 'required', 'exists:educational_levels,id'],
-            'grade_id' => ['nullable', 'exists:grades,id'],
-            'school_shift_id' => ['nullable', 'exists:school_shifts,id'],
+            'educational_level_id' => ['sometimes', 'required', Rule::exists('educational_levels', 'id')->where('institution_id', $institutionId)],
+            'grade_id' => ['nullable', Rule::exists('grades', 'id')->where('institution_id', $institutionId)],
+            'school_shift_id' => ['nullable', Rule::exists('school_shifts', 'id')->where('institution_id', $institutionId)],
             'grade' => ['required', 'string', 'max:50'],
             'section' => ['required', 'string', 'max:50'],
             'code' => ['nullable', 'string', 'max:20'],
@@ -1056,7 +1247,7 @@ class AcademicStructureController extends Controller
             'schedule.*.cells.*.teacher' => ['nullable', 'string', 'max:120'],
             'schedule.*.cells.*.color' => ['nullable', 'string', Rule::in(['plum', 'amber', 'emerald', 'sky', 'rose', 'slate'])],
             'student_ids' => ['nullable', 'array'],
-            'student_ids.*' => ['integer', 'exists:students,id'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->where('institution_id', $institutionId)],
         ]);
 
         $hasStudentIds = $request->has('student_ids');
@@ -1146,12 +1337,23 @@ class AcademicStructureController extends Controller
     /**
      * Delete Classroom / Section.
      */
-    public function destroyClassroom(Classroom $classroom): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function destroyClassroom(
+        Request $request,
+        Classroom $classroom,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.classrooms.delete')) {
+            abort(403);
+        }
+
+        if ((int) $classroom->getAttribute('institution_id') !== $tenantContext->idOrFail()) {
+            abort(404);
+        }
 
         try {
-            $this->service->deleteClassroom($classroom, request()->user());
+            $this->service->deleteClassroom($classroom, $user);
 
             return back()->with('success', 'Sección o aula eliminada correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -1162,15 +1364,23 @@ class AcademicStructureController extends Controller
     /**
      * Create School Shift.
      */
-    public function storeShift(Request $request): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function storeShift(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.shifts.create')) {
+            abort(403);
+        }
+
+        $institutionId = $tenantContext->idOrFail();
 
         $this->uppercaseRequestFields($request, ['name', 'code', 'description']);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'code' => ['required', 'string', 'max:20', 'unique:school_shifts,code'],
+            'code' => ['required', 'string', 'max:20', Rule::unique('school_shifts', 'code')->where('institution_id', $institutionId)],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'custom_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
@@ -1178,7 +1388,7 @@ class AcademicStructureController extends Controller
             'description' => ['nullable', 'string'],
         ]);
 
-        $this->service->createShift($validated, $request->user());
+        $this->service->createShift($validated, $user, $institutionId);
 
         return back()->with('success', 'Turno escolar creado correctamente.');
     }
@@ -1186,9 +1396,20 @@ class AcademicStructureController extends Controller
     /**
      * Update School Shift.
      */
-    public function updateShift(Request $request, SchoolShift $schoolShift): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function updateShift(
+        Request $request,
+        SchoolShift $schoolShift,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.shifts.update')) {
+            abort(403);
+        }
+
+        if ((int) $schoolShift->getAttribute('institution_id') !== $tenantContext->idOrFail()) {
+            abort(404);
+        }
 
         $this->uppercaseRequestFields($request, ['name', 'description']);
 
@@ -1203,7 +1424,7 @@ class AcademicStructureController extends Controller
         ]);
 
         try {
-            $this->service->updateShift($schoolShift, $validated, $request->user());
+            $this->service->updateShift($schoolShift, $validated, $user);
 
             return back()->with('success', 'Turno escolar actualizado correctamente.');
         } catch (InvalidArgumentException $e) {
@@ -1214,12 +1435,23 @@ class AcademicStructureController extends Controller
     /**
      * Delete School Shift.
      */
-    public function destroyShift(SchoolShift $schoolShift): RedirectResponse
-    {
-        Gate::authorize('manageStructure', Institution::class);
+    public function destroyShift(
+        Request $request,
+        SchoolShift $schoolShift,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.shifts.delete')) {
+            abort(403);
+        }
+
+        if ((int) $schoolShift->getAttribute('institution_id') !== $tenantContext->idOrFail()) {
+            abort(404);
+        }
 
         try {
-            $this->service->deleteShift($schoolShift, request()->user());
+            $this->service->deleteShift($schoolShift, $user);
 
             return back()->with('success', 'Turno escolar eliminado correctamente.');
         } catch (InvalidArgumentException $e) {
