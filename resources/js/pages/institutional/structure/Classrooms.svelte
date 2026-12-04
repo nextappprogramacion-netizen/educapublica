@@ -245,7 +245,7 @@
                 location: 'Espacio por definir',
             };
         }
-        const sepMatch = raw.split(/\s*[·\-|\/]\s*/);
+        const sepMatch = raw.split(/\s*[·\-|/]\s*/);
         if (sepMatch.length >= 2) {
             return {
                 room: sepMatch[0].trim(),

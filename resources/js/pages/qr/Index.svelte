@@ -75,7 +75,7 @@
     );
 
     let tableContainerEl = $state<HTMLDivElement | null>(null);
-    let dynamicPerPage = $state<number>(
+    let dynamicPerPage = $derived<number>(
         Number(filters.per_page) || students.per_page || 15,
     );
 

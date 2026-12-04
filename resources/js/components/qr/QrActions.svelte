@@ -123,7 +123,7 @@
                         {/snippet}
                     </DropdownMenuItem>
 
-                    <DropdownMenuSeparator class="bg-[#eceef0] dark:bg-neutral-800" />
+                    <DropdownMenuSeparator />
 
                     <DropdownMenuItem asChild>
                         {#snippet children(props)}

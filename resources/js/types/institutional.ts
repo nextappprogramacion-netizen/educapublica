@@ -260,7 +260,12 @@ export interface Teacher {
     > | null;
     tutor_classroom_model?: Pick<
         Classroom,
-        'id' | 'educational_level_id' | 'grade' | 'section' | 'code' | 'full_name'
+        | 'id'
+        | 'educational_level_id'
+        | 'grade'
+        | 'section'
+        | 'code'
+        | 'full_name'
     > | null;
 }
 

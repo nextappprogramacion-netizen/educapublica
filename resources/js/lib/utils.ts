@@ -40,7 +40,10 @@ export function formatLocalDate(dateString?: string | null): string {
 /**
  * Formats a date string into human readable localized text in Spanish (e.g. "09 de marzo de 2026").
  */
-export function formatLongDate(dateString?: string | null, includeWeekday: boolean = false): string {
+export function formatLongDate(
+    dateString?: string | null,
+    includeWeekday: boolean = false,
+): string {
     if (!dateString) return '—';
     const cleanStr = String(dateString).trim();
     const match = cleanStr.match(/^(\d{4})-(\d{2})-(\d{2})/);

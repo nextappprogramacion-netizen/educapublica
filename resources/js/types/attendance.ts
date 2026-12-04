@@ -1,5 +1,11 @@
 export type AttendanceEventType = 'ENTRY' | 'EXIT';
 
+export type AttendanceScheduleStatus =
+    | 'ON_TIME'
+    | 'TARDY'
+    | 'EARLY_DEPARTURE'
+    | 'EXTRAORDINARY';
+
 export interface AttendanceGate {
     id: number;
     name: string;
@@ -19,6 +25,9 @@ export interface AttendanceEventItem {
     id: number;
     event_type: AttendanceEventType;
     event_label: string;
+    schedule_status?: AttendanceScheduleStatus;
+    schedule_status_label?: string;
+    minutes_late?: number;
     occurred_at: string;
     occurred_at_lima: string;
     is_voided: boolean;
@@ -58,6 +67,9 @@ export interface ScanResultData {
     event_id?: number;
     event_type?: AttendanceEventType;
     event_label?: string;
+    schedule_status?: AttendanceScheduleStatus;
+    schedule_status_label?: string;
+    minutes_late?: number;
     occurred_at?: string;
     occurred_at_lima?: string;
     gate_id?: number;
@@ -70,7 +82,7 @@ export interface ScanResultData {
     photo_url?: string | null;
     classroom_name?: string;
     educational_level?: string;
-    current_status?: 'INSIDE' | 'OUTSIDE' | string;
+    current_status?: 'INSIDE' | 'OUTSIDE' | (string & {});
     is_duplicate?: boolean;
 }
 

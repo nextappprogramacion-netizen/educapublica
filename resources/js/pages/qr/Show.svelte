@@ -465,7 +465,7 @@
                                         class="flex flex-col items-center border border-[#dee2e6] bg-[#f8f9fa] p-6 dark:border-neutral-800 dark:bg-neutral-950"
                                     >
                                         <QrCodeDisplay
-                                            qrDataUri={card.qr_data_uri}
+                                            qrDataUri={card.qr_base64 ?? ''}
                                             studentName={student.full_name}
                                             studentCode={student.code}
                                             size="md"

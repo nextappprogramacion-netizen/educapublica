@@ -157,9 +157,9 @@ export class QrCameraService {
     get isActive(): boolean {
         return Boolean(
             this.activeStream &&
-                this.activeStream
-                    .getVideoTracks()
-                    .some((t) => t.readyState === 'live'),
+            this.activeStream
+                .getVideoTracks()
+                .some((t) => t.readyState === 'live'),
         );
     }
 
@@ -207,7 +207,8 @@ export class QrCameraService {
 
         return {
             code: 'UNKNOWN_CAMERA_ERROR',
-            message: 'Error inesperado al inicializar la cámara del dispositivo.',
+            message:
+                'Error inesperado al inicializar la cámara del dispositivo.',
         };
     }
 }
