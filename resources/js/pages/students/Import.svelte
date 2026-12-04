@@ -1,11 +1,11 @@
 <script module lang="ts">
-    import studentsRoutes from '@/routes/students';
+    import institutionalRoutes from '@/routes/institutional';
 
     export const layout = {
         breadcrumbs: [
             {
                 title: 'Gestión de Alumnos',
-                href: studentsRoutes.index(),
+                href: institutionalRoutes.students.index(),
             },
         ],
     };
@@ -40,7 +40,7 @@
         >
             <div class="flex items-center gap-2 text-[15px]">
                 <Link
-                    href={studentsRoutes.index()}
+                    href={institutionalRoutes.students.index()}
                     class="text-[#00A09D] hover:underline"
                 >
                     Alumnos
@@ -53,14 +53,14 @@
 
             <div class="flex items-center gap-2">
                 <a
-                    href="/students/import/template"
+                    href={institutionalRoutes.students.import.template.url()}
                     class="inline-flex items-center gap-1.5 border border-[#00A09D] bg-white px-3 py-1 text-xs font-semibold uppercase text-[#00A09D] hover:bg-[#e6f6f5] dark:bg-neutral-800 dark:text-teal-400"
                 >
                     <Download class="h-3.5 w-3.5" />
                     <span>Plantilla Excel</span>
                 </a>
                 <Link
-                    href={studentsRoutes.index()}
+                    href={institutionalRoutes.students.index()}
                     class="border border-[#ced4da] bg-white px-3 py-1 text-xs font-medium text-[#4c4c4c] hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Volver al listado
@@ -171,7 +171,7 @@
                                         <td class="px-3 py-2 text-right">
                                             {#if batch.rejected_rows > 0}
                                                 <a
-                                                    href="/students/import/{batch.id}/errors"
+                                                    href={institutionalRoutes.students.import.errors.url({ batch: batch.id })}
                                                     class="inline-flex items-center gap-1 font-semibold text-rose-600 hover:underline"
                                                     title="Descargar Excel de errores"
                                                 >

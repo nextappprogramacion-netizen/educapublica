@@ -27,6 +27,55 @@
     );
 
     const url = currentUrlState();
+
+    function normalizePath(path: string): string {
+        const clean = path.split('?')[0].split('#')[0];
+        return clean.length > 1 && clean.endsWith('/')
+            ? clean.slice(0, -1)
+            : clean;
+    }
+
+    function matchesPrefix(pathname: string, prefix: string): boolean {
+        return pathname === prefix || pathname.startsWith(`${prefix}/`);
+    }
+
+    function isItemActive(item: NavItem, currentPathname: string): boolean {
+        if (item.isActive !== undefined) {
+            return item.isActive;
+        }
+
+        const resolvedHref = normalizePath(toUrl(item.href));
+        const currentPath = normalizePath(currentPathname);
+
+        if (resolvedHref === '/dashboard' || resolvedHref === '/') {
+            return currentPath === resolvedHref;
+        }
+
+        if (matchesPrefix(resolvedHref, '/institutional/students')) {
+            return matchesPrefix(currentPath, '/institutional/students');
+        }
+
+        if (matchesPrefix(resolvedHref, '/institutional')) {
+            return (
+                matchesPrefix(currentPath, '/institutional') &&
+                !matchesPrefix(currentPath, '/institutional/students')
+            );
+        }
+
+        if (matchesPrefix(resolvedHref, '/qr-identification')) {
+            return matchesPrefix(currentPath, '/qr-identification');
+        }
+
+        if (matchesPrefix(resolvedHref, '/attendance-register')) {
+            return matchesPrefix(currentPath, '/attendance-register');
+        }
+
+        if (matchesPrefix(resolvedHref, '/attendance')) {
+            return matchesPrefix(currentPath, '/attendance');
+        }
+
+        return matchesPrefix(currentPath, resolvedHref);
+    }
 </script>
 
 <div class="flex flex-col gap-1">
@@ -47,21 +96,7 @@
             <div class="flex flex-col gap-0.5">
                 {#each section.items as item (toUrl(item.href))}
                     {@const resolvedHref = toUrl(item.href)}
-                    {@const isActive =
-                        item.isActive ??
-                        (resolvedHref === '/dashboard' || resolvedHref === '/'
-                            ? url.isCurrentUrl(item.href, url.currentUrl)
-                            : resolvedHref.startsWith('/institutional/')
-                              ? url.currentUrl.startsWith('/institutional')
-                              : resolvedHref.startsWith('/attendance-register/')
-                                ? url.currentUrl.startsWith('/attendance-register')
-                                : resolvedHref.startsWith('/attendance/')
-                                  ? url.currentUrl.startsWith('/attendance') &&
-                                    !url.currentUrl.startsWith('/attendance-register')
-                                  : url.isCurrentOrParentUrl(
-                                        item.href,
-                                        url.currentUrl,
-                                    ))}
+                    {@const isActive = isItemActive(item, url.currentUrl)}
                     <Link
                         href={resolvedHref}
                         title={item.title}

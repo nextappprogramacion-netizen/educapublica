@@ -7,10 +7,15 @@ test('guests are redirected to the login page from students management', functio
     $response->assertRedirect(route('login'));
 });
 
-test('authenticated users can visit students management page', function () {
-    $user = User::factory()->create();
+test('authenticated users can visit primary institutional students page and legacy route redirects', function () {
+    $user = User::factory()->create([
+        'role' => 'admin',
+        'permissions' => ['*'],
+    ]);
     $this->actingAs($user);
 
-    $response = $this->get(route('students.index'));
-    $response->assertOk();
+    $this->get(route('institutional.students.index'))->assertOk();
+
+    $this->get(route('students.index', ['search' => 'Ana']))
+        ->assertRedirect(route('institutional.students.index', ['search' => 'Ana']));
 });

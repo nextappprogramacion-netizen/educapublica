@@ -5,8 +5,10 @@ use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentStatusLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -275,14 +277,89 @@ test('enforces user permissions for students actions', function () {
 
     $this->actingAs($restrictedUser);
 
-    // Can view list
-    $this->get(route('students.index'))->assertOk();
+    // Can view list on primary route and legacy route redirects
+    $this->get(route('institutional.students.index'))->assertOk();
+    $this->get(route('students.index'))->assertRedirect(route('institutional.students.index'));
 
     // Cannot create student (403)
     $this->post(route('students.store'), [
         'first_name' => 'Intento',
         'last_name' => 'Fallido',
     ])->assertForbidden();
+});
+
+test('enforces authorization on student enrollment endpoint for unauthorized, pending, and authorized users', function () {
+    $student = Student::create([
+        'code' => 'ALU-AUTH-ENR-01',
+        'first_name' => 'Camila',
+        'last_name' => 'Rojas',
+        'status' => StudentStatus::Active,
+    ]);
+
+    $payload = [
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+    ];
+
+    // 1. User without students.update permission receives 403
+    $viewerUser = User::factory()->create([
+        'role' => 'viewer',
+        'permissions' => ['students.view'],
+    ]);
+
+    $this->actingAs($viewerUser)
+        ->post(route('students.enrollments.store', $student), $payload)
+        ->assertForbidden();
+
+    // 2. Pending user (even if permissions array contains wildcard/update) receives 403
+    $pendingUser = User::factory()->create([
+        'role' => 'pending',
+        'permissions' => ['*'],
+    ]);
+
+    $this->actingAs($pendingUser)
+        ->post(route('students.enrollments.store', $student), $payload)
+        ->assertForbidden();
+
+    expect(StudentEnrollment::where('student_id', $student->id)->count())->toBe(0);
+
+    // 3. Non-admin operator with students.update permission can enroll
+    $authorizedOperator = User::factory()->create([
+        'role' => 'operator',
+        'permissions' => ['students.update'],
+    ]);
+
+    $this->actingAs($authorizedOperator)
+        ->post(route('students.enrollments.store', $student), $payload)
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(StudentEnrollment::where('student_id', $student->id)
+        ->where('classroom_id', $this->classroom->id)
+        ->where('school_year_id', $this->year->id)
+        ->where('status', EnrollmentStatus::Active)
+        ->exists())->toBeTrue();
+
+    // 4. Admin user can also enroll/transfer
+    $secondClassroom = Classroom::create([
+        'educational_level_id' => $this->level->id,
+        'grade' => '1.º grado',
+        'section' => 'B',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post(route('students.enrollments.store', $student), [
+            'classroom_id' => $secondClassroom->id,
+            'school_year_id' => $this->year->id,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(StudentEnrollment::where('student_id', $student->id)
+        ->where('classroom_id', $secondClassroom->id)
+        ->where('status', EnrollmentStatus::Active)
+        ->exists())->toBeTrue();
 });
 
 test('enforces classroom capacity when assigning classroom to student', function () {
@@ -356,7 +433,7 @@ test('loads classroom shift and filters students by school_shift_id', function (
         'school_year_id' => $this->year->id,
     ])->assertSessionHasNoErrors();
 
-    $this->get(route('students.index', ['school_shift_id' => $morningShift->id]))
+    $this->get(route('institutional.students.index', ['school_shift_id' => $morningShift->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('students/Index')
@@ -365,4 +442,49 @@ test('loads classroom shift and filters students by school_shift_id', function (
             ->where('students.data.0.last_name', 'MAÑANA')
             ->where('students.data.0.current_enrollment.classroom.shift.name', 'MAÑANA')
         );
+});
+
+test('supports full student CRUD and enrollment on primary institutional routes and legacy redirects', function () {
+    $this->actingAs($this->admin);
+
+    $this->get(route('institutional.students.create'))->assertOk();
+    $this->get(route('students.create'))->assertRedirect(route('institutional.students.create'));
+
+    $this->post(route('institutional.students.store'), [
+        'first_name' => 'Elena',
+        'last_name' => 'Valdivia',
+        'document_type' => 'DNI',
+        'document_number' => '70112233',
+    ])->assertSessionHasNoErrors();
+
+    $student = Student::where('document_number', '70112233')->firstOrFail();
+
+    $this->get(route('institutional.students.show', $student))->assertOk();
+    $this->get(route('students.show', $student))->assertRedirect(route('institutional.students.show', $student));
+
+    $this->get(route('institutional.students.edit', $student))->assertOk();
+    $this->get(route('students.edit', $student))->assertRedirect(route('institutional.students.edit', $student));
+
+    $this->put(route('institutional.students.update', $student), [
+        'first_name' => 'Elena María',
+        'last_name' => 'Valdivia',
+    ])->assertRedirect(route('institutional.students.show', $student));
+
+    expect($student->fresh()->first_name)->toBe('ELENA MARÍA');
+
+    $this->patch(route('institutional.students.status.update', $student), [
+        'status' => 'INACTIVE',
+        'reason' => 'SOLICITUD DE LICENCIA',
+    ])->assertSessionHas('success');
+
+    expect($student->fresh()->status)->toBe(StudentStatus::Inactive);
+
+    $this->post(route('institutional.students.enrollments.store', $student), [
+        'classroom_id' => $this->classroom->id,
+        'school_year_id' => $this->year->id,
+    ])->assertSessionHas('success');
+
+    expect(StudentEnrollment::where('student_id', $student->id)
+        ->where('classroom_id', $this->classroom->id)
+        ->exists())->toBeTrue();
 });

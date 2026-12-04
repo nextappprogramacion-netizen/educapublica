@@ -21,7 +21,6 @@
     import Settings from '@lucide/svelte/icons/settings';
     import AppHead from '@/components/AppHead.svelte';
     import StudentForm from '@/components/students/StudentForm.svelte';
-    import studentsRoutes from '@/routes/students';
     import type { StudentFormData } from '@/types';
 
     let {
@@ -59,7 +58,7 @@
             }
         }
 
-        router.post(studentsRoutes.store(), formPayload, {
+        router.post(institutionalRoutes.students.store(), formPayload, {
             forceFormData: true,
             onError: (errs) => {
                 errors = errs;

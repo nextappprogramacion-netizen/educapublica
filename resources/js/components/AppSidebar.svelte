@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
     import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+    import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Landmark from '@lucide/svelte/icons/landmark';
     import LayoutGrid from '@lucide/svelte/icons/layout-grid';
     import QrCode from '@lucide/svelte/icons/qr-code';
@@ -38,19 +39,35 @@
         user?.name ? user.name.split(' ')[0] : 'Profesor',
     );
 
-    const navSections = [
+    const navSections: { label: string; items: NavItem[] }[] = [
         {
+            label: 'Inicio',
             items: [
                 {
                     title: 'Dashboard',
                     href: dashboard(),
                     icon: LayoutGrid,
                 },
+            ],
+        },
+        {
+            label: 'Gestión institucional',
+            items: [
                 {
                     title: 'Gestión Institucional',
                     href: institutional.structure.classrooms(),
                     icon: Landmark,
                 },
+                {
+                    title: 'Estudiantes',
+                    href: institutional.students.index(),
+                    icon: GraduationCap,
+                },
+            ],
+        },
+        {
+            label: 'Control de asistencia',
+            items: [
                 {
                     title: 'Identificación QR',
                     href: qr.index(),

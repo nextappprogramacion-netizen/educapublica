@@ -20,6 +20,7 @@ use App\Modules\QrIdentification\Controllers\StudentQrPrintController;
 use App\Modules\Students\Controllers\StudentController;
 use App\Modules\Students\Controllers\StudentEnrollmentController;
 use App\Modules\Students\Controllers\StudentImportController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -27,20 +28,20 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    // Módulo de Alumnos - Import & Export & CRUD (must be declared before /{student})
+    // Compatibilidad de rutas anteriores /students/* -> redirige vistas a /institutional/students/*
     Route::prefix('students')->name('students.')->group(function () {
         Route::get('export', [StudentController::class, 'export'])->name('export');
-        Route::get('import', [StudentImportController::class, 'index'])->name('import.index');
+        Route::get('import', fn (Request $request) => redirect()->route('institutional.students.import', $request->query()))->name('import.index');
         Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
         Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
         Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
         Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
 
-        Route::get('', [StudentController::class, 'index'])->name('index');
-        Route::redirect('create', '/institutional/students/create')->name('create');
+        Route::get('', fn (Request $request) => redirect()->route('institutional.students.index', $request->query()))->name('index');
+        Route::get('create', fn (Request $request) => redirect()->route('institutional.students.create', $request->query()))->name('create');
         Route::post('', [StudentController::class, 'store'])->name('store');
-        Route::get('{student}', [StudentController::class, 'show'])->name('show');
-        Route::get('{student}/edit', [StudentController::class, 'edit'])->name('edit');
+        Route::get('{student}', fn (Request $request, string $student) => redirect()->route('institutional.students.show', array_merge($request->query(), ['student' => $student])))->name('show');
+        Route::get('{student}/edit', fn (Request $request, string $student) => redirect()->route('institutional.students.edit', array_merge($request->query(), ['student' => $student])))->name('edit');
         Route::put('{student}', [StudentController::class, 'update'])->name('update');
         Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
 
@@ -181,11 +182,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->name('enrollments.index');
         Route::get('enrollments/create', [AcademicStructureController::class, 'createEnrollment'])->name('enrollments.create');
         Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->name('enrollments.store');
-        Route::get('students', [StudentController::class, 'index'])->name('students.index');
-        Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
-        Route::get('students/import', [StudentImportController::class, 'index'])->name('students.import');
-        Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
-        Route::get('students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
+        Route::prefix('students')->name('students.')->group(function () {
+            Route::get('export', [StudentController::class, 'export'])->name('export');
+            Route::get('import', [StudentImportController::class, 'index'])->name('import');
+            Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
+            Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
+            Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
+            Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
+
+            Route::get('', [StudentController::class, 'index'])->name('index');
+            Route::get('create', [StudentController::class, 'create'])->name('create');
+            Route::post('', [StudentController::class, 'store'])->name('store');
+            Route::get('{student}', [StudentController::class, 'show'])->name('show');
+            Route::get('{student}/edit', [StudentController::class, 'edit'])->name('edit');
+            Route::put('{student}', [StudentController::class, 'update'])->name('update');
+            Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
+            Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->name('enrollments.store');
+        });
         Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
         Route::get('teachers/import', [TeacherImportController::class, 'index'])->name('teachers.import');
         Route::get('teachers/import/template', [TeacherImportController::class, 'template'])->name('teachers.import.template');

@@ -35,7 +35,6 @@
     import AppHead from '@/components/AppHead.svelte';
     import StudentEnrollmentForm from '@/components/students/StudentEnrollmentForm.svelte';
     import qrRoutes from '@/routes/qr';
-    import studentsRoutes from '@/routes/students';
     import type { Student, StudentFormData } from '@/types';
 
     let {
@@ -112,7 +111,7 @@
         statusError = null;
 
         router.patch(
-            studentsRoutes.status.update({ student: student.id }),
+            institutionalRoutes.students.status.update({ student: student.id }),
             {
                 status: newStatus,
                 reason: statusReason.trim().toUpperCase(),
@@ -142,7 +141,7 @@
         enrollmentErrors = {};
 
         router.post(
-            studentsRoutes.enrollments.store({ student: student.id }),
+            institutionalRoutes.students.enrollments.store({ student: student.id }),
             data,
             {
                 preserveScroll: true,

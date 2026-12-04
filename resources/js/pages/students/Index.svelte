@@ -47,7 +47,6 @@
     import StudentTable, {
         type StudentGroupByOption,
     } from '@/components/students/StudentTable.svelte';
-    import studentsRoutes from '@/routes/students';
     import type {
         PaginatedData,
         Student,
@@ -344,7 +343,7 @@
         statusError = null;
 
         router.patch(
-            studentsRoutes.status.update({ student: selectedStudent.id }),
+            institutionalRoutes.students.status.update({ student: selectedStudent.id }),
             {
                 status: newStatus,
                 reason: statusReason.trim().toUpperCase(),
@@ -381,7 +380,7 @@
             queryParams.set('school_year_id', filters.school_year_id);
         if (filters.status) queryParams.set('status', filters.status);
 
-        window.location.href = `/students/export?${queryParams.toString()}`;
+        window.location.href = `${institutionalRoutes.students.export.url()}?${queryParams.toString()}`;
     }
 
     function getKanbanBorderClass(status: string): string {

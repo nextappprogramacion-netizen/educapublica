@@ -8,7 +8,7 @@
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import Upload from '@lucide/svelte/icons/upload';
     import XCircle from '@lucide/svelte/icons/x-circle';
-    import studentsRoutes from '@/routes/students';
+    import institutionalRoutes from '@/routes/institutional';
 
     let fileInput = $state<HTMLInputElement | null>(null);
     let selectedFile = $state<File | null>(null);
@@ -70,7 +70,7 @@
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const response = await fetch('/students/import/preview', {
+            const response = await fetch(institutionalRoutes.students.import.preview.url(), {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': csrfToken,
@@ -103,7 +103,7 @@
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const response = await fetch('/students/import/confirm', {
+            const response = await fetch(institutionalRoutes.students.import.confirm.url(), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -205,7 +205,7 @@
                 </p>
 
                 <a
-                    href="/students/import/template"
+                    href={institutionalRoutes.students.import.template.url()}
                     class="inline-flex w-full items-center justify-center gap-2 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] transition-colors"
                 >
                     <Download class="size-3.5" />
@@ -454,7 +454,7 @@
             <div class="flex flex-wrap items-center justify-center gap-2.5">
                 {#if resultData.rejected_rows > 0}
                     <a
-                        href="/students/import/{resultData.batch_id}/errors"
+                        href={institutionalRoutes.students.import.errors.url({ batch: resultData.batch_id })}
                         class="inline-flex items-center gap-1.5 border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                     >
                         <Download class="size-3.5" />
@@ -473,7 +473,7 @@
 
                 <button
                     type="button"
-                    onclick={() => router.visit(studentsRoutes.index())}
+                    onclick={() => router.visit(institutionalRoutes.students.index())}
                     class="inline-flex items-center gap-1.5 bg-[#00A09D] px-4 py-2 text-xs font-semibold uppercase text-white hover:bg-[#008784] cursor-pointer"
                 >
                     Ir al Listado de Alumnos

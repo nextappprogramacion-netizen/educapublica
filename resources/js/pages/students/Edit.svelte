@@ -22,7 +22,6 @@
     import Settings from '@lucide/svelte/icons/settings';
     import AppHead from '@/components/AppHead.svelte';
     import StudentForm from '@/components/students/StudentForm.svelte';
-    import studentsRoutes from '@/routes/students';
     import type { Student, StudentFormData } from '@/types';
 
     let {
@@ -71,7 +70,7 @@
         }
 
         router.post(
-            studentsRoutes.update({ student: student.id }),
+            institutionalRoutes.students.update({ student: student.id }),
             formPayload,
             {
                 forceFormData: true,

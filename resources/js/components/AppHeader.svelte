@@ -44,7 +44,7 @@
     import { getInitials } from '@/lib/initials';
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
-    import students from '@/routes/students';
+    import institutional from '@/routes/institutional';
     import type { BreadcrumbItem, NavItem } from '@/types';
 
     let {
@@ -67,7 +67,7 @@
         },
         {
             title: 'Gestión de Alumnos',
-            href: students.index(),
+            href: institutional.students.index(),
             icon: GraduationCap,
         },
     ];

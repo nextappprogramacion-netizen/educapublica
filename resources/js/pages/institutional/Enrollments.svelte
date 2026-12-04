@@ -45,7 +45,6 @@
     import { onMount } from 'svelte';
     import { SvelteSet } from 'svelte/reactivity';
     import AppHead from '@/components/AppHead.svelte';
-    import studentsRoutes from '@/routes/students';
     import type {
         EducationalLevel,
         SchoolShift,
@@ -447,7 +446,7 @@
         if (selectedYearObj) {
             params.set('school_year_id', String(selectedYearObj.id));
         }
-        window.location.href = `/students/export?${params.toString()}`;
+        window.location.href = `${institutionalRoutes.students.export.url()}?${params.toString()}`;
     }
 
     const visibleOfficialCount = $derived(

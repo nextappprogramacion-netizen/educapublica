@@ -22,7 +22,6 @@
     import X from '@lucide/svelte/icons/x';
     import { toUrl } from '@/lib/utils';
     import institutionalRoutes from '@/routes/institutional';
-    import studentsRoutes from '@/routes/students';
     import type {
         AvailableClassroomStudent,
         Classroom,

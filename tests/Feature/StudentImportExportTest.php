@@ -112,10 +112,16 @@ test('can preview and confirm excel import with validation and batch logging', f
         ->and($batch->rejected_rows)->toBe(1)
         ->and($batch->status)->toBe('COMPLETED');
 
-    // 3. Download errors excel
+    // 3. Download errors excel (both legacy and primary institutional routes)
     $errorsResponse = $this->get(route('students.import.errors', $batch));
     $errorsResponse->assertOk();
     $errorsResponse->assertHeader('content-disposition');
+
+    $this->get(route('institutional.students.import'))->assertOk();
+    $this->get(route('students.import.index'))->assertRedirect(route('institutional.students.import'));
+    $this->get(route('institutional.students.import.template'))->assertOk();
+    $this->get(route('institutional.students.export'))->assertOk();
+    $this->get(route('institutional.students.import.errors', $batch))->assertOk();
 
     @unlink($tempFile);
 });

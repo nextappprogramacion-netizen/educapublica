@@ -37,7 +37,6 @@
     import { SvelteSet } from 'svelte/reactivity';
     import AppHead from '@/components/AppHead.svelte';
     import { toUrl } from '@/lib/utils';
-    import studentsRoutes from '@/routes/students';
     import type {
         Classroom,
         EducationalLevel,
@@ -479,7 +478,7 @@
                 </button>
 
                 <Link
-                    href={toUrl(studentsRoutes.import.index())}
+                    href={toUrl(institutionalRoutes.students.import())}
                     class="inline-flex items-center border border-[#ced4da] bg-white px-3 py-1.5 text-xs font-medium text-[#495057] transition hover:bg-[#f8f9fa] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                     Importar
@@ -557,7 +556,7 @@
                 </Link>
 
                 <Link
-                    href={toUrl(studentsRoutes.index())}
+                    href={toUrl(institutionalRoutes.students.index())}
                     class="hidden items-center gap-1.5 px-1.5 py-1 text-xs font-semibold text-[#00A09D] hover:text-[#007a78] hover:underline lg:inline-flex"
                 >
                     <FileSpreadsheet class="h-3.5 w-3.5" />

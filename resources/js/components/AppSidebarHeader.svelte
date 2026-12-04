@@ -28,7 +28,6 @@
     import attendanceRegister from '@/routes/attendance-register';
     import institutional from '@/routes/institutional';
     import qr from '@/routes/qr';
-    import students from '@/routes/students';
     import type { BreadcrumbItem } from '@/types';
 
     let {
@@ -421,7 +420,7 @@
             <SidebarTrigger class="-ml-0.5 shrink-0" />
 
             <Link
-                href={toUrl(students.index())}
+                href={toUrl(institutional.students.index())}
                 class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
             >
                 Gestión de Alumnos
@@ -436,7 +435,7 @@
                 aria-label="Navegación del módulo de alumnos"
             >
                 <Link
-                    href={toUrl(students.index())}
+                    href={toUrl(institutional.students.index())}
                     class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isStudentsActive
                         ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
                         : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
@@ -445,7 +444,7 @@
                 </Link>
 
                 <Link
-                    href={toUrl(students.import.index())}
+                    href={toUrl(institutional.students.import())}
                     class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isImportActive
                         ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
                         : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
