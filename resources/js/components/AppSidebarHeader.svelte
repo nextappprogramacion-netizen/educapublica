@@ -2,17 +2,13 @@
     import { Link, page } from '@inertiajs/svelte';
     import BookOpen from '@lucide/svelte/icons/book-open';
     import Building2 from '@lucide/svelte/icons/building-2';
-    import Calendar from '@lucide/svelte/icons/calendar';
     import CalendarCog from '@lucide/svelte/icons/calendar-cog';
-    import CalendarDays from '@lucide/svelte/icons/calendar-days';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Clock from '@lucide/svelte/icons/clock';
     import DoorOpen from '@lucide/svelte/icons/door-open';
     import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Layers from '@lucide/svelte/icons/layers';
-    import Settings from '@lucide/svelte/icons/settings';
-    import UserCheck from '@lucide/svelte/icons/user-check';
     import Users from '@lucide/svelte/icons/users';
     import Breadcrumbs from '@/components/Breadcrumbs.svelte';
     import {
@@ -42,41 +38,68 @@
 
     const currentPath = $derived(page.url.split('?')[0]);
 
-    const isStudentsModule = $derived(currentPath.startsWith('/students'));
-    const isImportActive = $derived(currentPath.startsWith('/students/import'));
-    const isStudentsActive = $derived(
-        currentPath.startsWith('/students') && !isImportActive,
+    function matchesPrefix(pathname: string, prefix: string): boolean {
+        return pathname === prefix || pathname.startsWith(`${prefix}/`);
+    }
+
+    const isStudentsModule = $derived(matchesPrefix(currentPath, '/students'));
+    const isImportActive = $derived(
+        matchesPrefix(currentPath, '/students/import'),
+    );
+    const isStudentsActive = $derived(isStudentsModule && !isImportActive);
+
+    const isInstitutionalModule = $derived(
+        matchesPrefix(currentPath, '/institutional'),
+    );
+    const isInstStructureActive = $derived(
+        matchesPrefix(currentPath, '/institutional/structure') ||
+            matchesPrefix(currentPath, '/institutional/school-years') ||
+            matchesPrefix(currentPath, '/institutional/calendar'),
+    );
+    const isInstEnrollmentsActive = $derived(
+        matchesPrefix(currentPath, '/institutional/enrollments'),
+    );
+    const isInstStudentsActive = $derived(
+        matchesPrefix(currentPath, '/institutional/students'),
+    );
+    const isInstTeachersActive = $derived(
+        matchesPrefix(currentPath, '/institutional/teachers'),
+    );
+    const isInstSettingsActive = $derived(
+        matchesPrefix(currentPath, '/institutional/settings'),
     );
 
-    const isInstitutionalModule = $derived(currentPath.startsWith('/institutional'));
-    const isInstStructureActive = $derived(currentPath.startsWith('/institutional/structure'));
-    const isInstEnrollmentsActive = $derived(currentPath.startsWith('/institutional/enrollments'));
-    const isInstStudentsActive = $derived(currentPath.startsWith('/institutional/students'));
-    const isInstTeachersActive = $derived(currentPath.startsWith('/institutional/teachers'));
-    const isInstSettingsActive = $derived(currentPath.startsWith('/institutional/settings'));
-
-    const isQrModule = $derived(currentPath.startsWith('/qr-identification'));
-    const isQrBulkActive = $derived(currentPath.startsWith('/qr-identification/bulk'));
-    const isQrBatchesActive = $derived(currentPath.startsWith('/qr-identification/batches'));
-    const isQrHistoryActive = $derived(currentPath.startsWith('/qr-identification/history'));
+    const isQrModule = $derived(
+        matchesPrefix(currentPath, '/qr-identification'),
+    );
+    const isQrBulkActive = $derived(
+        matchesPrefix(currentPath, '/qr-identification/bulk-issue') ||
+            matchesPrefix(currentPath, '/qr-identification/bulk-candidates'),
+    );
+    const isQrBatchesActive = $derived(
+        matchesPrefix(currentPath, '/qr-identification/batches'),
+    );
+    const isQrHistoryActive = $derived(
+        matchesPrefix(currentPath, '/qr-identification/history'),
+    );
     const isQrIndexActive = $derived(
         isQrModule && !isQrBulkActive && !isQrBatchesActive && !isQrHistoryActive,
     );
 
     const isAttendanceRegisterModule = $derived(
-        currentPath.startsWith('/attendance-register'),
+        matchesPrefix(currentPath, '/attendance-register'),
     );
     const isRegDashboardActive = $derived(
-        currentPath.startsWith('/attendance-register/dashboard'),
+        matchesPrefix(currentPath, '/attendance-register/dashboard'),
     );
     const isRegIncidentsActive = $derived(
-        currentPath.startsWith('/attendance-register/incidents'),
+        matchesPrefix(currentPath, '/attendance-register/incidents'),
     );
     const isRegJustificationsActive = $derived(
-        currentPath.startsWith('/attendance-register/justifications'),
+        matchesPrefix(currentPath, '/attendance-register/justifications'),
     );
     const isRegReportsActive = $derived(
-        currentPath.startsWith('/attendance-register/reports'),
+        matchesPrefix(currentPath, '/attendance-register/reports'),
     );
     const isRegDailyActive = $derived(
         isAttendanceRegisterModule &&
@@ -87,11 +110,17 @@
     );
 
     const isAttendanceModule = $derived(
-        currentPath.startsWith('/attendance') && !isAttendanceRegisterModule,
+        matchesPrefix(currentPath, '/attendance'),
     );
-    const isAttendanceScannerActive = $derived(currentPath.startsWith('/attendance/scanner'));
-    const isAttendanceHistoryActive = $derived(currentPath.startsWith('/attendance/history'));
-    const isAttendanceGatesActive = $derived(currentPath.startsWith('/attendance/gates'));
+    const isAttendanceScannerActive = $derived(
+        matchesPrefix(currentPath, '/attendance/scanner'),
+    );
+    const isAttendanceHistoryActive = $derived(
+        matchesPrefix(currentPath, '/attendance/history'),
+    );
+    const isAttendanceGatesActive = $derived(
+        matchesPrefix(currentPath, '/attendance/gates'),
+    );
     const isAttendanceScanActive = $derived(
         isAttendanceModule &&
             !isAttendanceScannerActive &&
@@ -191,29 +220,40 @@
             active: isInstSettingsActive,
         },
     ]);
+
+    const headerBaseClass =
+        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200';
+    const moduleTitleClass =
+        'hidden shrink-0 items-center px-1.5 py-1 text-[15px] font-semibold tracking-tight whitespace-nowrap text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300';
+    const navListClass =
+        'flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+    const navTabBaseClass =
+        'inline-flex h-12 shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-3';
+    const navTabActiveClass =
+        'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400';
+    const navTabInactiveClass =
+        'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white';
 </script>
 
 {#if isInstitutionalModule}
     <!-- Odoo 13 Main Navbar (sin fondo de color) -->
-    <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
-    >
-        <div class="flex min-w-0 items-center gap-1.5">
-            <SidebarTrigger class="-ml-0.5 shrink-0" />
+    <header class={headerBaseClass}>
+        <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
 
             <Link
                 href={toUrl(institutional.structure.classrooms())}
-                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+                class={moduleTitleClass}
             >
                 Gestión Institucional
             </Link>
 
             <div
-                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+                class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
             ></div>
 
             <nav
-                class="flex flex-wrap items-center gap-0.5"
+                class={navListClass}
                 aria-label="Navegación del módulo institucional"
             >
                 <DropdownMenu bind:open={structureMenuOpen}>
@@ -222,10 +262,10 @@
                             <button
                                 {...triggerProps}
                                 type="button"
-                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstStructureActive ||
+                                class="{navTabBaseClass} uppercase {isInstStructureActive ||
                                 structureMenuOpen
-                                    ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                                    : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                                    ? navTabActiveClass
+                                    : navTabInactiveClass}"
                             >
                                 <span>Niveles y Grados</span>
                                 <ChevronDown
@@ -243,12 +283,14 @@
                     <DropdownMenuContent
                         align="start"
                         sideOffset={0}
-                        class="w-max min-w-80 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                        class="w-max max-w-[calc(100vw-1.5rem)] rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg sm:min-w-80 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                     >
                         <div class="flex flex-col">
                             {#each structureMenuItems as item (item.key)}
-                                {@const isItemActive =
-                                    currentPath === item.href}
+                                {@const isItemActive = matchesPrefix(
+                                    currentPath,
+                                    item.href,
+                                )}
                                 {#if item.key === 'rooms' || item.key === 'academicPeriod'}
                                     <DropdownMenuSeparator />
                                 {/if}
@@ -266,7 +308,7 @@
                                                     ? 'text-[#00A09D]'
                                                     : 'text-[#714B67] dark:text-purple-400'}"
                                             />
-                                            <span>{item.title}</span>
+                                            <span class="truncate">{item.title}</span>
                                         </Link>
                                     {/snippet}
                                 </DropdownMenuItem>
@@ -278,9 +320,9 @@
                 {#each institutionalNavBeforeStudents as navItem (navItem.key)}
                     <Link
                         href={navItem.href}
-                        class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {navItem.active
-                            ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                            : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                        class="{navTabBaseClass} {navItem.active
+                            ? navTabActiveClass
+                            : navTabInactiveClass}"
                     >
                         <span>{navItem.title}</span>
                     </Link>
@@ -292,10 +334,10 @@
                             <button
                                 {...triggerProps}
                                 type="button"
-                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstStudentsActive ||
+                                class="{navTabBaseClass} uppercase {isInstStudentsActive ||
                                 studentsMenuOpen
-                                    ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                                    : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                                    ? navTabActiveClass
+                                    : navTabInactiveClass}"
                             >
                                 <span>Estudiantes</span>
                                 <ChevronDown
@@ -313,12 +355,21 @@
                     <DropdownMenuContent
                         align="start"
                         sideOffset={0}
-                        class="w-max min-w-60 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                        class="w-max min-w-52 max-w-[calc(100vw-1.5rem)] rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg sm:min-w-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                     >
                         <div class="flex flex-col">
                             {#each institutionalStudentsMenuItems as item (item.key)}
                                 {@const isItemActive =
-                                    currentPath === item.href}
+                                    item.key === 'students-import'
+                                        ? matchesPrefix(
+                                              currentPath,
+                                              '/institutional/students/import',
+                                          )
+                                        : isInstStudentsActive &&
+                                          !matchesPrefix(
+                                              currentPath,
+                                              '/institutional/students/import',
+                                          )}
                                 <DropdownMenuItem asChild>
                                     {#snippet children({ onClick })}
                                         <Link
@@ -333,7 +384,7 @@
                                                     ? 'text-[#00A09D]'
                                                     : 'text-[#714B67] dark:text-purple-400'}"
                                             />
-                                            <span>{item.title}</span>
+                                            <span class="truncate">{item.title}</span>
                                         </Link>
                                     {/snippet}
                                 </DropdownMenuItem>
@@ -348,10 +399,10 @@
                             <button
                                 {...triggerProps}
                                 type="button"
-                                class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium uppercase transition-colors {isInstTeachersActive ||
+                                class="{navTabBaseClass} uppercase {isInstTeachersActive ||
                                 teachersMenuOpen
-                                    ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                                    : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                                    ? navTabActiveClass
+                                    : navTabInactiveClass}"
                             >
                                 <span>Docentes</span>
                                 <ChevronDown
@@ -369,12 +420,21 @@
                     <DropdownMenuContent
                         align="start"
                         sideOffset={0}
-                        class="w-max min-w-60 rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+                        class="w-max min-w-52 max-w-[calc(100vw-1.5rem)] rounded-none border border-[#dee2e6] bg-white p-1 text-[#212529] shadow-lg sm:min-w-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                     >
                         <div class="flex flex-col">
                             {#each institutionalTeachersMenuItems as item (item.key)}
                                 {@const isItemActive =
-                                    currentPath === item.href}
+                                    item.key === 'teachers-import'
+                                        ? matchesPrefix(
+                                              currentPath,
+                                              '/institutional/teachers/import',
+                                          )
+                                        : isInstTeachersActive &&
+                                          !matchesPrefix(
+                                              currentPath,
+                                              '/institutional/teachers/import',
+                                          )}
                                 <DropdownMenuItem asChild>
                                     {#snippet children({ onClick })}
                                         <Link
@@ -389,7 +449,7 @@
                                                     ? 'text-[#00A09D]'
                                                     : 'text-[#714B67] dark:text-purple-400'}"
                                             />
-                                            <span>{item.title}</span>
+                                            <span class="truncate">{item.title}</span>
                                         </Link>
                                     {/snippet}
                                 </DropdownMenuItem>
@@ -401,9 +461,9 @@
                 {#each institutionalNavAfterStudents as navItem (navItem.key)}
                     <Link
                         href={navItem.href}
-                        class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {navItem.active
-                            ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                            : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                        class="{navTabBaseClass} {navItem.active
+                            ? navTabActiveClass
+                            : navTabInactiveClass}"
                     >
                         <span>{navItem.title}</span>
                     </Link>
@@ -413,41 +473,39 @@
     </header>
 {:else if isStudentsModule}
     <!-- Odoo 13 Main Navbar para Alumnos (sin fondo de color) -->
-    <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
-    >
-        <div class="flex min-w-0 items-center gap-1.5">
-            <SidebarTrigger class="-ml-0.5 shrink-0" />
+    <header class={headerBaseClass}>
+        <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
 
             <Link
                 href={toUrl(institutional.students.index())}
-                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+                class={moduleTitleClass}
             >
                 Gestión de Alumnos
             </Link>
 
             <div
-                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+                class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
             ></div>
 
             <nav
-                class="flex flex-wrap items-center gap-0.5"
+                class={navListClass}
                 aria-label="Navegación del módulo de alumnos"
             >
                 <Link
                     href={toUrl(institutional.students.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isStudentsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isStudentsActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Alumnos</span>
                 </Link>
 
                 <Link
                     href={toUrl(institutional.students.import())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isImportActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isImportActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Importación</span>
                 </Link>
@@ -456,59 +514,54 @@
     </header>
 {:else if isQrModule}
     <!-- Odoo 13 Main Navbar para Identificación QR (sin fondo de color) -->
-    <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 print:hidden dark:border-neutral-800 dark:text-neutral-200"
-    >
-        <div class="flex min-w-0 items-center gap-1.5">
-            <SidebarTrigger class="-ml-0.5 shrink-0" />
+    <header class="{headerBaseClass} print:hidden">
+        <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
 
-            <Link
-                href={toUrl(qr.index())}
-                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
-            >
+            <Link href={toUrl(qr.index())} class={moduleTitleClass}>
                 Identificación QR
             </Link>
 
             <div
-                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+                class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
             ></div>
 
             <nav
-                class="flex flex-wrap items-center gap-0.5"
+                class={navListClass}
                 aria-label="Navegación del módulo de identificación QR"
             >
                 <Link
                     href={toUrl(qr.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrIndexActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isQrIndexActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Identificaciones</span>
                 </Link>
 
                 <Link
                     href={toUrl(qr.bulk.create())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrBulkActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isQrBulkActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Emisión Masiva</span>
                 </Link>
 
                 <Link
                     href={toUrl(qr.batches.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrBatchesActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isQrBatchesActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Lotes</span>
                 </Link>
 
                 <Link
                     href={toUrl(qr.history())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isQrHistoryActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isQrHistoryActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Historial</span>
                 </Link>
@@ -517,59 +570,54 @@
     </header>
 {:else if isAttendanceModule}
     <!-- Odoo 13 Main Navbar para Control de Asistencia (sin fondo de color) -->
-    <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
-    >
-        <div class="flex min-w-0 items-center gap-1.5">
-            <SidebarTrigger class="-ml-0.5 shrink-0" />
+    <header class={headerBaseClass}>
+        <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
 
-            <Link
-                href={toUrl(attendance.scan())}
-                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
-            >
+            <Link href={toUrl(attendance.scan())} class={moduleTitleClass}>
                 Control de Asistencia
             </Link>
 
             <div
-                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+                class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
             ></div>
 
             <nav
-                class="flex flex-wrap items-center gap-0.5"
+                class={navListClass}
                 aria-label="Navegación del módulo de asistencia"
             >
                 <Link
                     href={toUrl(attendance.scan())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceScanActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isAttendanceScanActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Terminal USB</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendance.scanner())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceScannerActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isAttendanceScannerActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Escáner Cámara</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendance.history())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceHistoryActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isAttendanceHistoryActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Historial y Auditoría</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendance.gates.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isAttendanceGatesActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isAttendanceGatesActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Puertas</span>
                 </Link>
@@ -578,68 +626,66 @@
     </header>
 {:else if isAttendanceRegisterModule}
     <!-- Odoo 13 Main Navbar para Registro de Asistencia Escolar (sin fondo de color) -->
-    <header
-        class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dee2e6] bg-transparent px-3 text-[#4c4c4c] uppercase transition-[width,height] ease-linear md:px-4 dark:border-neutral-800 dark:text-neutral-200"
-    >
-        <div class="flex min-w-0 items-center gap-1.5">
-            <SidebarTrigger class="-ml-0.5 shrink-0" />
+    <header class={headerBaseClass}>
+        <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
 
             <Link
                 href={toUrl(attendanceRegister.dashboard())}
-                class="hidden shrink-0 items-center px-2 py-1 text-[15px] font-semibold tracking-tight text-[#212529] transition-colors hover:text-[#714B67] sm:inline-flex dark:text-white dark:hover:text-purple-300"
+                class={moduleTitleClass}
             >
                 Registro de Asistencia
             </Link>
 
             <div
-                class="hidden h-4 w-px shrink-0 bg-[#dee2e6] sm:block dark:bg-neutral-800"
+                class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
             ></div>
 
             <nav
-                class="flex flex-wrap items-center gap-0.5"
+                class={navListClass}
                 aria-label="Navegación del módulo de registro de asistencia"
             >
                 <Link
                     href={toUrl(attendanceRegister.dashboard())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegDashboardActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isRegDashboardActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Dashboard</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendanceRegister.daily())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegDailyActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isRegDailyActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Registro Diario</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendanceRegister.incidents.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegIncidentsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isRegIncidentsActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Incidencias</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendanceRegister.justifications.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegJustificationsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isRegJustificationsActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Justificaciones</span>
                 </Link>
 
                 <Link
                     href={toUrl(attendanceRegister.reports.index())}
-                    class="inline-flex h-12 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors {isRegReportsActive
-                        ? 'font-semibold text-[#00A09D] shadow-[inset_0_-2px_0_#00A09D] dark:text-teal-400'
-                        : 'text-[#4c4c4c] hover:bg-neutral-100/70 hover:text-[#212529] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'}"
+                    class="{navTabBaseClass} {isRegReportsActive
+                        ? navTabActiveClass
+                        : navTabInactiveClass}"
                 >
                     <span>Reportes</span>
                 </Link>
@@ -647,18 +693,19 @@
         </div>
     </header>
 {:else}
-    <header
-        class="flex h-16 shrink-0 items-center justify-between gap-3.5 border-b border-sidebar-border/70 px-4 uppercase transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6"
-    >
-        <div class="flex min-w-0 items-center gap-3.5">
-            <div class="flex shrink-0 items-center gap-2">
-                <SidebarTrigger class="-ml-1 shrink-0" />
-                {#if breadcrumbs && breadcrumbs.length > 0}
-                    <div class="hidden items-center sm:flex">
-                        <Breadcrumbs {breadcrumbs} />
-                    </div>
-                {/if}
-            </div>
+    <header class={headerBaseClass}>
+        <div class="flex h-full min-w-0 flex-1 items-center gap-2">
+            <SidebarTrigger class="-ml-0.5 size-8 shrink-0" />
+            {#if breadcrumbs && breadcrumbs.length > 0}
+                <div
+                    class="h-4 w-px shrink-0 bg-[#dee2e6] dark:bg-neutral-800"
+                ></div>
+                <div
+                    class="flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                    <Breadcrumbs {breadcrumbs} />
+                </div>
+            {/if}
         </div>
     </header>
 {/if}

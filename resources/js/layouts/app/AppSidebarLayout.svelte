@@ -17,12 +17,17 @@
     } = $props();
 
     const currentPath = $derived(page.url.split('?')[0]);
+
+    function matchesPrefix(pathname: string, prefix: string): boolean {
+        return pathname === prefix || pathname.startsWith(`${prefix}/`);
+    }
+
     const isOdooModule = $derived(
-        currentPath.startsWith('/institutional') ||
-            currentPath.startsWith('/students') ||
-            currentPath.startsWith('/qr-identification') ||
-            currentPath.startsWith('/attendance-register') ||
-            currentPath.startsWith('/attendance'),
+        matchesPrefix(currentPath, '/institutional') ||
+            matchesPrefix(currentPath, '/students') ||
+            matchesPrefix(currentPath, '/qr-identification') ||
+            matchesPrefix(currentPath, '/attendance-register') ||
+            matchesPrefix(currentPath, '/attendance'),
     );
 </script>
 
@@ -31,8 +36,8 @@
     <AppContent
         variant="sidebar"
         class={isOdooModule
-            ? 'h-dvh min-w-0 overflow-hidden rounded-none md:h-[calc(100dvh-1rem)] md:peer-data-[variant=inset]:rounded-none'
-            : 'min-w-0 overflow-x-clip'}
+            ? 'h-dvh min-w-0 overflow-hidden rounded-none md:h-[calc(100dvh-1rem)] md:w-auto md:peer-data-[variant=inset]:rounded-none'
+            : 'min-h-svh min-w-0 overflow-x-clip rounded-none md:min-h-[calc(100dvh-1rem)] md:w-auto md:peer-data-[variant=inset]:rounded-none'}
     >
         <AppSidebarHeader {breadcrumbs} />
         {@render children?.()}
