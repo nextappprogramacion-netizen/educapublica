@@ -85,6 +85,11 @@ beforeEach(function () {
    ========================================================================= */
 
 test('authorized user can view institutional structure and settings', function () {
+    grantMembership($this->director, $this->institution);
+    grantMembership($this->admin, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $this->actingAs($this->director)
         ->get('/institutional')
         ->assertRedirect('/institutional/structure/classrooms');
@@ -232,6 +237,8 @@ test('allows deleting institutional logo', function () {
    ========================================================================= */
 
 test('creates a school year with default academic calendar', function () {
+    grantMembership($this->director, $this->institution);
+
     $response = $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
         'name' => '2027',
         'code' => '2027',
@@ -250,6 +257,8 @@ test('creates a school year with default academic calendar', function () {
 });
 
 test('validates school year dates where end date must be after start date', function () {
+    grantMembership($this->director, $this->institution);
+
     $response = $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
         'name' => '2029',
         'starts_at' => '2029-12-01',
@@ -260,15 +269,19 @@ test('validates school year dates where end date must be after start date', func
 });
 
 test('activates a school year transactionally and ensures only one current year', function () {
+    grantMembership($this->director, $this->institution);
+
     $year2026 = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
     );
+    $year2026->forceFill(['institution_id' => $this->institution->id])->save();
 
     $year2027 = SchoolYear::firstOrCreate(
         ['name' => '2027'],
         ['starts_at' => '2027-03-01', 'ends_at' => '2027-12-20', 'is_current' => false, 'is_active' => false]
     );
+    $year2027->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->patch(route('institutional.school-years.activate', $year2027), [
         'reason' => 'Inicio del periodo académico 2027',
@@ -292,6 +305,9 @@ test('activates a school year transactionally and ensures only one current year'
    ========================================================================= */
 
 test('creates grades and prevents duplicate codes within the same level', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $response = $this->actingAs($this->director)->post(route('institutional.grades.store'), [
         'educational_level_id' => $this->level->id,
         'name' => '1.º grado Especial',
@@ -315,10 +331,15 @@ test('creates grades and prevents duplicate codes within the same level', functi
 });
 
 test('creates classroom linked to grade and school shift', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $grade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'TEST-G1'],
         ['name' => 'Grado Prueba', 'display_order' => 1]
     );
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
         'educational_level_id' => $this->level->id,
@@ -340,18 +361,23 @@ test('creates classroom linked to grade and school shift', function () {
 });
 
 test('prevents deleting a grade that has classrooms attached', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $grade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'TEST-DEL'],
         ['name' => 'Grado con Aulas', 'display_order' => 1]
     );
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
-    Classroom::create([
+    $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
         'grade_id' => $grade->id,
         'grade' => $grade->name,
         'section' => 'X',
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->delete(route('institutional.grades.destroy', $grade));
     $response->assertSessionHasErrors(['error']);
@@ -359,12 +385,16 @@ test('prevents deleting a grade that has classrooms attached', function () {
 });
 
 test('can delete classroom when it has no enrollments', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
         'grade' => '1.º grado',
         'section' => 'W',
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->delete(route('institutional.classrooms.destroy', $classroom));
     $response->assertRedirect();
@@ -372,17 +402,22 @@ test('can delete classroom when it has no enrollments', function () {
 });
 
 test('prevents deleting classroom when it has enrollments', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
         'grade' => '1.º grado',
         'section' => 'K',
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $year = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
     );
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
 
     $student = Student::create([
         'code' => 'ALU-DEL-CLASS-01',
@@ -390,14 +425,16 @@ test('prevents deleting classroom when it has enrollments', function () {
         'last_name' => 'Pérez',
         'status' => StudentStatus::Active,
     ]);
+    $student->forceFill(['institution_id' => $this->institution->id])->save();
 
-    StudentEnrollment::create([
+    $enrollment = StudentEnrollment::create([
         'student_id' => $student->id,
         'classroom_id' => $classroom->id,
         'school_year_id' => $year->id,
         'status' => EnrollmentStatus::Active,
         'enrolled_at' => '2026-03-01',
     ]);
+    $enrollment->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->delete(route('institutional.classrooms.destroy', $classroom));
     $response->assertSessionHasErrors(['error']);
@@ -405,15 +442,20 @@ test('prevents deleting classroom when it has enrollments', function () {
 });
 
 test('automatically syncs educational level with grade on classroom creation and update', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $otherLevel = EducationalLevel::firstOrCreate(
         ['code' => EducationalLevelType::SECONDARY->value],
         ['name' => 'Secundaria', 'is_active' => true]
     );
+    $otherLevel->forceFill(['institution_id' => $this->institution->id])->save();
 
     $gradeSecondary = Grade::firstOrCreate(
         ['educational_level_id' => $otherLevel->id, 'code' => 'SEC-G1'],
         ['name' => '1.º Secundaria', 'display_order' => 1]
     );
+    $gradeSecondary->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Provide Primary level ID in request, but grade belongs to Secondary
     $response = $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
@@ -431,6 +473,8 @@ test('automatically syncs educational level with grade on classroom creation and
 });
 
 test('creates and updates school shifts with valid time ranges', function () {
+    grantMembership($this->director, $this->institution);
+
     $response = $this->actingAs($this->director)->post(route('institutional.shifts.store'), [
         'name' => 'Extendido Vespertino',
         'code' => 'EXT-VESP',
@@ -562,10 +606,13 @@ test('SchoolCalendarService accurately determines school days and attendance imp
    ========================================================================= */
 
 test('school year creation forces DRAFT, prevents overlaps, and activation closes previous year', function () {
+    grantMembership($this->director, $this->institution);
+
     $year2026 = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'status' => SchoolYearStatus::ACTIVE, 'is_current' => true, 'is_active' => true]
     );
+    $year2026->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Overlapping range rejected
     $overlapResponse = $this->actingAs($this->director)->post(route('institutional.school-years.store'), [
@@ -617,15 +664,21 @@ test('school year creation forces DRAFT, prevents overlaps, and activation close
 });
 
 test('school year update cannot shrink bounds past existing calendar events or bypass permissions', function () {
+    grantMembership($this->director, $this->institution);
+
     $year = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'status' => SchoolYearStatus::ACTIVE, 'is_current' => true, 'is_active' => true]
     );
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
+
     $calendar = SchoolCalendar::firstOrCreate(
         ['school_year_id' => $year->id, 'status' => 'ACTIVE'],
         ['name' => 'Calendario 2026']
     );
-    SchoolCalendarEvent::create([
+    $calendar->forceFill(['institution_id' => $this->institution->id])->save();
+
+    $event = SchoolCalendarEvent::create([
         'school_calendar_id' => $calendar->id,
         'title' => 'Clausura',
         'event_type' => SchoolCalendarEventType::SCHOOL_END,
@@ -635,6 +688,7 @@ test('school year update cannot shrink bounds past existing calendar events or b
         'affects_attendance' => false,
         'status' => 'ACTIVE',
     ]);
+    $event->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)->put(route('institutional.school-years.update', $year), [
         'name' => '2026',
@@ -647,6 +701,7 @@ test('school year update cannot shrink bounds past existing calendar events or b
         'role' => 'assistant',
         'permissions' => ['school_year.create'],
     ]);
+    grantMembership($creatorOnly, $this->institution, 'assistant');
     $this->actingAs($creatorOnly)
         ->patch(route('institutional.school-years.close', $year))
         ->assertForbidden();
@@ -708,10 +763,15 @@ test('calendar service ignores non-current school year events and validates part
 });
 
 test('prevents duplicate classrooms, syncs grade rename, validates shift time range, and audits logo deletion', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $grade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'SYNC-G1'],
         ['name' => 'Grado Inicial Sync', 'display_order' => 20]
     );
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
         'educational_level_id' => $this->level->id,
@@ -768,6 +828,9 @@ test('prevents duplicate classrooms, syncs grade rename, validates shift time ra
 });
 
 test('creates, updates, protects, and deletes educational levels', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $this->actingAs($this->director)->post(route('institutional.levels.store'), [
         'name' => 'Educación Básica Alternativa',
         'code' => 'eba',
@@ -796,10 +859,11 @@ test('creates, updates, protects, and deletes educational levels', function () {
     $this->assertDatabaseMissing('educational_levels', ['id' => $level->id]);
 
     // Cannot delete level with grades attached
-    Grade::firstOrCreate(
+    $protectedGrade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'LVL-PROTECT'],
         ['name' => 'Grado Protegido', 'display_order' => 99]
     );
+    $protectedGrade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->delete(route('institutional.levels.destroy', $this->level))
@@ -807,6 +871,8 @@ test('creates, updates, protects, and deletes educational levels', function () {
 });
 
 test('can delete a draft school year without enrollments but cannot delete active year', function () {
+    grantMembership($this->director, $this->institution);
+
     $draftYear = SchoolYear::create([
         'name' => '2029',
         'code' => '2029',
@@ -816,12 +882,14 @@ test('can delete a draft school year without enrollments but cannot delete activ
         'is_current' => false,
         'is_active' => false,
     ]);
+    $draftYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $calendar = SchoolCalendar::create([
         'school_year_id' => $draftYear->id,
         'name' => 'Calendario 2029',
         'status' => 'ACTIVE',
     ]);
+    $calendar->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->delete(route('institutional.school-years.destroy', $draftYear))
@@ -840,6 +908,7 @@ test('can delete a draft school year without enrollments but cannot delete activ
         'is_current' => true,
         'is_active' => true,
     ]);
+    $activeYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->delete(route('institutional.school-years.destroy', $activeYear))
@@ -849,6 +918,8 @@ test('can delete a draft school year without enrollments but cannot delete activ
 });
 
 test('archived school year and its calendar events cannot be modified or deleted', function () {
+    grantMembership($this->director, $this->institution);
+
     $archivedYear = SchoolYear::create([
         'name' => '2022',
         'code' => '2022',
@@ -858,12 +929,14 @@ test('archived school year and its calendar events cannot be modified or deleted
         'is_current' => false,
         'is_active' => false,
     ]);
+    $archivedYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $calendar = SchoolCalendar::create([
         'school_year_id' => $archivedYear->id,
         'name' => 'Calendario 2022',
         'status' => 'ACTIVE',
     ]);
+    $calendar->forceFill(['institution_id' => $this->institution->id])->save();
 
     $existingEvent = SchoolCalendarEvent::create([
         'school_calendar_id' => $calendar->id,
@@ -876,6 +949,7 @@ test('archived school year and its calendar events cannot be modified or deleted
         'affects_attendance' => true,
         'status' => 'ACTIVE',
     ]);
+    $existingEvent->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Cannot update archived school year
     $this->actingAs($this->director)
@@ -920,6 +994,8 @@ test('archived school year and its calendar events cannot be modified or deleted
 });
 
 test('creating a school year auto-populates Peru national holidays within its date range', function () {
+    grantMembership($this->director, $this->institution);
+
     $this->actingAs($this->director)
         ->post(route('institutional.school-years.store'), [
             'name' => '2031',
@@ -959,6 +1035,10 @@ test('creating a school year auto-populates Peru national holidays within its da
 });
 
 test('cannot lower classroom capacity below active enrollments or change grade when enrolled', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $year = SchoolYear::create([
         'name' => '2032',
         'code' => '2032',
@@ -968,6 +1048,7 @@ test('cannot lower classroom capacity below active enrollments or change grade w
         'is_current' => true,
         'is_active' => true,
     ]);
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
 
     $gradeA = Grade::create([
         'educational_level_id' => $this->level->id,
@@ -975,12 +1056,15 @@ test('cannot lower classroom capacity below active enrollments or change grade w
         'code' => '1CAP',
         'display_order' => 1,
     ]);
+    $gradeA->forceFill(['institution_id' => $this->institution->id])->save();
+
     $gradeB = Grade::create([
         'educational_level_id' => $this->level->id,
         'name' => '2DO CAP',
         'code' => '2CAP',
         'display_order' => 2,
     ]);
+    $gradeB->forceFill(['institution_id' => $this->institution->id])->save();
 
     $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
@@ -991,6 +1075,7 @@ test('cannot lower classroom capacity below active enrollments or change grade w
         'capacity' => 30,
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     for ($i = 1; $i <= 3; $i++) {
         $student = Student::create([
@@ -999,14 +1084,16 @@ test('cannot lower classroom capacity below active enrollments or change grade w
             'last_name' => 'Prueba',
             'status' => StudentStatus::Active,
         ]);
+        $student->forceFill(['institution_id' => $this->institution->id])->save();
 
-        StudentEnrollment::create([
+        $enrollment = StudentEnrollment::create([
             'student_id' => $student->id,
             'school_year_id' => $year->id,
             'classroom_id' => $classroom->id,
             'status' => 'ACTIVE',
             'enrolled_at' => now(),
         ]);
+        $enrollment->forceFill(['institution_id' => $this->institution->id])->save();
     }
 
     // Cannot lower capacity below 3 active enrollments
@@ -1046,6 +1133,10 @@ test('cannot lower classroom capacity below active enrollments or change grade w
 });
 
 test('can delete unused school shift but cannot delete shift with classrooms assigned', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $unusedShift = SchoolShift::create([
         'name' => 'Nocturno Test',
         'code' => 'NOCT-TEST',
@@ -1053,6 +1144,7 @@ test('can delete unused school shift but cannot delete shift with classrooms ass
         'end_time' => '22:00:00',
         'is_active' => true,
     ]);
+    $unusedShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->delete(route('institutional.shifts.destroy', $unusedShift))
@@ -1061,7 +1153,7 @@ test('can delete unused school shift but cannot delete shift with classrooms ass
     $this->assertDatabaseMissing('school_shifts', ['id' => $unusedShift->id]);
 
     // Shift with classroom attached cannot be deleted
-    Classroom::create([
+    $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
         'school_shift_id' => $this->shift->id,
         'grade' => '1RO SHIFT',
@@ -1069,6 +1161,7 @@ test('can delete unused school shift but cannot delete shift with classrooms ass
         'capacity' => 25,
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->delete(route('institutional.shifts.destroy', $this->shift))
@@ -1078,6 +1171,8 @@ test('can delete unused school shift but cannot delete shift with classrooms ass
 });
 
 test('enforces strict school year lifecycle transitions for close and archive', function () {
+    grantMembership($this->director, $this->institution);
+
     $draftYear = SchoolYear::create([
         'name' => '2035',
         'code' => '2035',
@@ -1087,6 +1182,7 @@ test('enforces strict school year lifecycle transitions for close and archive', 
         'is_current' => false,
         'is_active' => false,
     ]);
+    $draftYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Cannot close or archive a DRAFT school year
     $this->actingAs($this->director)
@@ -1116,6 +1212,10 @@ test('enforces strict school year lifecycle transitions for close and archive', 
 });
 
 test('reads and saves all institutional text fields in UTF-8 uppercase', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     // 1. Even if legacy lowercase data exists in DB, reading via Inertia returns uppercase
     DB::table('institutions')
         ->where('id', $this->institution->id)
@@ -1243,6 +1343,10 @@ test('reads and saves all institutional text fields in UTF-8 uppercase', functio
    ========================================================================= */
 
 test('allows same grade and section across different school shifts while blocking duplicates in the same shift', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $afternoonShift = SchoolShift::create([
         'name' => 'Tarde',
         'code' => 'AFTERNOON-TEST',
@@ -1250,6 +1354,7 @@ test('allows same grade and section across different school shifts while blockin
         'end_time' => '18:30:00',
         'is_active' => true,
     ]);
+    $afternoonShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $grade = Grade::create([
         'educational_level_id' => $this->level->id,
@@ -1257,6 +1362,7 @@ test('allows same grade and section across different school shifts while blockin
         'code' => '3P-DT',
         'display_order' => 30,
     ]);
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
         'educational_level_id' => $this->level->id,
@@ -1291,6 +1397,10 @@ test('allows same grade and section across different school shifts while blockin
 });
 
 test('classroom capacity and deactivation ignore historical enrollments from closed or archived years', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $closedYear = SchoolYear::create([
         'name' => '2024',
         'code' => '2024',
@@ -1300,6 +1410,7 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
         'is_current' => false,
         'is_active' => false,
     ]);
+    $closedYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $currentYear = SchoolYear::create([
         'name' => '2026',
@@ -1310,6 +1421,7 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
         'is_current' => true,
         'is_active' => true,
     ]);
+    $currentYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $grade = Grade::create([
         'educational_level_id' => $this->level->id,
@@ -1317,6 +1429,7 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
         'code' => '4P-HIST',
         'display_order' => 40,
     ]);
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
@@ -1327,6 +1440,7 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
         'capacity' => 30,
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     // 4 students with ACTIVE final status in CLOSED 2024 year
     for ($i = 1; $i <= 4; $i++) {
@@ -1336,14 +1450,16 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
             'last_name' => 'Cerrado',
             'status' => StudentStatus::Active,
         ]);
+        $student->forceFill(['institution_id' => $this->institution->id])->save();
 
-        StudentEnrollment::create([
+        $historicalEnrollment = StudentEnrollment::create([
             'student_id' => $student->id,
             'school_year_id' => $closedYear->id,
             'classroom_id' => $classroom->id,
             'status' => EnrollmentStatus::Active,
             'enrolled_at' => '2024-03-01',
         ]);
+        $historicalEnrollment->forceFill(['institution_id' => $this->institution->id])->save();
     }
 
     // 2 active students in CURRENT 2026 year
@@ -1355,14 +1471,18 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
             'last_name' => 'Vigente',
             'status' => StudentStatus::Active,
         ]);
+        $student->forceFill(['institution_id' => $this->institution->id])->save();
 
-        $currentEnrollments[] = StudentEnrollment::create([
+        $activeEnrollment = StudentEnrollment::create([
             'student_id' => $student->id,
             'school_year_id' => $currentYear->id,
             'classroom_id' => $classroom->id,
             'status' => EnrollmentStatus::Active,
             'enrolled_at' => '2026-03-01',
         ]);
+        $activeEnrollment->forceFill(['institution_id' => $this->institution->id])->save();
+
+        $currentEnrollments[] = $activeEnrollment;
     }
 
     // Lowering capacity to 2 succeeds (historical 4 in closed year do not block)
@@ -1429,12 +1549,16 @@ test('classroom capacity and deactivation ignore historical enrollments from clo
 });
 
 test('prevents duplicate grade names within the same level and exposes inactive shifts in structure payload', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+
     $gradeA = Grade::create([
         'educational_level_id' => $this->level->id,
         'name' => '5.º Grado Único',
         'code' => '5P-U1',
         'display_order' => 50,
     ]);
+    $gradeA->forceFill(['institution_id' => $this->institution->id])->save();
 
     $gradeB = Grade::create([
         'educational_level_id' => $this->level->id,
@@ -1442,6 +1566,7 @@ test('prevents duplicate grade names within the same level and exposes inactive 
         'code' => '6P-U1',
         'display_order' => 60,
     ]);
+    $gradeB->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)->post(route('institutional.grades.store'), [
         'educational_level_id' => $this->level->id,
@@ -1460,6 +1585,7 @@ test('prevents duplicate grade names within the same level and exposes inactive 
         'end_time' => '12:00:00',
         'is_active' => false,
     ]);
+    $inactiveShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->get(route('institutional.structure.shifts'))
@@ -1471,6 +1597,8 @@ test('prevents duplicate grade names within the same level and exposes inactive 
 });
 
 test('supports reactivating closed school years, reseeds holidays on date expansion, and excludes draft years from school days', function () {
+    grantMembership($this->director, $this->institution);
+
     $year2026 = SchoolYear::create([
         'name' => '2026',
         'code' => '2026',
@@ -1480,12 +1608,14 @@ test('supports reactivating closed school years, reseeds holidays on date expans
         'is_current' => false,
         'is_active' => false,
     ]);
+    $year2026->forceFill(['institution_id' => $this->institution->id])->save();
 
     $cal2026 = SchoolCalendar::create([
         'school_year_id' => $year2026->id,
         'name' => 'Calendario 2026',
         'status' => 'ACTIVE',
     ]);
+    $cal2026->forceFill(['institution_id' => $this->institution->id])->save();
 
     $draft2027 = SchoolYear::create([
         'name' => '2027',
@@ -1496,12 +1626,14 @@ test('supports reactivating closed school years, reseeds holidays on date expans
         'is_current' => false,
         'is_active' => false,
     ]);
+    $draft2027->forceFill(['institution_id' => $this->institution->id])->save();
 
-    SchoolCalendar::create([
+    $cal2027 = SchoolCalendar::create([
         'school_year_id' => $draft2027->id,
         'name' => 'Calendario 2027',
         'status' => 'ACTIVE',
     ]);
+    $cal2027->forceFill(['institution_id' => $this->institution->id])->save();
 
     $calendarService = app(SchoolCalendarService::class);
 
@@ -1559,6 +1691,7 @@ test('supports reactivating closed school years, reseeds holidays on date expans
         'affects_attendance' => false,
         'status' => 'ACTIVE',
     ]);
+    $partialEvent->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->put(route('institutional.calendar.events.update', $partialEvent), [
@@ -1654,11 +1787,16 @@ test('blocks student enrollments in closed/archived years, feeds Institution int
 });
 
 test('enforces active parent hierarchy, prevents physical room double-booking in overlapping shifts, and exposes modal student roster', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $inactiveLevel = EducationalLevel::create([
         'name' => 'Nivel Suspendido',
         'code' => 'NIV-SUSP',
         'is_active' => false,
     ]);
+    $inactiveLevel->forceFill(['institution_id' => $this->institution->id])->save();
 
     $inactiveGrade = Grade::create([
         'educational_level_id' => $this->level->id,
@@ -1667,6 +1805,7 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'display_order' => 90,
         'is_active' => false,
     ]);
+    $inactiveGrade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $inactiveShift = SchoolShift::create([
         'name' => 'Turno Suspendido',
@@ -1675,6 +1814,7 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'end_time' => '21:00:00',
         'is_active' => false,
     ]);
+    $inactiveShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     // 1. Cannot create active classroom in inactive level, inactive grade, or inactive shift
     $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
@@ -1709,6 +1849,7 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'end_time' => '18:30:00',
         'is_active' => true,
     ]);
+    $afternoonShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $overlappingShift = SchoolShift::create([
         'name' => 'Jornada Extendida',
@@ -1717,6 +1858,7 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'end_time' => '16:30:00',
         'is_active' => true,
     ]);
+    $overlappingShift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)->post(route('institutional.classrooms.store'), [
         'educational_level_id' => $this->level->id,
@@ -1767,6 +1909,7 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'is_current' => true,
         'is_active' => true,
     ]);
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
 
     $morningRoom = Classroom::where('code', 'B-101')->where('school_shift_id', $this->shift->id)->firstOrFail();
 
@@ -1776,32 +1919,43 @@ test('enforces active parent hierarchy, prevents physical room double-booking in
         'last_name' => 'Zevallos',
         'status' => StudentStatus::Active,
     ]);
+    $studentZ->forceFill(['institution_id' => $this->institution->id])->save();
+
     $studentA = Student::create([
         'code' => 'EST-A01',
         'first_name' => 'Sofía',
         'last_name' => 'Alvarez',
         'status' => StudentStatus::Active,
     ]);
+    $studentA->forceFill(['institution_id' => $this->institution->id])->save();
 
-    StudentEnrollment::create([
+    $enrollmentZ = StudentEnrollment::create([
         'student_id' => $studentZ->id,
         'classroom_id' => $morningRoom->id,
         'school_year_id' => $year->id,
         'status' => EnrollmentStatus::Active,
         'enrolled_at' => '2026-03-01',
     ]);
-    StudentEnrollment::create([
+    $enrollmentZ->forceFill(['institution_id' => $this->institution->id])->save();
+
+    $enrollmentA = StudentEnrollment::create([
         'student_id' => $studentA->id,
         'classroom_id' => $morningRoom->id,
         'school_year_id' => $year->id,
         'status' => EnrollmentStatus::Active,
         'enrolled_at' => '2026-03-01',
     ]);
+    $enrollmentA->forceFill(['institution_id' => $this->institution->id])->save();
 
     $viewerOnly = User::factory()->create([
         'role' => 'inspector',
         'permissions' => ['institution.view'],
     ]);
+    grantMembership($viewerOnly, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('institution_id', $this->institution->id)
+        ->where('user_id', $viewerOnly->id)
+        ->update(['permissions' => json_encode(['institutional.classrooms.view'])]);
 
     $this->actingAs($viewerOnly)
         ->get(route('institutional.structure.classrooms'))
@@ -1932,10 +2086,15 @@ test('enforces classroom capacity and active state during direct student creatio
 });
 
 test('authorized user can open standalone classroom create and edit pages with context and authorization enforced', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $grade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'STD-1'],
         ['name' => '1.º Grado', 'display_order' => 1]
     );
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     $classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
@@ -1946,6 +2105,7 @@ test('authorized user can open standalone classroom create and edit pages with c
         'capacity' => 28,
         'is_active' => true,
     ]);
+    $classroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->get(route('institutional.structure.classrooms.create', [
@@ -1978,6 +2138,11 @@ test('authorized user can open standalone classroom create and edit pages with c
         'role' => 'inspector',
         'permissions' => ['institution.view'],
     ]);
+    grantMembership($viewerOnly, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('institution_id', $this->institution->id)
+        ->where('user_id', $viewerOnly->id)
+        ->update(['permissions' => json_encode(['institutional.classrooms.view'])]);
 
     $this->actingAs($viewerOnly)
         ->get(route('institutional.structure.classrooms.create'))
@@ -1989,10 +2154,15 @@ test('authorized user can open standalone classroom create and edit pages with c
 });
 
 test('classroom create and edit redirects honor save_and_new and inline modes', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $grade = Grade::firstOrCreate(
         ['educational_level_id' => $this->level->id, 'code' => 'REDIR-1'],
         ['name' => '2.º Grado', 'display_order' => 2]
     );
+    $grade->forceFill(['institution_id' => $this->institution->id])->save();
 
     // save_and_new redirects back to create with next section label
     $this->actingAs($this->director)
@@ -2052,6 +2222,10 @@ test('classroom create and edit redirects honor save_and_new and inline modes', 
 });
 
 test('classroom can be created in enrolling status and closed status syncs is_active', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $this->actingAs($this->director)
         ->post(route('institutional.classrooms.store'), [
             'educational_level_id' => $this->level->id,
@@ -2092,6 +2266,10 @@ test('classroom can be created in enrolling status and closed status syncs is_ac
 });
 
 test('classroom create and edit assign, sync, and transfer students via student_ids', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $schoolYear = SchoolYear::firstOrCreate(
         ['is_current' => true],
         [
@@ -2102,6 +2280,7 @@ test('classroom create and edit assign, sync, and transfer students via student_
             'is_active' => true,
         ]
     );
+    $schoolYear->forceFill(['institution_id' => $this->institution->id])->save();
 
     $studentA = Student::create([
         'code' => 'EST-SYNC-001',
@@ -2111,6 +2290,7 @@ test('classroom create and edit assign, sync, and transfer students via student_
         'birth_date' => '2018-05-10',
         'status' => 'ACTIVE',
     ]);
+    $studentA->forceFill(['institution_id' => $this->institution->id])->save();
 
     $studentB = Student::create([
         'code' => 'EST-SYNC-002',
@@ -2120,6 +2300,7 @@ test('classroom create and edit assign, sync, and transfer students via student_
         'birth_date' => '2018-08-20',
         'status' => 'ACTIVE',
     ]);
+    $studentB->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->get(route('institutional.structure.classrooms.create'))
@@ -2211,6 +2392,10 @@ test('classroom create and edit assign, sync, and transfer students via student_
 });
 
 test('classroom persists and updates weekly schedule blocks', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $schedule = [
         [
             'kind' => 'class',
@@ -2568,6 +2753,8 @@ test('institutional teachers enforce business rules for soft-delete uniqueness, 
 });
 
 test('educational levels support assigning coordinator from teacher directory or manual fields', function () {
+    grantMembership($this->director, $this->institution);
+
     $coordinator = Teacher::create([
         'code' => 'ESC-990001',
         'document_type' => 'DNI',
@@ -2582,6 +2769,7 @@ test('educational levels support assigning coordinator from teacher directory or
         'workflow_stage' => 'ACTIVE',
         'siagie_status' => 'VALIDATED',
     ]);
+    $coordinator->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->director)
         ->post(route('institutional.levels.store'), [

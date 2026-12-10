@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\User;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /*
@@ -47,4 +50,30 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+function grantMembership(User $user, Institution $institution, string $role = 'director', bool $default = true): void
+{
+    if ($default) {
+        DB::table('institution_user')
+            ->where('user_id', $user->id)
+            ->where('institution_id', '!=', $institution->id)
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->update(['is_default' => false]);
+    }
+
+    DB::table('institution_user')->updateOrInsert(
+        [
+            'institution_id' => $institution->id,
+            'user_id' => $user->id,
+        ],
+        [
+            'role' => $role,
+            'is_active' => true,
+            'is_default' => $default,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]
+    );
 }
