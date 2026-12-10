@@ -267,6 +267,7 @@ class AcademicStructureService
                             section: $classroom->section,
                             shiftId: $classroom->school_shift_id,
                             ignoreClassroomId: $classroom->id,
+                            institutionId: (int) $grade->institution_id,
                         );
                     }
                 }
@@ -508,6 +509,7 @@ class AcademicStructureService
                 gradeId: $targetGradeId,
                 shiftId: $targetShiftId,
                 isClassroomActive: $targetIsActive,
+                institutionId: $effectiveInstitutionId,
             );
 
             $this->ensureUniqueClassroom(
@@ -692,26 +694,35 @@ class AcademicStructureService
         int $levelId,
         ?int $gradeId,
         ?int $shiftId,
-        bool $isClassroomActive
+        bool $isClassroomActive,
+        ?int $institutionId = null,
     ): void {
         if (! $isClassroomActive) {
             return;
         }
 
-        $level = EducationalLevel::find($levelId);
+        $institutionId ??= app()->bound(TenantContext::class) ? app(TenantContext::class)->id() : null;
+
+        $level = EducationalLevel::query()
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+            ->find($levelId);
         if (! $level || ! $level->is_active) {
             throw new InvalidArgumentException('No se puede registrar ni activar una sección en un nivel educativo inactivo.');
         }
 
         if ($gradeId !== null) {
-            $grade = Grade::find($gradeId);
+            $grade = Grade::query()
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                ->find($gradeId);
             if (! $grade || ! $grade->is_active) {
                 throw new InvalidArgumentException('No se puede registrar ni activar una sección en un grado curricular inactivo.');
             }
         }
 
         if ($shiftId !== null) {
-            $shift = SchoolShift::find($shiftId);
+            $shift = SchoolShift::query()
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                ->find($shiftId);
             if (! $shift || ! $shift->is_active) {
                 throw new InvalidArgumentException('No se puede registrar ni activar una sección con un turno escolar inactivo.');
             }

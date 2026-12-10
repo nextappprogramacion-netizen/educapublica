@@ -871,7 +871,7 @@ class AcademicStructureController extends Controller
      *
      * @param  list<int>  $studentIds
      */
-    protected function syncClassroomEnrollments(Classroom $classroom, array $studentIds, bool $isUpdate): void
+    protected function syncClassroomEnrollments(Classroom $classroom, array $studentIds, bool $isUpdate, int $institutionId): void
     {
         $uniqueIds = array_values(array_unique(array_map('intval', $studentIds)));
 
@@ -881,7 +881,7 @@ class AcademicStructureController extends Controller
             );
         }
 
-        $targetYear = $this->resolveTargetSchoolYear();
+        $targetYear = $this->resolveTargetSchoolYear($institutionId);
         if ($targetYear === null) {
             if ($uniqueIds !== []) {
                 throw new InvalidArgumentException('No existe un período lectivo activo para matricular estudiantes.');
@@ -890,11 +890,12 @@ class AcademicStructureController extends Controller
             return;
         }
 
-        DB::transaction(function () use ($classroom, $targetYear, $uniqueIds, $isUpdate): void {
+        DB::transaction(function () use ($classroom, $targetYear, $uniqueIds, $isUpdate, $institutionId): void {
             $today = now()->toDateString();
 
             if ($isUpdate) {
                 StudentEnrollment::query()
+                    ->where('institution_id', $institutionId)
                     ->where('classroom_id', $classroom->id)
                     ->where('school_year_id', $targetYear->id)
                     ->where('status', EnrollmentStatus::Active->value)
@@ -910,6 +911,7 @@ class AcademicStructureController extends Controller
             }
 
             $existingInThisClassroom = StudentEnrollment::query()
+                ->where('institution_id', $institutionId)
                 ->where('classroom_id', $classroom->id)
                 ->where('school_year_id', $targetYear->id)
                 ->where('status', EnrollmentStatus::Active->value)
@@ -925,6 +927,7 @@ class AcademicStructureController extends Controller
 
             // Close any active enrollment in another classroom for the same school year before reassigning
             StudentEnrollment::query()
+                ->where('institution_id', $institutionId)
                 ->whereIn('student_id', $toAssign)
                 ->where('school_year_id', $targetYear->id)
                 ->where('status', EnrollmentStatus::Active->value)
@@ -935,7 +938,8 @@ class AcademicStructureController extends Controller
                 ]);
 
             foreach ($toAssign as $studentId) {
-                StudentEnrollment::create([
+                StudentEnrollment::forceCreate([
+                    'institution_id' => $institutionId,
                     'student_id' => $studentId,
                     'classroom_id' => $classroom->id,
                     'school_year_id' => $targetYear->id,
@@ -1202,7 +1206,7 @@ class AcademicStructureController extends Controller
                 $created = $action->execute($validated, $user, $institutionId);
 
                 if ($studentIds !== []) {
-                    $this->syncClassroomEnrollments($created, $studentIds, isUpdate: false);
+                    $this->syncClassroomEnrollments($created, $studentIds, isUpdate: false, institutionId: $institutionId);
                 }
 
                 return $created;
@@ -1282,12 +1286,12 @@ class AcademicStructureController extends Controller
         unset($validated['student_ids']);
 
         try {
-            DB::transaction(function () use ($classroom, $validated, $request, $hasStudentIds, $studentIds): void {
+            DB::transaction(function () use ($classroom, $validated, $request, $hasStudentIds, $studentIds, $institutionId): void {
                 $this->service->updateClassroom($classroom, $validated, $request->user());
 
                 if ($hasStudentIds) {
                     $classroom->refresh();
-                    $this->syncClassroomEnrollments($classroom, $studentIds, isUpdate: true);
+                    $this->syncClassroomEnrollments($classroom, $studentIds, isUpdate: true, institutionId: $institutionId);
                 }
             });
 

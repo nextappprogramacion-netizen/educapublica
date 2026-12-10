@@ -195,12 +195,17 @@ test('isolates classrooms CRUD, cross-tenant parent validation, and listing betw
         ->put("/institutional/classrooms/{$classroomB->id}", [
             'grade' => '1RO',
             'section' => 'B',
+            'code' => 'A-101',
             'capacity' => 32,
         ])
         ->assertRedirect();
 
     expect(DB::table('classrooms')->where('id', $classroomB->id)->value('section'))->toBe('B')
+        ->and(DB::table('classrooms')->where('id', $classroomB->id)->value('code'))->toBe('A-101')
         ->and((int) DB::table('classrooms')->where('id', $classroomB->id)->value('capacity'))->toBe(32);
+
+    expect(DB::table('classrooms')->where('id', $classroomA->id)->value('section'))->toBe('A')
+        ->and(DB::table('classrooms')->where('id', $classroomA->id)->value('code'))->toBe('A-101');
 
     $this->actingAs($directorB)
         ->delete("/institutional/classrooms/{$classroomB->id}")
@@ -397,6 +402,37 @@ test('isolates classroom auxiliary props (school year, students, enrollments) be
     $this->actingAs($directorA)
         ->get("/institutional/structure/classrooms/{$schoolB['classroomId']}/edit")
         ->assertNotFound();
+
+    // Creating with students writes their enrollment under the active institution.
+    $this->actingAs($directorA)
+        ->post('/institutional/classrooms', [
+            'educational_level_id' => DB::table('classrooms')->where('id', $schoolA['classroomId'])->value('educational_level_id'),
+            'grade_id' => DB::table('classrooms')->where('id', $schoolA['classroomId'])->value('grade_id'),
+            'school_shift_id' => DB::table('classrooms')->where('id', $schoolA['classroomId'])->value('school_shift_id'),
+            'grade' => '1RO',
+            'section' => 'B',
+            'capacity' => 30,
+            'student_ids' => [$schoolA['freeStudentId']],
+        ])
+        ->assertRedirect();
+
+    $newClassroom = DB::table('classrooms')->where('institution_id', $instA->id)->where('section', 'B')->first();
+    $newEnrollment = DB::table('student_enrollments')->where('student_id', $schoolA['freeStudentId'])->first();
+    expect($newClassroom)->not->toBeNull()
+        ->and($newEnrollment)->not->toBeNull()
+        ->and((int) $newEnrollment->institution_id)->toBe((int) $instA->id)
+        ->and((int) $newEnrollment->classroom_id)->toBe((int) $newClassroom->id);
+
+    // A cross-institution student is rejected before any enrollment is changed.
+    $beforeEnrollments = DB::table('student_enrollments')->orderBy('id')->get()->toArray();
+    $this->actingAs($directorA)
+        ->put("/institutional/classrooms/{$schoolA['classroomId']}", [
+            'grade' => '1RO',
+            'section' => 'A',
+            'student_ids' => [$schoolB['freeStudentId']],
+        ])
+        ->assertSessionHasErrors(['student_ids.0']);
+    expect(DB::table('student_enrollments')->orderBy('id')->get()->toArray())->toEqual($beforeEnrollments);
 });
 
 test('forbids classrooms access for unauthorized roles or users without membership', function (): void {

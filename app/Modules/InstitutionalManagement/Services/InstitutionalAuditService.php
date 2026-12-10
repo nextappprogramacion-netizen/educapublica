@@ -3,8 +3,11 @@
 namespace App\Modules\InstitutionalManagement\Services;
 
 use App\Models\User;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\InstitutionalAudit;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class InstitutionalAuditService
 {
@@ -22,7 +25,17 @@ class InstitutionalAuditService
         ?User $user = null,
         ?string $reason = null
     ): InstitutionalAudit {
-        return InstitutionalAudit::create([
+        $institutionId = ($auditable instanceof Institution ? $auditable->getKey() : $auditable->getAttribute('institution_id'))
+            ?? app(TenantContext::class)->id();
+
+        if ($institutionId === null) {
+            Log::warning('Institutional audit recorded without an institution.', [
+                'action' => $action,
+                'auditable_type' => $auditable::class,
+            ]);
+        }
+
+        $audit = new InstitutionalAudit([
             'user_id' => $user?->id,
             'action' => $action,
             'auditable_type' => get_class($auditable),
@@ -33,5 +46,9 @@ class InstitutionalAuditService
             'ip_address' => request()->ip(),
             'created_at' => now(),
         ]);
+        $audit->setAttribute('institution_id', $institutionId);
+        $audit->save();
+
+        return $audit;
     }
 }
