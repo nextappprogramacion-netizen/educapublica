@@ -11,6 +11,7 @@ use App\Modules\InstitutionalManagement\Models\Grade;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Models\Teacher;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -400,9 +401,25 @@ class AcademicStructureService
      *
      * @param  array<string, mixed>  $data
      */
-    public function updateClassroom(Classroom $classroom, array $data, ?User $user = null): Classroom
+    public function updateClassroom(Classroom $classroom, array $data, ?User $user = null, ?int $institutionId = null): Classroom
     {
-        return DB::transaction(function () use ($classroom, $data, $user) {
+        return DB::transaction(function () use ($classroom, $data, $user, $institutionId) {
+            $classroomInstitutionId = $classroom->getAttribute('institution_id') !== null
+                ? (int) $classroom->getAttribute('institution_id')
+                : null;
+            $contextInstitutionId = $institutionId ?? (app()->bound(TenantContext::class) ? app(TenantContext::class)->id() : null);
+
+            if (
+                $contextInstitutionId !== null
+                && $classroomInstitutionId !== null
+                && $classroomInstitutionId !== $contextInstitutionId
+            ) {
+                throw new InvalidArgumentException('El aula seleccionada no pertenece a la institución activa.');
+            }
+
+            $effectiveInstitutionId = $classroomInstitutionId ?? $contextInstitutionId;
+            unset($data['institution_id']);
+
             $data = $this->normalizeClassroomStatusPayload($data, $classroom);
 
             $activeEnrollmentsCount = (int) ($classroom->enrollments()
@@ -435,10 +452,14 @@ class AcademicStructureService
             $oldValues = $classroom->toArray();
 
             if (! empty($data['grade_id'])) {
-                $gradeModel = Grade::find($data['grade_id']);
+                $gradeModel = Grade::query()
+                    ->when($effectiveInstitutionId !== null, fn ($q) => $q->where('institution_id', $effectiveInstitutionId))
+                    ->find($data['grade_id']);
                 if ($gradeModel) {
                     $data['grade'] = mb_strtoupper(trim($gradeModel->name), 'UTF-8');
                     $data['educational_level_id'] = $gradeModel->educational_level_id;
+                } elseif ($effectiveInstitutionId !== null) {
+                    throw new InvalidArgumentException('El grado seleccionado no pertenece a la institución activa.');
                 }
             } elseif (
                 isset($data['educational_level_id'])
@@ -495,6 +516,7 @@ class AcademicStructureService
                 section: (string) ($data['section'] ?? $classroom->section),
                 shiftId: $targetShiftId,
                 ignoreClassroomId: $classroom->id,
+                institutionId: $effectiveInstitutionId,
             );
 
             $this->ensureNoPhysicalRoomConflict(
@@ -502,6 +524,7 @@ class AcademicStructureService
                 shiftId: $targetShiftId,
                 isClassroomActive: $targetIsActive,
                 ignoreClassroomId: $classroom->id,
+                institutionId: $effectiveInstitutionId,
             );
 
             $classroom->update($data);
@@ -711,7 +734,10 @@ class AcademicStructureService
 
         $normalizedCode = mb_strtoupper(trim($code), 'UTF-8');
 
-        $existingWithCode = Classroom::with('shift')
+        $existingWithCode = Classroom::query()
+            ->with([
+                'shift' => fn ($q) => $q->when($institutionId !== null, fn ($sq) => $sq->where('institution_id', $institutionId)),
+            ])
             ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
             ->where('is_active', true)
             ->where('code', $normalizedCode)
@@ -726,7 +752,9 @@ class AcademicStructureService
             throw new InvalidArgumentException("El código de aula física '{$normalizedCode}' ya está asignado a otra sección activa. Asigne turnos distintos si comparten el mismo ambiente.");
         }
 
-        $targetShift = SchoolShift::find($shiftId);
+        $targetShift = SchoolShift::query()
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+            ->find($shiftId);
         if (! $targetShift) {
             return;
         }

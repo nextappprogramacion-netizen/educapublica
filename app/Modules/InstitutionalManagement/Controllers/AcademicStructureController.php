@@ -54,13 +54,12 @@ class AcademicStructureController extends Controller
         }
 
         $institutionId = $tenantContext->idOrFail();
+        $canManage = $tenantPermissions->allows($user, 'institutional.classrooms.create')
+            || $tenantPermissions->allows($user, 'institutional.classrooms.update')
+            || $tenantPermissions->allows($user, 'institutional.classrooms.delete');
 
         return Inertia::render('institutional/structure/Classrooms', [
-            'levels' => $this->service->getHierarchy($institutionId),
-            'shifts' => SchoolShift::query()
-                ->where('institution_id', $institutionId)
-                ->orderBy('id')
-                ->get(),
+            ...$this->sharedStructurePayload($institutionId, $canManage),
             ...$this->classroomsModalPayload(),
         ]);
     }
@@ -88,11 +87,7 @@ class AcademicStructureController extends Controller
         $section = $request->filled('section') ? mb_strtoupper(trim((string) $request->string('section')), 'UTF-8') : null;
 
         return Inertia::render('institutional/structure/classrooms/Create', [
-            'levels' => $this->service->getHierarchy($institutionId),
-            'shifts' => SchoolShift::query()
-                ->where('institution_id', $institutionId)
-                ->orderBy('id')
-                ->get(),
+            ...$this->sharedStructurePayload($institutionId, true),
             ...$this->classroomsModalPayload(includeStudents: false),
             'availableStudents' => $this->availableStudentsForClassroom(),
             'initialDefaults' => [
@@ -149,11 +144,7 @@ class AcademicStructureController extends Controller
         $modalPayload = $this->classroomsModalPayload(classroomId: $classroom->id);
 
         return Inertia::render('institutional/structure/classrooms/Edit', [
-            'levels' => $this->service->getHierarchy($institutionId),
-            'shifts' => SchoolShift::query()
-                ->where('institution_id', $institutionId)
-                ->orderBy('id')
-                ->get(),
+            ...$this->sharedStructurePayload($institutionId, true),
             'currentSchoolYear' => $modalPayload['currentSchoolYear'],
             'institutionTolerances' => $modalPayload['institutionTolerances'],
             'classroomStudents' => $modalPayload['classroomStudents'][$classroom->id] ?? [],
@@ -176,14 +167,14 @@ class AcademicStructureController extends Controller
         }
 
         $institutionId = $tenantContext->idOrFail();
+        $canManage = $tenantPermissions->allows($user, 'institutional.grades.create')
+            || $tenantPermissions->allows($user, 'institutional.grades.update')
+            || $tenantPermissions->allows($user, 'institutional.grades.delete');
 
-        return Inertia::render('institutional/structure/Grades', [
-            'levels' => $this->service->getHierarchy($institutionId),
-            'shifts' => SchoolShift::query()
-                ->where('institution_id', $institutionId)
-                ->orderBy('id')
-                ->get(),
-        ]);
+        return Inertia::render(
+            'institutional/structure/Grades',
+            $this->sharedStructurePayload($institutionId, $canManage),
+        );
     }
 
     /**
@@ -234,15 +225,12 @@ class AcademicStructureController extends Controller
                 'status',
             ]);
 
-        $levels = $this->service->getHierarchy($institutionId);
-        $shifts = SchoolShift::query()
-            ->where('institution_id', $institutionId)
-            ->orderBy('id')
-            ->get();
+        $canManage = $tenantPermissions->allows($user, 'institutional.levels.create')
+            || $tenantPermissions->allows($user, 'institutional.levels.update')
+            || $tenantPermissions->allows($user, 'institutional.levels.delete');
 
         return Inertia::render('institutional/structure/Levels', [
-            'levels' => $levels,
-            'shifts' => $shifts,
+            ...$this->sharedStructurePayload($institutionId, $canManage),
             'teachers' => $teachers,
             'currentSchoolYear' => $targetYear ? [
                 'id' => $targetYear->id,
@@ -282,14 +270,14 @@ class AcademicStructureController extends Controller
         }
 
         $institutionId = $tenantContext->idOrFail();
+        $canManage = $tenantPermissions->allows($user, 'institutional.shifts.create')
+            || $tenantPermissions->allows($user, 'institutional.shifts.update')
+            || $tenantPermissions->allows($user, 'institutional.shifts.delete');
 
-        return Inertia::render('institutional/structure/Shifts', [
-            'levels' => $this->service->getHierarchy($institutionId),
-            'shifts' => SchoolShift::query()
-                ->where('institution_id', $institutionId)
-                ->orderBy('id')
-                ->get(),
-        ]);
+        return Inertia::render(
+            'institutional/structure/Shifts',
+            $this->sharedStructurePayload($institutionId, $canManage),
+        );
     }
 
     /**
@@ -629,15 +617,43 @@ class AcademicStructureController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function sharedStructurePayload(): array
+    protected function sharedStructurePayload(?int $institutionId = null, ?bool $canManage = null): array
     {
+        $effectiveInstitutionId = $institutionId ?? app(TenantContext::class)->id();
+        $hierarchy = $this->service->getHierarchy($effectiveInstitutionId);
+
+        if ($effectiveInstitutionId !== null) {
+            $allShifts = SchoolShift::query()
+                ->where('institution_id', $effectiveInstitutionId)
+                ->orderBy('start_time')
+                ->get();
+
+            return [
+                'hierarchy' => $hierarchy,
+                'levels' => $hierarchy
+                    ->filter(fn (EducationalLevel $level): bool => (bool) $level->is_active)
+                    ->values(),
+                'grades' => Grade::query()
+                    ->where('institution_id', $effectiveInstitutionId)
+                    ->with(['level' => fn ($query) => $query->where('institution_id', $effectiveInstitutionId)])
+                    ->active()
+                    ->orderBy('display_order')
+                    ->get(),
+                'shifts' => $allShifts
+                    ->filter(fn (SchoolShift $shift): bool => (bool) $shift->is_active)
+                    ->values(),
+                'allShifts' => $allShifts,
+                'canManage' => $canManage ?? false,
+            ];
+        }
+
         return [
-            'hierarchy' => $this->service->getHierarchy(),
+            'hierarchy' => $hierarchy,
             'levels' => EducationalLevel::active()->orderBy('id')->get(),
             'grades' => Grade::with('level')->active()->orderBy('display_order')->get(),
             'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
             'allShifts' => SchoolShift::orderBy('start_time')->get(),
-            'canManage' => request()->user()?->can('manageStructure', Institution::class) ?? false,
+            'canManage' => $canManage ?? (request()->user()?->can('manageStructure', Institution::class) ?? false),
         ];
     }
 
