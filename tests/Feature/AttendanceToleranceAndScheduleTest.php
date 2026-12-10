@@ -286,6 +286,8 @@ test('daily reconciliation command executes cleanly and closes pending departure
 });
 
 test('updates institutional tolerance and departure policy via settings endpoint', function () {
+    grantMembership($this->admin, $this->institution);
+
     $response = $this->actingAs($this->admin)->post(route('institutional.settings.update'), [
         'name' => 'Colegio San Agustín Modificado',
         'address' => 'Av. Javier Prado 456',

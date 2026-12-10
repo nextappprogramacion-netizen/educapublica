@@ -132,9 +132,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Módulo de Gestión Institucional
     Route::redirect('institutional', '/institutional/structure/classrooms');
     Route::prefix('institutional')->name('institutional.')->group(function () {
-        Route::get('settings', [InstitutionController::class, 'edit'])->name('settings.edit');
-        Route::post('settings', [InstitutionController::class, 'update'])->name('settings.update');
-        Route::delete('settings/logo', [InstitutionController::class, 'deleteLogo'])->name('settings.logo.delete');
+        Route::get('settings', [InstitutionController::class, 'edit'])
+            ->middleware(ResolveTenant::class)
+            ->name('settings.edit');
+        Route::post('settings', [InstitutionController::class, 'update'])
+            ->middleware(ResolveTenant::class)
+            ->name('settings.update');
+        Route::delete('settings/logo', [InstitutionController::class, 'deleteLogo'])
+            ->middleware(ResolveTenant::class)
+            ->name('settings.logo.delete');
 
         // Años Escolares
         Route::middleware(ResolveTenant::class)->group(function () {
@@ -160,12 +166,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('structure/levels', [AcademicStructureController::class, 'levels'])
             ->middleware(ResolveTenant::class)
             ->name('structure.levels');
-        Route::get('structure/rooms', [AcademicStructureController::class, 'rooms'])->name('structure.rooms');
+        Route::get('structure/rooms', [AcademicStructureController::class, 'rooms'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.rooms');
         Route::get('structure/shifts', [AcademicStructureController::class, 'shifts'])
             ->middleware(ResolveTenant::class)
             ->name('structure.shifts');
-        Route::get('structure/capacity', [AcademicStructureController::class, 'capacity'])->name('structure.capacity');
-        Route::get('structure/academic-period', [AcademicStructureController::class, 'academicPeriod'])->name('structure.academic-period');
+        Route::get('structure/capacity', [AcademicStructureController::class, 'capacity'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.capacity');
+        Route::get('structure/academic-period', [AcademicStructureController::class, 'academicPeriod'])
+            ->middleware(ResolveTenant::class)
+            ->name('structure.academic-period');
 
         Route::middleware(ResolveTenant::class)->group(function () {
             Route::post('levels', [AcademicStructureController::class, 'storeLevel'])->name('levels.store');
@@ -192,10 +204,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         // Calendario Escolar y Feriados
-        Route::get('calendar', [SchoolCalendarController::class, 'index'])->name('calendar.index');
-        Route::post('calendar/events', [SchoolCalendarController::class, 'storeEvent'])->name('calendar.events.store');
-        Route::put('calendar/events/{event}', [SchoolCalendarController::class, 'updateEvent'])->name('calendar.events.update');
-        Route::delete('calendar/events/{event}', [SchoolCalendarController::class, 'destroyEvent'])->name('calendar.events.destroy');
+        Route::get('calendar', [SchoolCalendarController::class, 'index'])
+            ->middleware(ResolveTenant::class)
+            ->name('calendar.index');
+        Route::post('calendar/events', [SchoolCalendarController::class, 'storeEvent'])
+            ->middleware(ResolveTenant::class)
+            ->name('calendar.events.store');
+        Route::put('calendar/events/{event}', [SchoolCalendarController::class, 'updateEvent'])
+            ->middleware(ResolveTenant::class)
+            ->name('calendar.events.update');
+        Route::delete('calendar/events/{event}', [SchoolCalendarController::class, 'destroyEvent'])
+            ->middleware(ResolveTenant::class)
+            ->name('calendar.events.destroy');
 
         // Matrículas, Estudiantes y Docentes
         Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->name('enrollments.index');

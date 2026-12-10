@@ -9,8 +9,10 @@ use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -24,9 +26,10 @@ class SchoolCalendarService
     /**
      * Resolve the non-draft SchoolYear containing a Lima date (preferring current/active).
      */
-    protected function resolveYearForDate(string $dateString): ?SchoolYear
+    protected function resolveYearForDate(string $dateString, ?int $institutionId): ?SchoolYear
     {
         return SchoolYear::query()
+            ->when($institutionId !== null, fn ($query) => $query->where('institution_id', $institutionId))
             ->where('status', '!=', SchoolYearStatus::DRAFT->value)
             ->whereDate('starts_at', '<=', $dateString)
             ->whereDate('ends_at', '>=', $dateString)
@@ -39,7 +42,7 @@ class SchoolCalendarService
      * Determine whether a given calendar date is an official school/academic day.
      * Checks weekends, school year bounds, and events that affect attendance.
      */
-    public function isSchoolDay(CarbonInterface $date): bool
+    public function isSchoolDay(CarbonInterface $date, ?int $institutionId = null): bool
     {
         $limaDate = Carbon::parse($date)->setTimezone('America/Lima');
 
@@ -49,15 +52,15 @@ class SchoolCalendarService
         }
 
         $dateString = $limaDate->toDateString();
-        $targetYear = $this->resolveYearForDate($dateString);
+        $institutionId ??= app(TenantContext::class)->id();
+        $targetYear = $this->resolveYearForDate($dateString, $institutionId);
 
         if (! $targetYear) {
             return false;
         }
 
         // Check if there are any events affecting attendance on this date (holiday, vacation, suspension)
-        return ! SchoolCalendarEvent::active()
-            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
+        return ! $this->activeEvents($institutionId, $targetYear->id)
             ->onDate($dateString)
             ->where('affects_attendance', true)
             ->exists();
@@ -68,18 +71,18 @@ class SchoolCalendarService
      *
      * @return Collection<int, SchoolCalendarEvent>
      */
-    public function getEventsForDate(CarbonInterface $date): Collection
+    public function getEventsForDate(CarbonInterface $date, ?int $institutionId = null): Collection
     {
         $dateString = Carbon::parse($date)->setTimezone('America/Lima')->toDateString();
-        $targetYear = $this->resolveYearForDate($dateString);
+        $institutionId ??= app(TenantContext::class)->id();
+        $targetYear = $this->resolveYearForDate($dateString, $institutionId);
 
         if (! $targetYear) {
             return new Collection;
         }
 
-        return SchoolCalendarEvent::with('calendar.schoolYear')
-            ->active()
-            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
+        return $this->activeEvents($institutionId, $targetYear->id)
+            ->with('calendar.schoolYear')
             ->onDate($dateString)
             ->get();
     }
@@ -87,17 +90,17 @@ class SchoolCalendarService
     /**
      * Check if a given date has active events affecting student attendance in its non-draft school year.
      */
-    public function isAttendanceAffected(CarbonInterface $date): bool
+    public function isAttendanceAffected(CarbonInterface $date, ?int $institutionId = null): bool
     {
         $dateString = Carbon::parse($date)->setTimezone('America/Lima')->toDateString();
-        $targetYear = $this->resolveYearForDate($dateString);
+        $institutionId ??= app(TenantContext::class)->id();
+        $targetYear = $this->resolveYearForDate($dateString, $institutionId);
 
         if (! $targetYear) {
             return false;
         }
 
-        return SchoolCalendarEvent::active()
-            ->whereHas('calendar', fn ($q) => $q->where('school_year_id', $targetYear->id)->where('status', 'ACTIVE'))
+        return $this->activeEvents($institutionId, $targetYear->id)
             ->onDate($dateString)
             ->where('affects_attendance', true)
             ->exists();
@@ -113,20 +116,18 @@ class SchoolCalendarService
         int $month,
         ?int $schoolYearId = null,
         ?string $eventType = null,
-        ?string $scope = null
+        ?string $scope = null,
+        ?int $institutionId = null,
     ): Collection {
         $startOfMonth = Carbon::createFromDate($year, $month, 1, 'America/Lima')->startOfMonth()->toDateString();
         $endOfMonth = Carbon::createFromDate($year, $month, 1, 'America/Lima')->endOfMonth()->toDateString();
 
-        $query = SchoolCalendarEvent::with('calendar.schoolYear')
-            ->active()
+        $institutionId ??= app(TenantContext::class)->id();
+        $query = $this->activeEvents($institutionId, $schoolYearId ?: null)
+            ->with('calendar.schoolYear')
             ->whereDate('start_date', '<=', $endOfMonth)
             ->whereDate('end_date', '>=', $startOfMonth)
             ->orderBy('start_date');
-
-        if ($schoolYearId) {
-            $query->whereHas('calendar', fn ($q) => $q->where('school_year_id', $schoolYearId)->where('status', 'ACTIVE'));
-        }
 
         if ($eventType) {
             $query->where('event_type', $eventType);
@@ -139,6 +140,43 @@ class SchoolCalendarService
         return $query->get();
     }
 
+    /** @return Builder<SchoolCalendarEvent> */
+    private function activeEvents(?int $institutionId, ?int $schoolYearId): Builder
+    {
+        $events = SchoolCalendarEvent::active();
+
+        if ($institutionId !== null) {
+            $events->where('institution_id', $institutionId);
+        }
+
+        if ($institutionId !== null || $schoolYearId !== null) {
+            $events->whereHas('calendar', function ($calendar) use ($institutionId, $schoolYearId) {
+                $calendar->where('status', 'ACTIVE')
+                    ->when($schoolYearId !== null, fn ($query) => $query->where('school_year_id', $schoolYearId));
+
+                if ($institutionId !== null) {
+                    $calendar->where('institution_id', $institutionId)
+                        ->whereHas('schoolYear', fn ($year) => $year->where('institution_id', $institutionId));
+                }
+            });
+        }
+
+        return $events;
+    }
+
+    private function findCalendar(?int $calendarId, ?int $institutionId): ?SchoolCalendar
+    {
+        $query = SchoolCalendar::with('schoolYear');
+
+        if ($institutionId === null) {
+            return $query->find($calendarId);
+        }
+
+        return $query->where('institution_id', $institutionId)
+            ->whereHas('schoolYear', fn ($year) => $year->where('institution_id', $institutionId))
+            ->findOrFail($calendarId);
+    }
+
     /**
      * Create a calendar event (holiday, vacation, suspension, milestone).
      *
@@ -147,7 +185,8 @@ class SchoolCalendarService
     public function createEvent(array $data, ?User $user = null): SchoolCalendarEvent
     {
         return DB::transaction(function () use ($data, $user) {
-            $calendar = SchoolCalendar::with('schoolYear')->find($data['school_calendar_id'] ?? null);
+            $institutionId = app(TenantContext::class)->id();
+            $calendar = $this->findCalendar((int) $data['school_calendar_id'], $institutionId);
             if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException('No se pueden registrar eventos en el calendario de un año escolar archivado.');
             }
@@ -174,7 +213,9 @@ class SchoolCalendarService
             $data['created_by'] = $user?->id;
             $data['status'] = $data['status'] ?? 'ACTIVE';
 
-            $event = SchoolCalendarEvent::create($data);
+            $event = new SchoolCalendarEvent($data);
+            $event->setAttribute('institution_id', $calendar?->getAttribute('institution_id'));
+            $event->save();
 
             $this->auditService->log(
                 action: 'CREATE_CALENDAR_EVENT',
@@ -197,7 +238,7 @@ class SchoolCalendarService
     public function updateEvent(SchoolCalendarEvent $event, array $data, ?User $user = null): SchoolCalendarEvent
     {
         return DB::transaction(function () use ($event, $data, $user) {
-            $calendar = $event->calendar()->with('schoolYear')->first();
+            $calendar = $this->findCalendar($event->school_calendar_id, app(TenantContext::class)->id());
             if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException('No se pueden modificar eventos en el calendario de un año escolar archivado.');
             }
@@ -236,7 +277,7 @@ class SchoolCalendarService
     public function deleteEvent(SchoolCalendarEvent $event, ?User $user = null): void
     {
         DB::transaction(function () use ($event, $user) {
-            $calendar = $event->calendar()->with('schoolYear')->first();
+            $calendar = $this->findCalendar($event->school_calendar_id, app(TenantContext::class)->id());
             if ($calendar?->schoolYear?->status === SchoolYearStatus::ARCHIVED) {
                 throw new InvalidArgumentException('No se pueden eliminar eventos en el calendario de un año escolar archivado.');
             }
@@ -280,7 +321,7 @@ class SchoolCalendarService
                     continue;
                 }
 
-                $event = SchoolCalendarEvent::firstOrCreate(
+                $event = SchoolCalendarEvent::unguarded(fn () => SchoolCalendarEvent::firstOrCreate(
                     [
                         'school_calendar_id' => $calendar->id,
                         'start_date' => $holiday['date'],
@@ -295,8 +336,9 @@ class SchoolCalendarService
                         'affects_attendance' => true,
                         'status' => 'ACTIVE',
                         'created_by' => $user?->id,
+                        'institution_id' => $calendar->getAttribute('institution_id'),
                     ]
-                );
+                ));
 
                 if ($event->wasRecentlyCreated) {
                     $createdCount++;

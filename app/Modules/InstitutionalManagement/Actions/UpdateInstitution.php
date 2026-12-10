@@ -17,11 +17,12 @@ class UpdateInstitution
      * @param  array<string, mixed>  $data
      */
     public function execute(
+        int $institutionId,
         array $data,
         ?UploadedFile $logo = null,
         ?User $user = null,
         ?string $reason = null
     ): Institution {
-        return $this->service->updateInstitution($data, $logo, $user, $reason);
+        return $this->service->updateInstitution($institutionId, $data, $logo, $user, $reason);
     }
 }

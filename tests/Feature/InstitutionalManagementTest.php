@@ -161,6 +161,8 @@ test('unauthorized user cannot update institutional data', function () {
 });
 
 test('updates institutional information with valid RUC and contact data', function () {
+    grantMembership($this->director, $this->institution);
+
     $response = $this->actingAs($this->director)->post(route('institutional.settings.update'), [
         'name' => 'I.E. Los Laureles de Surco',
         'trade_name' => 'Los Laureles',
@@ -193,6 +195,8 @@ test('updates institutional information with valid RUC and contact data', functi
 });
 
 test('validates institutional logo format and rejects invalid files', function () {
+    grantMembership($this->director, $this->institution);
+
     // Valid PNG upload
     $file = UploadedFile::fake()->image('logo.png', 200, 200);
 
@@ -220,6 +224,8 @@ test('validates institutional logo format and rejects invalid files', function (
 });
 
 test('allows deleting institutional logo', function () {
+    grantMembership($this->director, $this->institution);
+
     $file = UploadedFile::fake()->image('logo.png');
     $path = $file->store('institution/logo', 'public');
     $this->institution->update(['logo_path' => $path]);
@@ -504,6 +510,8 @@ test('creates and updates school shifts with valid time ranges', function () {
    ========================================================================= */
 
 test('prevents creating calendar events outside school year bounds', function () {
+    grantMembership($this->director, $this->institution);
+
     $year = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
@@ -513,6 +521,8 @@ test('prevents creating calendar events outside school year bounds', function ()
         ['school_year_id' => $year->id, 'status' => 'ACTIVE'],
         ['name' => 'Calendario 2026']
     );
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
+    $calendar->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Attempt to register event in January 2026 (outside 2026-03-01 to 2026-12-20)
     $response = $this->actingAs($this->director)->post(route('institutional.calendar.events.store'), [
@@ -528,6 +538,8 @@ test('prevents creating calendar events outside school year bounds', function ()
 });
 
 test('registers calendar events and holidays with attendance effect', function () {
+    grantMembership($this->director, $this->institution);
+
     $year = SchoolYear::firstOrCreate(
         ['name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_current' => true, 'is_active' => true]
@@ -537,6 +549,8 @@ test('registers calendar events and holidays with attendance effect', function (
         ['school_year_id' => $year->id, 'status' => 'ACTIVE'],
         ['name' => 'Calendario 2026']
     );
+    $year->forceFill(['institution_id' => $this->institution->id])->save();
+    $calendar->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->actingAs($this->director)->post(route('institutional.calendar.events.store'), [
         'school_calendar_id' => $calendar->id,
@@ -716,6 +730,8 @@ test('calendar service ignores non-current school year events and validates part
         ['school_year_id' => $currentYear->id, 'status' => 'ACTIVE'],
         ['name' => 'Calendario 2026']
     );
+    $currentYear->forceFill(['institution_id' => $this->institution->id])->save();
+    $currentCalendar->forceFill(['institution_id' => $this->institution->id])->save();
 
     $draftYear = SchoolYear::create([
         'name' => '2026-BORRADOR',
@@ -749,6 +765,7 @@ test('calendar service ignores non-current school year events and validates part
         ->and($calendarService->isSchoolDay($date))->toBeTrue();
 
     // Partial-day event requires valid end_time > start_time
+    grantMembership($this->director, $this->institution);
     $this->actingAs($this->director)->post(route('institutional.calendar.events.store'), [
         'school_calendar_id' => $currentCalendar->id,
         'title' => 'Reunión Parcial',
@@ -959,6 +976,8 @@ test('archived school year and its calendar events cannot be modified or deleted
             'ends_at' => '2022-12-20',
         ])
         ->assertSessionHasErrors(['error']);
+
+    $existingEvent->forceFill(['institution_id' => $this->institution->id])->save();
 
     // Cannot create event on archived school year calendar
     $this->actingAs($this->director)
@@ -1744,6 +1763,8 @@ test('blocks student enrollments in closed/archived years, feeds Institution int
         ->assertSessionHasErrors(['school_year_id']);
 
     // Updating institution records full audit (district + reason) and feeds QR card service
+    grantMembership($this->director, $this->institution);
+
     $this->actingAs($this->director)
         ->post(route('institutional.settings.update'), [
             'name' => 'I.E. Emblemática Ricardo Palma',
@@ -1763,11 +1784,15 @@ test('blocks student enrollments in closed/archived years, feeds Institution int
     expect($cardData['institution_name'])->toBe('I.E. EMBLEMÁTICA RICARDO PALMA')
         ->and($cardData['institution_short_name'])->toBe('RICARDO PALMA');
 
-    // User with only institution.view can view settings in read-only mode, but cannot update
+    // User with only institutional.settings.view can view settings but cannot update
     $viewerOnly = User::factory()->create([
         'role' => 'inspector',
-        'permissions' => ['institution.view'],
     ]);
+    grantMembership($viewerOnly, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $viewerOnly->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['institutional.settings.view'])]);
 
     $this->actingAs($viewerOnly)
         ->get(route('institutional.settings.edit'))

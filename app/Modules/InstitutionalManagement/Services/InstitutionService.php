@@ -15,22 +15,11 @@ class InstitutionService
     ) {}
 
     /**
-     * Retrieve the institution configuration or create default.
+     * Retrieve the active institution's configuration.
      */
-    public function getInstitution(): Institution
+    public function getInstitution(int $institutionId): Institution
     {
-        $institution = Institution::current();
-
-        if (! $institution) {
-            $institution = Institution::create([
-                'name' => 'Institución Educativa',
-                'country' => 'Perú',
-                'address' => 'Dirección Principal',
-                'is_active' => true,
-            ]);
-        }
-
-        return $institution;
+        return Institution::findOrFail($institutionId);
     }
 
     /**
@@ -39,13 +28,16 @@ class InstitutionService
      * @param  array<string, mixed>  $data
      */
     public function updateInstitution(
+        int $institutionId,
         array $data,
         ?UploadedFile $logo = null,
         ?User $user = null,
         ?string $reason = null
     ): Institution {
-        return DB::transaction(function () use ($data, $logo, $user, $reason) {
-            $institution = $this->getInstitution();
+        unset($data['is_active']);
+
+        return DB::transaction(function () use ($institutionId, $data, $logo, $user, $reason) {
+            $institution = $this->getInstitution($institutionId);
             $oldValues = $institution->only([
                 'name',
                 'trade_name',
@@ -71,7 +63,7 @@ class InstitutionService
             $newLogoPath = null;
 
             if ($logo) {
-                $newLogoPath = $logo->store('institution/logo', 'public');
+                $newLogoPath = $logo->store("institutions/{$institutionId}/logo", 'public');
                 $data['logo_path'] = $newLogoPath;
             }
 
@@ -109,10 +101,10 @@ class InstitutionService
     /**
      * Remove the institutional logo.
      */
-    public function deleteLogo(?User $user = null): Institution
+    public function deleteLogo(int $institutionId, ?User $user = null): Institution
     {
-        return DB::transaction(function () use ($user) {
-            $institution = $this->getInstitution();
+        return DB::transaction(function () use ($institutionId, $user) {
+            $institution = $this->getInstitution($institutionId);
             $oldLogoPath = $institution->logo_path;
 
             $institution->update(['logo_path' => null]);

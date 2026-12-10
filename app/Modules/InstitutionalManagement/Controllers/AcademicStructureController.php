@@ -249,11 +249,17 @@ class AcademicStructureController extends Controller
     /**
      * Physical rooms independent view.
      */
-    public function rooms(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function rooms(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.structure.view')) {
+            abort(403);
+        }
 
-        return Inertia::render('institutional/structure/Rooms', $this->sharedStructurePayload());
+        return Inertia::render('institutional/structure/Rooms', $this->sharedStructurePayload($tenantContext->idOrFail()));
     }
 
     /**
@@ -283,21 +289,33 @@ class AcademicStructureController extends Controller
     /**
      * Capacity and infrastructure independent view.
      */
-    public function capacity(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function capacity(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.structure.view')) {
+            abort(403);
+        }
 
-        return Inertia::render('institutional/structure/Capacity', $this->sharedStructurePayload());
+        return Inertia::render('institutional/structure/Capacity', $this->sharedStructurePayload($tenantContext->idOrFail()));
     }
 
     /**
      * Academic period configuration independent view.
      */
-    public function academicPeriod(): Response
-    {
-        Gate::authorize('view', Institution::class);
+    public function academicPeriod(
+        Request $request,
+        TenantContext $tenantContext,
+        TenantPermissions $tenantPermissions,
+    ): Response {
+        $user = $request->user();
+        if ($user === null || ! $tenantPermissions->allows($user, 'institutional.structure.view')) {
+            abort(403);
+        }
 
-        return Inertia::render('institutional/structure/AcademicPeriod', $this->sharedStructurePayload());
+        return Inertia::render('institutional/structure/AcademicPeriod', $this->sharedStructurePayload($tenantContext->idOrFail()));
     }
 
     /**
@@ -617,43 +635,35 @@ class AcademicStructureController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function sharedStructurePayload(?int $institutionId = null, ?bool $canManage = null): array
+    protected function sharedStructurePayload(int $institutionId, ?bool $canManage = null): array
     {
-        $effectiveInstitutionId = $institutionId ?? app(TenantContext::class)->id();
-        $hierarchy = $this->service->getHierarchy($effectiveInstitutionId);
+        $hierarchy = $this->service->getHierarchy($institutionId);
+        $user = request()->user();
+        $canManage = $canManage !== false
+            && $user !== null
+            && app(TenantPermissions::class)->allows($user, 'institutional.structure.manage');
 
-        if ($effectiveInstitutionId !== null) {
-            $allShifts = SchoolShift::query()
-                ->where('institution_id', $effectiveInstitutionId)
-                ->orderBy('start_time')
-                ->get();
-
-            return [
-                'hierarchy' => $hierarchy,
-                'levels' => $hierarchy
-                    ->filter(fn (EducationalLevel $level): bool => (bool) $level->is_active)
-                    ->values(),
-                'grades' => Grade::query()
-                    ->where('institution_id', $effectiveInstitutionId)
-                    ->with(['level' => fn ($query) => $query->where('institution_id', $effectiveInstitutionId)])
-                    ->active()
-                    ->orderBy('display_order')
-                    ->get(),
-                'shifts' => $allShifts
-                    ->filter(fn (SchoolShift $shift): bool => (bool) $shift->is_active)
-                    ->values(),
-                'allShifts' => $allShifts,
-                'canManage' => $canManage ?? false,
-            ];
-        }
+        $allShifts = SchoolShift::query()
+            ->where('institution_id', $institutionId)
+            ->orderBy('start_time')
+            ->get();
 
         return [
             'hierarchy' => $hierarchy,
-            'levels' => EducationalLevel::active()->orderBy('id')->get(),
-            'grades' => Grade::with('level')->active()->orderBy('display_order')->get(),
-            'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
-            'allShifts' => SchoolShift::orderBy('start_time')->get(),
-            'canManage' => $canManage ?? (request()->user()?->can('manageStructure', Institution::class) ?? false),
+            'levels' => $hierarchy
+                ->filter(fn (EducationalLevel $level): bool => (bool) $level->is_active)
+                ->values(),
+            'grades' => Grade::query()
+                ->where('institution_id', $institutionId)
+                ->with(['level' => fn ($query) => $query->where('institution_id', $institutionId)])
+                ->active()
+                ->orderBy('display_order')
+                ->get(),
+            'shifts' => $allShifts
+                ->filter(fn (SchoolShift $shift): bool => (bool) $shift->is_active)
+                ->values(),
+            'allShifts' => $allShifts,
+            'canManage' => $canManage,
         ];
     }
 

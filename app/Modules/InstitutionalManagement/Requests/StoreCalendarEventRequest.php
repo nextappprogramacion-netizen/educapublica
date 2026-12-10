@@ -6,6 +6,8 @@ use App\Modules\InstitutionalManagement\Enums\SchoolCalendarEventType;
 use App\Modules\InstitutionalManagement\Enums\SchoolHolidayScope;
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendar;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -14,7 +16,9 @@ class StoreCalendarEventRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user();
+
+        return $user !== null && app(TenantPermissions::class)->allows($user, 'institutional.calendar.manage');
     }
 
     protected function prepareForValidation(): void
@@ -36,7 +40,8 @@ class StoreCalendarEventRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'school_calendar_id' => ['required', 'exists:school_calendars,id'],
+            'school_calendar_id' => ['required', Rule::exists('school_calendars', 'id')
+                ->where('institution_id', app(TenantContext::class)->idOrFail())],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'event_type' => ['required', Rule::enum(SchoolCalendarEventType::class)],
@@ -58,7 +63,10 @@ class StoreCalendarEventRequest extends FormRequest
             $endDate = $this->input('end_date');
 
             if ($calendarId && $startDate && $endDate) {
-                $calendar = SchoolCalendar::with('schoolYear')->find($calendarId);
+                $institutionId = app(TenantContext::class)->idOrFail();
+                $calendar = SchoolCalendar::where('institution_id', $institutionId)
+                    ->with(['schoolYear' => fn ($query) => $query->where('institution_id', $institutionId)])
+                    ->find($calendarId);
                 if ($calendar?->schoolYear) {
                     if ($calendar->schoolYear->status === SchoolYearStatus::ARCHIVED) {
                         $v->errors()->add('error', 'No se pueden registrar eventos en el calendario de un año escolar archivado.');

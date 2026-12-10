@@ -6,6 +6,8 @@ use App\Modules\InstitutionalManagement\Enums\SchoolCalendarEventType;
 use App\Modules\InstitutionalManagement\Enums\SchoolHolidayScope;
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\SchoolCalendarEvent;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -14,6 +16,15 @@ class UpdateCalendarEventRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        $user = $this->user();
+        if ($user === null || ! app(TenantPermissions::class)->allows($user, 'institutional.calendar.manage')) {
+            return false;
+        }
+
+        $event = $this->route('event');
+        abort_unless($event instanceof SchoolCalendarEvent
+            && (int) $event->getAttribute('institution_id') === app(TenantContext::class)->idOrFail(), 404);
+
         return true;
     }
 
@@ -58,7 +69,10 @@ class UpdateCalendarEventRequest extends FormRequest
             $endDate = $this->input('end_date');
 
             if ($event && $startDate && $endDate) {
-                $calendar = $event->calendar()->with('schoolYear')->first();
+                $institutionId = app(TenantContext::class)->idOrFail();
+                $calendar = $event->calendar()->where('institution_id', $institutionId)
+                    ->with(['schoolYear' => fn ($query) => $query->where('institution_id', $institutionId)])
+                    ->first();
                 if ($calendar?->schoolYear) {
                     if ($calendar->schoolYear->status === SchoolYearStatus::ARCHIVED) {
                         $v->errors()->add('error', 'No se pueden modificar eventos en el calendario de un año escolar archivado.');
