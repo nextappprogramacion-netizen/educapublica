@@ -7,6 +7,7 @@ use App\Modules\InstitutionalManagement\Models\EducationalLevel;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\Teacher;
 use App\Modules\InstitutionalManagement\Models\TeacherImportBatch;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,13 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class TeacherImportService
 {
+    public function __construct(private TenantContext $context) {}
+
+    private function importDirectory(): string
+    {
+        return 'institutions/'.$this->context->idOrFail().'/imports';
+    }
+
     /**
      * Preview an uploaded spreadsheet without committing.
      *
@@ -24,9 +32,10 @@ class TeacherImportService
      */
     public function preview(UploadedFile $file): array
     {
-        $extension = $file->getClientOriginalExtension() ?: 'xlsx';
+        $extension = strtolower($file->getClientOriginalExtension()) ?: 'xlsx';
+        $extension = in_array($extension, ['xls', 'xlsx', 'csv'], true) ? $extension : 'xlsx';
         $tempFilename = 'teacher_import_'.Str::uuid()->toString().'.'.$extension;
-        $tempPath = $file->storeAs('temp/imports', $tempFilename, 'local');
+        $tempPath = $file->storeAs($this->importDirectory(), $tempFilename, 'local');
 
         $fullPath = Storage::disk('local')->path($tempPath);
         $parsed = $this->parseFile($fullPath);
@@ -47,6 +56,9 @@ class TeacherImportService
      */
     public function confirm(string $tempPath, string $originalFilename, ?User $user = null): TeacherImportBatch
     {
+        abort_unless(dirname($tempPath) === $this->importDirectory()
+            && preg_match('/^teacher_import_[a-f0-9-]{36}\.(?:xlsx?|csv)\z/', basename($tempPath)), 404);
+
         if (! Storage::disk('local')->exists($tempPath)) {
             throw new \RuntimeException('El archivo temporal de importación ha expirado o no existe.');
         }
@@ -54,7 +66,8 @@ class TeacherImportService
         $fullPath = Storage::disk('local')->path($tempPath);
         $parsed = $this->parseFile($fullPath);
 
-        $batch = TeacherImportBatch::create([
+        $batch = TeacherImportBatch::forceCreate([
+            'institution_id' => $this->context->idOrFail(),
             'original_filename' => $originalFilename,
             'total_rows' => $parsed['total_rows'],
             'imported_rows' => 0,
@@ -75,7 +88,7 @@ class TeacherImportService
                 foreach ($chunk as $row) {
                     $code = $row['codigo'];
                     if (empty($code)) {
-                        while (Teacher::withTrashed()->where('code', "ESC-{$nextCodeCounter}")->exists()) {
+                        while (Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())->where('code', "ESC-{$nextCodeCounter}")->exists()) {
                             $nextCodeCounter++;
                         }
                         $code = "ESC-{$nextCodeCounter}";
@@ -85,7 +98,8 @@ class TeacherImportService
                     $status = $row['estado'] ?? 'ACTIVE';
                     $workflowStage = $status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
-                    Teacher::create([
+                    Teacher::forceCreate([
+                        'institution_id' => $this->context->idOrFail(),
                         'code' => $code,
                         'title' => $row['titulo'] ?? null,
                         'first_name' => $row['nombres'],
@@ -173,18 +187,18 @@ class TeacherImportService
             };
         }, $rawRows[0]);
 
-        $levels = EducationalLevel::all();
-        $shifts = SchoolShift::all();
+        $levels = EducationalLevel::where('institution_id', $this->context->idOrFail())->get();
+        $shifts = SchoolShift::where('institution_id', $this->context->idOrFail())->get();
 
         $utf8Eq = static fn (?string $a, ?string $b): bool => mb_strtoupper(trim((string) $a), 'UTF-8') === mb_strtoupper(trim((string) $b), 'UTF-8');
 
-        $existingCodes = Teacher::withTrashed()->pluck('code')->all();
+        $existingCodes = Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())->pluck('code')->all();
         $existingCodesMap = array_fill_keys(
             array_map(fn (mixed $c): string => mb_strtoupper(trim((string) $c), 'UTF-8'), $existingCodes),
             true
         );
 
-        $existingDocs = Teacher::withTrashed()
+        $existingDocs = Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())
             ->whereNotNull('document_number')
             ->pluck('document_number')
             ->all();
@@ -397,7 +411,7 @@ class TeacherImportService
 
     protected function resolveNextCodeNumber(): int
     {
-        $codes = Teacher::withTrashed()
+        $codes = Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())
             ->where('code', 'like', 'ESC-%')
             ->pluck('code');
 

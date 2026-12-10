@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\EnrollmentStatus;
@@ -275,6 +276,8 @@ test('enforces user permissions for students actions', function () {
         'permissions' => ['students.view'], // cannot create or change status
     ]);
 
+    $school = Institution::create(['name' => 'COLEGIO', 'address' => 'DIR', 'country' => 'PERU', 'is_active' => true]);
+    grantMembership($restrictedUser, $school, 'assistant');
     $this->actingAs($restrictedUser);
 
     // Can view list on primary route and legacy route redirects
@@ -398,6 +401,11 @@ test('enforces classroom capacity when assigning classroom to student', function
 });
 
 test('loads classroom shift and filters students by school_shift_id', function () {
+    $school = Institution::create(['name' => 'COLEGIO', 'address' => 'DIR', 'country' => 'PERU', 'is_active' => true]);
+    grantMembership($this->admin, $school);
+    foreach ([$this->level, $this->year, $this->classroom] as $model) {
+        $model->forceFill(['institution_id' => $school->id])->save();
+    }
     $this->actingAs($this->admin);
 
     $morningShift = SchoolShift::firstOrCreate(
@@ -433,6 +441,12 @@ test('loads classroom shift and filters students by school_shift_id', function (
         'school_year_id' => $this->year->id,
     ])->assertSessionHasNoErrors();
 
+    foreach ([$morningShift, $afternoonShift, $afternoonClassroom] as $model) {
+        $model->forceFill(['institution_id' => $school->id])->save();
+    }
+    Student::whereIn('first_name', ['VALERIA', 'JOAQUÍN'])->update(['institution_id' => $school->id]);
+    StudentEnrollment::whereIn('classroom_id', [$this->classroom->id, $afternoonClassroom->id])->update(['institution_id' => $school->id]);
+
     $this->get(route('institutional.students.index', ['school_shift_id' => $morningShift->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -445,6 +459,11 @@ test('loads classroom shift and filters students by school_shift_id', function (
 });
 
 test('supports full student CRUD and enrollment on primary institutional routes and legacy redirects', function () {
+    $school = Institution::create(['name' => 'COLEGIO', 'address' => 'DIR', 'country' => 'PERU', 'is_active' => true]);
+    grantMembership($this->admin, $school);
+    foreach ([$this->level, $this->year, $this->classroom] as $model) {
+        $model->forceFill(['institution_id' => $school->id])->save();
+    }
     $this->actingAs($this->admin);
 
     $this->get(route('institutional.students.create'))->assertOk();
@@ -459,6 +478,7 @@ test('supports full student CRUD and enrollment on primary institutional routes 
 
     $student = Student::where('document_number', '70112233')->firstOrFail();
 
+    $student->forceFill(['institution_id' => $school->id])->save();
     $this->get(route('institutional.students.show', $student))->assertOk();
     $this->get(route('students.show', $student))->assertRedirect(route('institutional.students.show', $student));
 

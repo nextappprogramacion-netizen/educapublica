@@ -2,14 +2,16 @@
 
 namespace App\Modules\InstitutionalManagement\Requests;
 
-use App\Modules\InstitutionalManagement\Models\Institution;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ImportTeachersRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('manageStructure', Institution::class) ?? false;
+        $user = $this->user();
+
+        return $user !== null && app(TenantPermissions::class)->allows($user, 'institutional.teachers.import');
     }
 
     /**

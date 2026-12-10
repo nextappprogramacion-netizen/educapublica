@@ -9,10 +9,11 @@ use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\InstitutionalManagement\Models\Teacher;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,18 +22,27 @@ use Inertia\Response;
 
 class TeacherController extends Controller
 {
+    public function __construct(private TenantContext $context, private TenantPermissions $permissions) {}
+
+    private function authorizeTeacher(string $operation, ?Teacher $teacher = null): void
+    {
+        $user = request()->user();
+        abort_unless($user && $this->permissions->allows($user, 'institutional.teachers.'.$operation), 403);
+        abort_if($teacher && (int) $teacher->institution_id !== $this->context->idOrFail(), 404);
+    }
+
     /**
      * Display the teachers directory view.
      */
     public function index(Request $request): Response
     {
-        Gate::authorize('view', Institution::class);
+        $this->authorizeTeacher('view');
 
-        $teachers = Teacher::query()
+        $teachers = Teacher::where('institution_id', $this->context->idOrFail())
             ->with([
-                'educationalLevel:id,name,code',
-                'shift:id,name,code,start_time,end_time',
-                'tutorClassroomModel:id,educational_level_id,grade,section,code',
+                'educationalLevel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name', 'code'),
+                'shift' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name', 'code', 'start_time', 'end_time'),
+                'tutorClassroomModel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'educational_level_id', 'grade', 'section', 'code'),
             ])
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -40,9 +50,11 @@ class TeacherController extends Controller
 
         return Inertia::render('institutional/Teachers', [
             'teachers' => $teachers,
-            'levels' => EducationalLevel::active()->orderBy('id')->get(),
-            'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
-            'canManage' => $request->user()?->can('manageStructure', Institution::class) ?? false,
+            'levels' => EducationalLevel::where('institution_id', $this->context->idOrFail())->active()->orderBy('id')->get(),
+            'shifts' => SchoolShift::where('institution_id', $this->context->idOrFail())->active()->orderBy('start_time')->get(),
+            'canManage' => $this->permissions->allows($request->user(), 'institutional.teachers.create')
+                || $this->permissions->allows($request->user(), 'institutional.teachers.update')
+                || $this->permissions->allows($request->user(), 'institutional.teachers.delete'),
         ]);
     }
 
@@ -51,7 +63,7 @@ class TeacherController extends Controller
      */
     public function create(Request $request): Response
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeTeacher('create');
 
         return Inertia::render('institutional/teachers/Create', $this->formPayload());
     }
@@ -61,12 +73,12 @@ class TeacherController extends Controller
      */
     public function edit(Teacher $teacher): Response
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeTeacher('update', $teacher);
 
         $teacher->load([
-            'educationalLevel:id,name,code',
-            'shift:id,name,code,start_time,end_time',
-            'tutorClassroomModel:id,educational_level_id,grade,section,code',
+            'educationalLevel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name', 'code'),
+            'shift' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name', 'code', 'start_time', 'end_time'),
+            'tutorClassroomModel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'educational_level_id', 'grade', 'section', 'code'),
         ]);
 
         return Inertia::render('institutional/teachers/Edit', [
@@ -80,13 +92,13 @@ class TeacherController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeTeacher('create');
 
         $this->normalizeRequest($request);
         $validated = $this->validateTeacher($request);
 
         if ($request->hasFile('photo')) {
-            $validated['photo_path'] = $request->file('photo')->store('teachers', 'public');
+            $validated['photo_path'] = $request->file('photo')->store('institutions/'.$this->context->idOrFail().'/teachers', 'public');
         }
         unset($validated['photo']);
 
@@ -97,7 +109,9 @@ class TeacherController extends Controller
                 $validated['code'] = $this->generateNextCode();
             }
 
-            $teacher = Teacher::create($validated);
+            $teacher = new Teacher($validated);
+            $teacher->setAttribute('institution_id', $this->context->idOrFail());
+            $teacher->save();
             $this->syncClassroomTutor($teacher, null);
         });
 
@@ -111,7 +125,7 @@ class TeacherController extends Controller
      */
     public function update(Request $request, Teacher $teacher): RedirectResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeTeacher('update', $teacher);
 
         $this->normalizeRequest($request);
         $validated = $this->validateTeacher($request, $teacher);
@@ -120,7 +134,7 @@ class TeacherController extends Controller
             if ($teacher->photo_path) {
                 Storage::disk('public')->delete($teacher->photo_path);
             }
-            $validated['photo_path'] = $request->file('photo')->store('teachers', 'public');
+            $validated['photo_path'] = $request->file('photo')->store('institutions/'.$this->context->idOrFail().'/teachers', 'public');
         }
         unset($validated['photo']);
 
@@ -146,7 +160,7 @@ class TeacherController extends Controller
      */
     public function destroy(Teacher $teacher): RedirectResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeTeacher('delete', $teacher);
 
         DB::transaction(function () use ($teacher): void {
             $previousClassroomId = $teacher->tutor_classroom_id;
@@ -160,7 +174,7 @@ class TeacherController extends Controller
                 ])->saveQuietly();
             }
 
-            EducationalLevel::where('coordinator_teacher_id', $teacher->id)
+            EducationalLevel::where('institution_id', $this->context->idOrFail())->where('coordinator_teacher_id', $teacher->id)
                 ->update([
                     'coordinator_teacher_id' => null,
                 ]);
@@ -178,19 +192,19 @@ class TeacherController extends Controller
      */
     protected function formPayload(?Teacher $editing = null): array
     {
-        $institution = Institution::current();
-        $currentYear = SchoolYear::where('is_current', true)->first()
-            ?? SchoolYear::where('is_active', true)->first();
+        $institution = Institution::findOrFail($this->context->idOrFail());
+        $currentYear = SchoolYear::where('institution_id', $this->context->idOrFail())->where('is_current', true)->first()
+            ?? SchoolYear::where('institution_id', $this->context->idOrFail())->where('is_active', true)->first();
 
-        $classrooms = Classroom::query()
-            ->with(['educationalLevel:id,name,code', 'shift:id,name'])
+        $classrooms = Classroom::where('institution_id', $this->context->idOrFail())
+            ->with(['educationalLevel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name', 'code'), 'shift' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'name')])
             ->where('is_active', true)
             ->orderBy('educational_level_id')
             ->orderBy('grade')
             ->orderBy('section')
             ->get(['id', 'educational_level_id', 'school_shift_id', 'grade', 'section', 'code', 'description', 'capacity']);
 
-        $occupiedTutorClassrooms = Teacher::query()
+        $occupiedTutorClassrooms = Teacher::where('institution_id', $this->context->idOrFail())
             ->whereNotNull('tutor_classroom_id')
             ->when($editing !== null, fn ($q) => $q->where('id', '!=', $editing->id))
             ->get(['id', 'tutor_classroom_id', 'title', 'first_name', 'last_name'])
@@ -203,8 +217,8 @@ class TeacherController extends Controller
             ->all();
 
         return [
-            'levels' => EducationalLevel::active()->orderBy('id')->get(),
-            'shifts' => SchoolShift::active()->orderBy('start_time')->get(),
+            'levels' => EducationalLevel::where('institution_id', $this->context->idOrFail())->active()->orderBy('id')->get(),
+            'shifts' => SchoolShift::where('institution_id', $this->context->idOrFail())->active()->orderBy('start_time')->get(),
             'classrooms' => $classrooms,
             'occupiedTutorClassrooms' => $occupiedTutorClassrooms,
             'institutionName' => $institution?->trade_name ?: ($institution?->name ?: 'Institución Educativa'),
@@ -229,7 +243,7 @@ class TeacherController extends Controller
                 $isUpdate ? 'required' : 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('teachers', 'code')->ignore($teacher?->id)->whereNull('deleted_at'),
+                Rule::unique('teachers', 'code')->where('institution_id', $this->context->idOrFail())->ignore($teacher?->id)->whereNull('deleted_at'),
             ],
             'plaza_code' => ['nullable', 'string', 'max:60'],
             'document_type' => ['required', 'string', Rule::in(['DNI', 'CE', 'PASAPORTE'])],
@@ -237,7 +251,7 @@ class TeacherController extends Controller
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('teachers', 'document_number')->ignore($teacher?->id)->whereNull('deleted_at'),
+                Rule::unique('teachers', 'document_number')->where('institution_id', $this->context->idOrFail())->ignore($teacher?->id)->whereNull('deleted_at'),
                 function (string $attribute, mixed $value, \Closure $fail) use ($documentType): void {
                     if ($value === null || $value === '') {
                         return;
@@ -262,13 +276,13 @@ class TeacherController extends Controller
             'tutor_classroom_id' => [
                 'nullable',
                 'integer',
-                'exists:classrooms,id',
-                Rule::unique('teachers', 'tutor_classroom_id')->ignore($teacher?->id)->whereNull('deleted_at'),
+                Rule::exists('classrooms', 'id')->where('institution_id', $this->context->idOrFail()),
+                Rule::unique('teachers', 'tutor_classroom_id')->where('institution_id', $this->context->idOrFail())->ignore($teacher?->id)->whereNull('deleted_at'),
             ],
             'assigned_sections' => ['nullable', 'array', 'max:20'],
             'assigned_sections.*' => ['string', 'max:25'],
             'teaching_assignments' => ['nullable', 'array', 'max:20'],
-            'teaching_assignments.*.classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'teaching_assignments.*.classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('institution_id', $this->context->idOrFail())],
             'teaching_assignments.*.section_label' => ['nullable', 'string', 'max:80'],
             'teaching_assignments.*.area' => ['nullable', 'string', 'max:120'],
             'teaching_assignments.*.hours' => ['nullable', 'integer', 'min:0', 'max:40'],
@@ -277,8 +291,8 @@ class TeacherController extends Controller
             'weekly_hours' => ['nullable', 'integer', 'min:0', 'max:60'],
             'max_weekly_hours' => ['nullable', 'integer', 'min:1', 'max:60'],
             'non_teaching_hours' => ['nullable', 'integer', 'min:0', 'max:40'],
-            'educational_level_id' => ['nullable', 'exists:educational_levels,id'],
-            'school_shift_id' => ['nullable', 'exists:school_shifts,id'],
+            'educational_level_id' => ['nullable', Rule::exists('educational_levels', 'id')->where('institution_id', $this->context->idOrFail())],
+            'school_shift_id' => ['nullable', Rule::exists('school_shifts', 'id')->where('institution_id', $this->context->idOrFail())],
             'contract_type' => ['required', 'string', Rule::in(['NOMBRADO', 'CONTRATADO', 'DESTACADO'])],
             'cppe_number' => ['nullable', 'string', 'max:40'],
             'cppe_enabled' => ['nullable', 'boolean'],
@@ -356,7 +370,7 @@ class TeacherController extends Controller
 
         // Resolve canonical tutor_classroom label when tutor_classroom_id is specified.
         if (! empty($validated['tutor_classroom_id'])) {
-            $classroom = Classroom::with('educationalLevel:id,code')
+            $classroom = Classroom::where('institution_id', $this->context->idOrFail())->with(['educationalLevel' => fn ($query) => $query->where('institution_id', $this->context->idOrFail())->select('id', 'code')])
                 ->find($validated['tutor_classroom_id']);
             if ($classroom !== null) {
                 $validated['tutor_classroom'] = $this->formatClassroomTutorLabel($classroom);
@@ -380,7 +394,7 @@ class TeacherController extends Controller
                     fn (mixed $id): bool => is_int($id),
                 )));
                 $classroomsById = $classroomIds !== []
-                    ? Classroom::whereIn('id', $classroomIds)->get()->keyBy('id')
+                    ? Classroom::where('institution_id', $this->context->idOrFail())->whereIn('id', $classroomIds)->get()->keyBy('id')
                     : collect();
 
                 $totalHours = 0;
@@ -428,14 +442,14 @@ class TeacherController extends Controller
         }
 
         if ($teacher->tutor_classroom_id !== null) {
-            Classroom::where('id', $teacher->tutor_classroom_id)
+            Classroom::where('institution_id', $this->context->idOrFail())->where('id', $teacher->tutor_classroom_id)
                 ->update(['tutor' => mb_strtoupper(trim($teacher->full_name), 'UTF-8')]);
         }
     }
 
     protected function releaseClassroomTutor(int $classroomId, string $expectedTeacherName): void
     {
-        $classroom = Classroom::find($classroomId);
+        $classroom = Classroom::where('institution_id', $this->context->idOrFail())->find($classroomId);
         if ($classroom === null) {
             return;
         }
@@ -539,7 +553,7 @@ class TeacherController extends Controller
 
     protected function generateNextCode(): string
     {
-        $codes = Teacher::withTrashed()
+        $codes = Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())
             ->where('code', 'like', 'ESC-%')
             ->pluck('code');
 
@@ -554,7 +568,7 @@ class TeacherController extends Controller
         }
 
         $nextNumber = $maxNumber + 1;
-        while (Teacher::withTrashed()->where('code', "ESC-{$nextNumber}")->exists()) {
+        while (Teacher::withTrashed()->where('institution_id', $this->context->idOrFail())->where('code', "ESC-{$nextNumber}")->exists()) {
             $nextNumber++;
         }
 

@@ -2491,6 +2491,10 @@ test('classroom persists and updates weekly schedule blocks', function () {
 });
 
 test('institutional teachers directory supports listing, creation, update, and deletion', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $this->actingAs($this->director)
         ->get(route('institutional.teachers.index'))
         ->assertOk()
@@ -2595,6 +2599,10 @@ test('institutional teachers directory supports listing, creation, update, and d
 });
 
 test('institutional teachers enforce business rules for soft-delete uniqueness, tutoría sync, document format, and load recalculation', function () {
+    grantMembership($this->director, $this->institution);
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
+
     $classroomA = Classroom::create([
         'educational_level_id' => $this->level->id,
         'school_shift_id' => $this->shift->id,
@@ -2614,6 +2622,9 @@ test('institutional teachers enforce business rules for soft-delete uniqueness, 
         'is_active' => true,
         'status' => 'ACTIVE',
     ]);
+
+    $classroomA->forceFill(['institution_id' => $this->institution->id])->save();
+    $classroomB->forceFill(['institution_id' => $this->institution->id])->save();
 
     // 1. Invalid DNI format is rejected
     $this->actingAs($this->director)

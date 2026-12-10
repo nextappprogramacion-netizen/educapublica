@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\Teacher;
 use App\Modules\InstitutionalManagement\Models\TeacherImportBatch;
@@ -15,11 +16,15 @@ beforeEach(function () {
         'permissions' => ['*'],
     ]);
 
+    $this->school = Institution::create(['name' => 'COLEGIO A', 'country' => 'PERU', 'address' => 'DIR', 'is_active' => true]);
+    grantMembership($this->admin, $this->school);
     $this->level = EducationalLevel::firstOrCreate(['code' => 'SEC'], ['name' => 'Secundaria']);
     $this->shift = SchoolShift::firstOrCreate(
         ['code' => 'MANANA'],
         ['name' => 'Mañana', 'start_time' => '07:45:00', 'end_time' => '13:00:00', 'is_active' => true]
     );
+    $this->level->forceFill(['institution_id' => $this->school->id])->save();
+    $this->shift->forceFill(['institution_id' => $this->school->id])->save();
 });
 
 test('can view the teacher import page', function () {
@@ -122,6 +127,28 @@ test('can preview and confirm teacher excel import with validation and batch log
     $errorsResponse = $this->get(route('institutional.teachers.import.errors', $batch));
     $errorsResponse->assertOk();
     $errorsResponse->assertHeader('content-disposition');
+
+    expect((int) $teacher1->institution_id)->toBe($this->school->id)
+        ->and((int) $batch->institution_id)->toBe($this->school->id);
+    $preview = fn () => $this->post(route('institutional.teachers.import.preview'), ['file' => $uploadedFile])->assertOk()->json();
+    $duplicate = $preview();
+    expect($duplicate['valid_rows_count'])->toBe(0);
+
+    $other = Institution::create(['name' => 'COLEGIO B', 'country' => 'PERU', 'address' => 'DIR', 'is_active' => true]);
+    $director = User::factory()->create();
+    grantMembership($director, $other);
+    $this->flushSession();
+    $this->actingAs($director)->get(route('institutional.teachers.import.errors', $batch))->assertNotFound();
+    $this->postJson(route('institutional.teachers.import.confirm'), ['temp_path' => $duplicate['temp_path'], 'original_filename' => 'docentes.xlsx'])->assertNotFound();
+    foreach ([$this->level, $this->shift] as $model) {
+        $model->replicate()->forceFill(['institution_id' => $other->id])->save();
+    }
+    $second = $preview();
+    expect($second['valid_rows_count'])->toBe(2)
+        ->and($second['temp_path'])->toStartWith("institutions/{$other->id}/imports/");
+    $this->postJson(route('institutional.teachers.import.confirm'), ['temp_path' => $second['temp_path'], 'original_filename' => 'docentes.xlsx'])->assertOk();
+    $this->assertDatabaseHas('teachers', ['institution_id' => $other->id, 'document_number' => '41112233']);
+    $this->assertDatabaseHas('teacher_import_batches', ['institution_id' => $other->id, 'imported_rows' => 2]);
 
     @unlink($tempFile);
 });

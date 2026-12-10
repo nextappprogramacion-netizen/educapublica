@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentImportBatch;
@@ -41,12 +42,15 @@ test('can download the excel import template', function () {
 test('can export student list to excel', function () {
     $this->actingAs($this->admin);
 
-    Student::create([
+    $student = Student::create([
         'code' => 'ALU-EXP-01',
         'first_name' => 'Alumno',
         'last_name' => 'Exportable',
     ]);
 
+    $school = Institution::create(['name' => 'COLEGIO', 'address' => 'DIR', 'country' => 'PERU', 'is_active' => true]);
+    grantMembership($this->admin, $school);
+    $student->forceFill(['institution_id' => $school->id])->save();
     $response = $this->get(route('students.export'));
     $response->assertOk();
     $response->assertHeader('content-disposition');
@@ -120,6 +124,8 @@ test('can preview and confirm excel import with validation and batch logging', f
     $this->get(route('institutional.students.import'))->assertOk();
     $this->get(route('students.import.index'))->assertRedirect(route('institutional.students.import'));
     $this->get(route('institutional.students.import.template'))->assertOk();
+    $school = Institution::create(['name' => 'COLEGIO', 'address' => 'DIR', 'country' => 'PERU', 'is_active' => true]);
+    grantMembership($this->admin, $school);
     $this->get(route('institutional.students.export'))->assertOk();
     $this->get(route('institutional.students.import.errors', $batch))->assertOk();
 

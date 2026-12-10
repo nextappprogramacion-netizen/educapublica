@@ -5,13 +5,13 @@ namespace App\Modules\InstitutionalManagement\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\InstitutionalManagement\Exports\TeacherImportErrorsExport;
 use App\Modules\InstitutionalManagement\Exports\TeacherTemplateExport;
-use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\TeacherImportBatch;
 use App\Modules\InstitutionalManagement\Requests\ImportTeachersRequest;
 use App\Modules\InstitutionalManagement\Services\TeacherImportService;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -20,17 +20,25 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class TeacherImportController extends Controller
 {
     public function __construct(
+        private TenantContext $context,
+        private TenantPermissions $permissions,
         protected TeacherImportService $importService,
     ) {}
+
+    private function authorizeImport(): void
+    {
+        $user = request()->user();
+        abort_unless($user && $this->permissions->allows($user, 'institutional.teachers.import'), 403);
+    }
 
     /**
      * Display the teacher import wizard page with recent batches.
      */
     public function index(): Response
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeImport();
 
-        $batches = TeacherImportBatch::with('importedBy')
+        $batches = TeacherImportBatch::where('institution_id', $this->context->idOrFail())->with('importedBy')
             ->latest()
             ->take(10)
             ->get();
@@ -45,7 +53,7 @@ class TeacherImportController extends Controller
      */
     public function template(): BinaryFileResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeImport();
 
         return Excel::download(new TeacherTemplateExport, 'plantilla_importacion_docentes.xlsx');
     }
@@ -66,7 +74,7 @@ class TeacherImportController extends Controller
      */
     public function confirm(Request $request): JsonResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeImport();
 
         $request->validate([
             'temp_path' => ['required', 'string'],
@@ -90,7 +98,9 @@ class TeacherImportController extends Controller
      */
     public function errors(TeacherImportBatch $batch): BinaryFileResponse
     {
-        Gate::authorize('manageStructure', Institution::class);
+        $this->authorizeImport();
+
+        abort_unless((int) $batch->institution_id === $this->context->idOrFail(), 404);
 
         $fileName = 'errores_docentes_lote_'.$batch->id.'_'.date('Ymd_His').'.xlsx';
 

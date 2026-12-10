@@ -31,18 +31,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Compatibilidad de rutas anteriores /students/* -> redirige vistas a /institutional/students/*
     Route::prefix('students')->name('students.')->group(function () {
-        Route::get('export', [StudentController::class, 'export'])->name('export');
+        Route::get('export', [StudentController::class, 'export'])->middleware(ResolveTenant::class)->name('export');
         Route::get('import', fn (Request $request) => redirect()->route('institutional.students.import', $request->query()))->name('import.index');
         Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
         Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
         Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
         Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
 
-        Route::get('', fn (Request $request) => redirect()->route('institutional.students.index', $request->query()))->name('index');
-        Route::get('create', fn (Request $request) => redirect()->route('institutional.students.create', $request->query()))->name('create');
+        Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
+        Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');
         Route::post('', [StudentController::class, 'store'])->name('store');
-        Route::get('{student}', fn (Request $request, string $student) => redirect()->route('institutional.students.show', array_merge($request->query(), ['student' => $student])))->name('show');
-        Route::get('{student}/edit', fn (Request $request, string $student) => redirect()->route('institutional.students.edit', array_merge($request->query(), ['student' => $student])))->name('edit');
+        Route::get('{student}', [StudentController::class, 'show'])->middleware(ResolveTenant::class)->name('show');
+        Route::get('{student}/edit', [StudentController::class, 'edit'])->middleware(ResolveTenant::class)->name('edit');
         Route::put('{student}', [StudentController::class, 'update'])->name('update');
         Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
 
@@ -222,33 +222,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('enrollments/create', [AcademicStructureController::class, 'createEnrollment'])->name('enrollments.create');
         Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->name('enrollments.store');
         Route::prefix('students')->name('students.')->group(function () {
-            Route::get('export', [StudentController::class, 'export'])->name('export');
+            Route::get('export', [StudentController::class, 'export'])->middleware(ResolveTenant::class)->name('export');
             Route::get('import', [StudentImportController::class, 'index'])->name('import');
             Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
             Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
             Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
             Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
 
-            Route::get('', [StudentController::class, 'index'])->name('index');
-            Route::get('create', [StudentController::class, 'create'])->name('create');
+            Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
+            Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');
             Route::post('', [StudentController::class, 'store'])->name('store');
-            Route::get('{student}', [StudentController::class, 'show'])->name('show');
-            Route::get('{student}/edit', [StudentController::class, 'edit'])->name('edit');
+            Route::get('{student}', [StudentController::class, 'show'])->middleware(ResolveTenant::class)->name('show');
+            Route::get('{student}/edit', [StudentController::class, 'edit'])->middleware(ResolveTenant::class)->name('edit');
             Route::put('{student}', [StudentController::class, 'update'])->name('update');
             Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
             Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->name('enrollments.store');
         });
-        Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
-        Route::get('teachers/import', [TeacherImportController::class, 'index'])->name('teachers.import');
-        Route::get('teachers/import/template', [TeacherImportController::class, 'template'])->name('teachers.import.template');
-        Route::post('teachers/import/preview', [TeacherImportController::class, 'preview'])->name('teachers.import.preview');
-        Route::post('teachers/import/confirm', [TeacherImportController::class, 'confirm'])->name('teachers.import.confirm');
-        Route::get('teachers/import/{batch}/errors', [TeacherImportController::class, 'errors'])->name('teachers.import.errors');
-        Route::get('teachers/create', [TeacherController::class, 'create'])->name('teachers.create');
-        Route::get('teachers/{teacher}/edit', [TeacherController::class, 'edit'])->name('teachers.edit');
-        Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
-        Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->name('teachers.update');
-        Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->name('teachers.destroy');
+        Route::get('teachers', [TeacherController::class, 'index'])->middleware(ResolveTenant::class)->name('teachers.index');
+        Route::get('teachers/import', [TeacherImportController::class, 'index'])->middleware(ResolveTenant::class)->name('teachers.import');
+        Route::get('teachers/import/template', [TeacherImportController::class, 'template'])->middleware(ResolveTenant::class)->name('teachers.import.template');
+        Route::post('teachers/import/preview', [TeacherImportController::class, 'preview'])->middleware(ResolveTenant::class)->name('teachers.import.preview');
+        Route::post('teachers/import/confirm', [TeacherImportController::class, 'confirm'])->middleware(ResolveTenant::class)->name('teachers.import.confirm');
+        Route::get('teachers/import/{batch}/errors', [TeacherImportController::class, 'errors'])->middleware(ResolveTenant::class)->name('teachers.import.errors');
+        Route::get('teachers/create', [TeacherController::class, 'create'])->middleware(ResolveTenant::class)->name('teachers.create');
+        Route::get('teachers/{teacher}/edit', [TeacherController::class, 'edit'])->middleware(ResolveTenant::class)->name('teachers.edit');
+        Route::post('teachers', [TeacherController::class, 'store'])->middleware(ResolveTenant::class)->name('teachers.store');
+        Route::put('teachers/{teacher}', [TeacherController::class, 'update'])->middleware(ResolveTenant::class)->name('teachers.update');
+        Route::delete('teachers/{teacher}', [TeacherController::class, 'destroy'])->middleware(ResolveTenant::class)->name('teachers.destroy');
     });
 });
 

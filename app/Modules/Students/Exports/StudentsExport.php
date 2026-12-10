@@ -4,6 +4,7 @@ namespace App\Modules\Students\Exports;
 
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use App\Modules\Students\Services\StudentService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -16,54 +17,17 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
      * @param  array<string, mixed>  $filters
      */
     public function __construct(
-        protected array $filters = []
+        protected array $filters,
+        protected int $institutionId,
     ) {}
 
     public function collection(): Collection
     {
-        $query = Student::query()
-            ->with([
-                'currentEnrollment.classroom.educationalLevel',
-                'currentEnrollment.classroom.shift',
-                'currentEnrollment.schoolYear',
-            ]);
+        $service = app(StudentService::class);
+        $students = $service->searchStudents($this->filters, $this->institutionId, includePastEnrollments: true)->get();
+        $service->loadDirectoryEnrollments($students, $this->institutionId);
 
-        if (! empty($this->filters['search'])) {
-            $search = trim($this->filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('code', 'ILIKE', "%{$search}%")
-                    ->orWhere('document_number', 'ILIKE', "%{$search}%")
-                    ->orWhere('first_name', 'ILIKE', "%{$search}%")
-                    ->orWhere('last_name', 'ILIKE', "%{$search}%");
-            });
-        }
-
-        if (! empty($this->filters['status'])) {
-            $query->where('status', $this->filters['status']);
-        }
-
-        if (! empty($this->filters['educational_level_id']) || ! empty($this->filters['classroom_id']) || ! empty($this->filters['school_year_id']) || ! empty($this->filters['school_shift_id'])) {
-            $query->whereHas('enrollments', function ($eq) {
-                if (! empty($this->filters['school_year_id'])) {
-                    $eq->where('school_year_id', $this->filters['school_year_id']);
-                }
-                if (! empty($this->filters['classroom_id'])) {
-                    $eq->where('classroom_id', $this->filters['classroom_id']);
-                }
-                if (! empty($this->filters['educational_level_id']) || ! empty($this->filters['school_shift_id'])) {
-                    $eq->whereHas('classroom', function ($cq) {
-                        if (! empty($this->filters['educational_level_id'])) {
-                            $cq->where('educational_level_id', $this->filters['educational_level_id']);
-                        }
-                        if (! empty($this->filters['school_shift_id'])) {
-                            $cq->where('school_shift_id', (int) $this->filters['school_shift_id']);
-                        }
-                    });
-                }
-            });
-        }
-
-        return $query->orderBy('last_name')->orderBy('first_name')->get();
+        return $students;
     }
 
     public function headings(): array
