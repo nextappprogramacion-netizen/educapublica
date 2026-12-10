@@ -60,7 +60,7 @@ class AcademicStructureController extends Controller
 
         return Inertia::render('institutional/structure/Classrooms', [
             ...$this->sharedStructurePayload($institutionId, $canManage),
-            ...$this->classroomsModalPayload(),
+            ...$this->classroomsModalPayload(institutionId: $institutionId),
         ]);
     }
 
@@ -88,8 +88,8 @@ class AcademicStructureController extends Controller
 
         return Inertia::render('institutional/structure/classrooms/Create', [
             ...$this->sharedStructurePayload($institutionId, true),
-            ...$this->classroomsModalPayload(includeStudents: false),
-            'availableStudents' => $this->availableStudentsForClassroom(),
+            ...$this->classroomsModalPayload(includeStudents: false, institutionId: $institutionId),
+            'availableStudents' => $this->availableStudentsForClassroom(institutionId: $institutionId),
             'initialDefaults' => [
                 'level_id' => $levelId,
                 'grade_id' => $gradeId,
@@ -141,14 +141,14 @@ class AcademicStructureController extends Controller
             },
         ]);
 
-        $modalPayload = $this->classroomsModalPayload(classroomId: $classroom->id);
+        $modalPayload = $this->classroomsModalPayload(classroomId: $classroom->id, institutionId: $institutionId);
 
         return Inertia::render('institutional/structure/classrooms/Edit', [
             ...$this->sharedStructurePayload($institutionId, true),
             'currentSchoolYear' => $modalPayload['currentSchoolYear'],
             'institutionTolerances' => $modalPayload['institutionTolerances'],
             'classroomStudents' => $modalPayload['classroomStudents'][$classroom->id] ?? [],
-            'availableStudents' => $this->availableStudentsForClassroom($classroom->id),
+            'availableStudents' => $this->availableStudentsForClassroom($classroom->id, $institutionId),
             'classroom' => $classroom,
         ]);
     }
@@ -657,11 +657,14 @@ class AcademicStructureController extends Controller
         ];
     }
 
-    protected function resolveTargetSchoolYear(): ?SchoolYear
+    protected function resolveTargetSchoolYear(?int $institutionId = null): ?SchoolYear
     {
-        return SchoolYear::where('is_current', true)->first()
-            ?? SchoolYear::where('is_active', true)->first()
-            ?? SchoolYear::where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->first();
+        $yearQuery = fn () => SchoolYear::query()
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
+
+        return $yearQuery()->where('is_current', true)->first()
+            ?? $yearQuery()->where('is_active', true)->first()
+            ?? $yearQuery()->where('status', SchoolYearStatus::DRAFT->value)->orderByDesc('starts_at')->first();
     }
 
     /**
@@ -669,9 +672,9 @@ class AcademicStructureController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function classroomsModalPayload(bool $includeStudents = true, ?int $classroomId = null): array
+    protected function classroomsModalPayload(bool $includeStudents = true, ?int $classroomId = null, ?int $institutionId = null): array
     {
-        $targetYear = $this->resolveTargetSchoolYear();
+        $targetYear = $this->resolveTargetSchoolYear($institutionId);
 
         /** @var array<int, list<array{id: int, enrollment_id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, gender: string|null, age: int|null, status: string, enrolled_at: string|null, enrollment_condition: string, guardian_name: string|null, guardian_relationship: string|null, guardian_phone: string|null, payment_status: string}>> $classroomStudents */
         $classroomStudents = [];
@@ -679,6 +682,7 @@ class AcademicStructureController extends Controller
         if ($includeStudents && $targetYear !== null) {
             $enrollments = StudentEnrollment::query()
                 ->with(['student:id,code,document_type,document_number,first_name,last_name,photo_path,birth_date,gender,guardian_name,guardian_relationship,guardian_phone,status'])
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
                 ->where('school_year_id', $targetYear->id)
                 ->where('status', 'ACTIVE')
                 ->when($classroomId !== null, fn ($q) => $q->where('classroom_id', $classroomId))
@@ -686,6 +690,7 @@ class AcademicStructureController extends Controller
 
             $studentIdsWithPriorEnrollment = $enrollments->isNotEmpty()
                 ? StudentEnrollment::query()
+                    ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
                     ->whereIn('student_id', $enrollments->pluck('student_id')->unique()->all())
                     ->where('school_year_id', '!=', $targetYear->id)
                     ->pluck('student_id')
@@ -742,7 +747,9 @@ class AcademicStructureController extends Controller
             }
         }
 
-        $institution = Institution::current();
+        $institution = $institutionId !== null
+            ? Institution::find($institutionId)
+            : Institution::current();
 
         return [
             'currentSchoolYear' => $targetYear ? [
@@ -765,9 +772,9 @@ class AcademicStructureController extends Controller
      *
      * @return list<array{id: int, code: string, document_number: string|null, first_name: string, last_name: string, photo_url: string|null, gender: string|null, age: int|null, enrollment_condition: string, guardian_name: string|null, guardian_relationship: string|null, guardian_phone: string|null, payment_status: string, current_classroom_id: int|null, current_classroom_label: string|null}>
      */
-    protected function availableStudentsForClassroom(?int $classroomId = null): array
+    protected function availableStudentsForClassroom(?int $classroomId = null, ?int $institutionId = null): array
     {
-        $targetYear = $this->resolveTargetSchoolYear();
+        $targetYear = $this->resolveTargetSchoolYear($institutionId);
 
         $activeEnrollmentsByStudent = collect();
         $priorEnrollmentStudentIds = [];
@@ -775,12 +782,14 @@ class AcademicStructureController extends Controller
         if ($targetYear !== null) {
             $activeEnrollmentsByStudent = StudentEnrollment::query()
                 ->with(['classroom:id,grade,section,educational_level_id', 'classroom.educationalLevel:id,name'])
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
                 ->where('school_year_id', $targetYear->id)
                 ->where('status', EnrollmentStatus::Active->value)
                 ->get()
                 ->keyBy('student_id');
 
             $priorEnrollmentStudentIds = StudentEnrollment::query()
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
                 ->where('school_year_id', '!=', $targetYear->id)
                 ->distinct()
                 ->pluck('student_id')
@@ -803,6 +812,7 @@ class AcademicStructureController extends Controller
                 'guardian_phone',
                 'status',
             ])
+            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
             ->where('status', StudentStatus::Active->value)
             ->orderBy('last_name')
             ->orderBy('first_name')

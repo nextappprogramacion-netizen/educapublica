@@ -210,6 +210,195 @@ test('isolates classrooms CRUD, cross-tenant parent validation, and listing betw
         ->and(DB::table('classrooms')->where('id', $classroomA->id)->exists())->toBeTrue();
 });
 
+test('isolates classroom auxiliary props (school year, students, enrollments) between two schools', function (): void {
+    $instA = Institution::create([
+        'name' => 'I.E. AUX A',
+        'country' => 'PERU',
+        'address' => 'DIR A',
+        'is_active' => true,
+    ]);
+
+    $instB = Institution::create([
+        'name' => 'I.E. AUX B',
+        'country' => 'PERU',
+        'address' => 'DIR B',
+        'is_active' => true,
+    ]);
+
+    $seedSchool = function (Institution $institution, string $suffix): array {
+        $yearId = DB::table('school_years')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => "2026 {$suffix}",
+            'code' => "2026{$suffix}",
+            'starts_at' => '2026-03-01',
+            'ends_at' => '2026-12-20',
+            'status' => 'ACTIVE',
+            'is_active' => true,
+            'is_current' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $levelId = DB::table('educational_levels')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => 'PRIMARIA',
+            'code' => 'PRI',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $gradeId = DB::table('grades')->insertGetId([
+            'institution_id' => $institution->id,
+            'educational_level_id' => $levelId,
+            'name' => '1RO',
+            'code' => '1P',
+            'display_order' => 1,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $shiftId = DB::table('school_shifts')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => 'MAÑANA',
+            'code' => 'MORNING',
+            'start_time' => '07:30:00',
+            'end_time' => '13:00:00',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $classroomId = DB::table('classrooms')->insertGetId([
+            'institution_id' => $institution->id,
+            'educational_level_id' => $levelId,
+            'grade_id' => $gradeId,
+            'school_shift_id' => $shiftId,
+            'grade' => '1RO',
+            'section' => 'A',
+            'capacity' => 30,
+            'is_active' => true,
+            'status' => 'ACTIVE',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $enrolledStudentId = DB::table('students')->insertGetId([
+            'institution_id' => $institution->id,
+            'code' => "EST-{$suffix}-1",
+            'first_name' => "ALUMNO {$suffix}",
+            'last_name' => "MATRICULADO {$suffix}",
+            'status' => 'ACTIVE',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $freeStudentId = DB::table('students')->insertGetId([
+            'institution_id' => $institution->id,
+            'code' => "EST-{$suffix}-2",
+            'first_name' => "ALUMNO {$suffix}",
+            'last_name' => "LIBRE {$suffix}",
+            'status' => 'ACTIVE',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $enrollmentId = DB::table('student_enrollments')->insertGetId([
+            'institution_id' => $institution->id,
+            'student_id' => $enrolledStudentId,
+            'classroom_id' => $classroomId,
+            'school_year_id' => $yearId,
+            'status' => 'ACTIVE',
+            'enrolled_at' => '2026-03-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return compact('yearId', 'classroomId', 'enrolledStudentId', 'freeStudentId', 'enrollmentId');
+    };
+
+    // School B is seeded first so that any unscoped "first()" lookup would leak its data.
+    $schoolB = $seedSchool($instB, 'B');
+    $schoolA = $seedSchool($instA, 'A');
+
+    $directorA = User::factory()->create();
+    DB::table('institution_user')->insert([
+        'institution_id' => $instA->id,
+        'user_id' => $directorA->id,
+        'role' => 'director',
+        'is_active' => true,
+        'is_default' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $studentIds = fn ($students): array => collect($students)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+    // Index: currentSchoolYear and classroomStudents belong only to School A
+    $this->actingAs($directorA)
+        ->get('/institutional/structure/classrooms')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('institutional/structure/Classrooms')
+            ->where('currentSchoolYear.id', $schoolA['yearId'])
+            ->where('currentSchoolYear.name', '2026 A')
+            ->has("classroomStudents.{$schoolA['classroomId']}", 1)
+            ->where("classroomStudents.{$schoolA['classroomId']}.0.id", $schoolA['enrolledStudentId'])
+            ->where("classroomStudents.{$schoolA['classroomId']}.0.enrollment_id", $schoolA['enrollmentId'])
+            ->missing("classroomStudents.{$schoolB['classroomId']}")
+        );
+
+    // Create: availableStudents and currentSchoolYear belong only to School A
+    $this->actingAs($directorA)
+        ->get('/institutional/structure/classrooms/create')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('institutional/structure/classrooms/Create')
+            ->where('currentSchoolYear.id', $schoolA['yearId'])
+            ->where('availableStudents', function ($students) use ($studentIds, $schoolA, $schoolB): bool {
+                $ids = $studentIds($students);
+
+                return in_array($schoolA['enrolledStudentId'], $ids, true)
+                    && in_array($schoolA['freeStudentId'], $ids, true)
+                    && ! in_array($schoolB['enrolledStudentId'], $ids, true)
+                    && ! in_array($schoolB['freeStudentId'], $ids, true);
+            })
+            ->where('availableStudents', function ($students) use ($schoolA): bool {
+                $enrolledA = collect($students)->firstWhere('id', $schoolA['enrolledStudentId']);
+
+                return $enrolledA !== null
+                    && (int) $enrolledA['current_classroom_id'] === $schoolA['classroomId']
+                    && $enrolledA['payment_status'] === 'AL DÍA';
+            })
+        );
+
+    // Edit: classroomStudents, availableStudents and currentSchoolYear belong only to School A
+    $this->actingAs($directorA)
+        ->get("/institutional/structure/classrooms/{$schoolA['classroomId']}/edit")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('institutional/structure/classrooms/Edit')
+            ->where('classroom.id', $schoolA['classroomId'])
+            ->where('currentSchoolYear.id', $schoolA['yearId'])
+            ->has('classroomStudents', 1)
+            ->where('classroomStudents.0.id', $schoolA['enrolledStudentId'])
+            ->where('classroomStudents.0.enrollment_id', $schoolA['enrollmentId'])
+            ->where('availableStudents', function ($students) use ($studentIds, $schoolA, $schoolB): bool {
+                $ids = $studentIds($students);
+
+                return in_array($schoolA['freeStudentId'], $ids, true)
+                    && ! in_array($schoolB['enrolledStudentId'], $ids, true)
+                    && ! in_array($schoolB['freeStudentId'], $ids, true);
+            })
+        );
+
+    // Director A cannot open School B's classroom edit page
+    $this->actingAs($directorA)
+        ->get("/institutional/structure/classrooms/{$schoolB['classroomId']}/edit")
+        ->assertNotFound();
+});
+
 test('forbids classrooms access for unauthorized roles or users without membership', function (): void {
     $instA = Institution::create([
         'name' => 'I.E. AULAS A',
