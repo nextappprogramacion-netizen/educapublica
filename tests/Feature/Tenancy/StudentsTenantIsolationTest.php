@@ -2,10 +2,15 @@
 
 use App\Models\User;
 use App\Modules\InstitutionalManagement\Models\Institution;
+use App\Modules\Students\Actions\AssignStudentClassroom;
+use App\Modules\Students\Actions\CreateStudent;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentStatusLog;
+use App\Modules\Students\Services\StudentService;
+use App\Support\Tenancy\MissingTenantContextException;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -855,6 +860,57 @@ test('student model isolates currentEnrollment, latestAttendanceEvent, and relat
         ->and($eagerA->activeQrCode)->toBeNull()
         ->and($eagerB->activeQrCode?->id)->toBe($qrBActive)
         ->and(count(DB::getQueryLog()))->toBe(0);
+
+    DB::disableQueryLog();
+});
+
+test('rejects CreateStudent, AssignStudentClassroom, generateNextCode, and storePhoto when TenantContext is missing without queries, writes, or stored files', function () {
+    Storage::fake('public');
+
+    $fixture = createIsolatedStudentWriteFixture('CTX');
+    $existingStudent = new Student([
+        'code' => 'ALU-CTX-01',
+        'first_name' => 'Alumno',
+        'last_name' => 'Existente',
+        'status' => StudentStatus::Active,
+    ]);
+    $existingStudent->forceFill(['institution_id' => $fixture['school']->id])->save();
+
+    app(TenantContext::class)->clear();
+
+    $initialStudentsCount = Student::withTrashed()->count();
+    $initialEnrollmentsCount = StudentEnrollment::count();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    expect(fn () => app(StudentService::class)->generateNextCode())
+        ->toThrow(MissingTenantContextException::class);
+
+    expect(fn () => app(StudentService::class)->generateNextCode(institutionId: $fixture['school']->id))
+        ->toThrow(MissingTenantContextException::class);
+
+    expect(fn () => app(StudentService::class)->storePhoto(UploadedFile::fake()->image('sin-contexto.jpg', 200, 200)))
+        ->toThrow(MissingTenantContextException::class);
+
+    expect(fn () => app(CreateStudent::class)->execute([
+        'first_name' => 'Intento',
+        'last_name' => 'Sin Contexto',
+        'classroom_id' => $fixture['classroomId'],
+        'school_year_id' => $fixture['schoolYearId'],
+    ], UploadedFile::fake()->image('alumno-sin-contexto.png', 200, 200)))
+        ->toThrow(MissingTenantContextException::class);
+
+    expect(fn () => app(AssignStudentClassroom::class)->execute(
+        $existingStudent,
+        $fixture['classroomId'],
+        $fixture['schoolYearId'],
+    ))->toThrow(MissingTenantContextException::class);
+
+    expect(count(DB::getQueryLog()))->toBe(0)
+        ->and(Student::withTrashed()->count())->toBe($initialStudentsCount)
+        ->and(StudentEnrollment::count())->toBe($initialEnrollmentsCount)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
 
     DB::disableQueryLog();
 });

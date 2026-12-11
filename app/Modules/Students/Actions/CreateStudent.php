@@ -25,9 +25,9 @@ class CreateStudent
      */
     public function execute(array $data, ?UploadedFile $photo = null): Student
     {
-        return DB::transaction(function () use ($data, $photo) {
-            $context = app(TenantContext::class);
-            $institutionId = $context->has() ? $context->idOrFail() : null;
+        $institutionId = app(TenantContext::class)->idOrFail();
+
+        return DB::transaction(function () use ($data, $photo, $institutionId) {
             $code = ! empty($data['code']) ? trim($data['code']) : $this->studentService->generateNextCode(institutionId: $institutionId);
 
             $photoPath = null;
@@ -54,9 +54,7 @@ class CreateStudent
                 'guardian_document_number' => ! empty($data['guardian_document_number']) ? trim($data['guardian_document_number']) : null,
                 'guardian_email' => ! empty($data['guardian_email']) ? trim($data['guardian_email']) : null,
             ]);
-            if ($institutionId !== null) {
-                $student->forceFill(['institution_id' => $institutionId]);
-            }
+            $student->forceFill(['institution_id' => $institutionId]);
             $student->save();
 
             // Optional initial enrollment enforcing classroom active state, capacity, and open school year
@@ -65,10 +63,8 @@ class CreateStudent
 
             if ($classroomId) {
                 if (! $schoolYearId) {
-                    $schoolYearQuery = SchoolYear::query()
-                        ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
-                    $schoolYearId = (clone $schoolYearQuery)->where('is_current', true)->value('id')
-                        ?? (clone $schoolYearQuery)->active()->value('id');
+                    $schoolYearId = SchoolYear::where('institution_id', $institutionId)->where('is_current', true)->value('id')
+                        ?? SchoolYear::where('institution_id', $institutionId)->active()->value('id');
                 }
 
                 if ($schoolYearId) {

@@ -28,13 +28,15 @@ class StudentService
      */
     public function generateNextCode(?int $year = null, ?int $institutionId = null): string
     {
-        $institutionId ??= app(TenantContext::class)->id();
+        $activeInstitutionId = app(TenantContext::class)->idOrFail();
+        $institutionId ??= $activeInstitutionId;
+        abort_unless($institutionId === $activeInstitutionId, 404);
+
         $year = $year ?? (int) date('Y');
         $prefix = "ALU-{$year}-";
 
         return DB::transaction(function () use ($prefix, $institutionId) {
-            $students = Student::withTrashed()
-                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
+            $students = Student::withTrashed()->where('institution_id', $institutionId);
             $latestStudent = (clone $students)
                 ->where('code', 'LIKE', "{$prefix}%")
                 ->orderByRaw('LENGTH(code) DESC')
@@ -185,14 +187,11 @@ class StudentService
      */
     public function storePhoto(UploadedFile $file): string
     {
+        $institutionId = app(TenantContext::class)->idOrFail();
         $extension = $file->getClientOriginalExtension() ?: 'jpg';
         $filename = Str::uuid()->toString().'.'.$extension;
-        $institutionId = app(TenantContext::class)->id();
-        $directory = $institutionId !== null
-            ? "institutions/{$institutionId}/students"
-            : 'students';
 
-        return $file->storeAs($directory, $filename, 'public');
+        return $file->storeAs("institutions/{$institutionId}/students", $filename, 'public');
     }
 
     /**
