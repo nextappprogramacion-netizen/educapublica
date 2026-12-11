@@ -156,6 +156,40 @@ test('does not grant global access to legacy admin role without institution_user
         ->toThrow(UnauthorizedTenantAccessException::class);
 });
 
+test('platform administrator can select only institutions with an active platform membership', function (): void {
+    [$instA, $instB] = createTwoInstitutions();
+    $platformAdmin = User::factory()->create(['role' => 'admin']);
+    $ordinaryUser = User::factory()->create(['role' => 'teacher']);
+
+    DB::table('institution_user')->insert([
+        [
+            'institution_id' => $instA->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'institution_id' => $instB->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $resolver = app(TenantResolver::class);
+
+    expect($resolver->authorizedInstitutionIds($platformAdmin))->toBe([$instA->id, $instB->id])
+        ->and($resolver->resolve($platformAdmin, $instB->id))->toBe($instB->id)
+        ->and($resolver->canAccess($ordinaryUser, $instA->id))->toBeFalse()
+        ->and($resolver->canAccess($ordinaryUser, $instB->id))->toBeFalse();
+});
+
 test('rejects unknown institutional roles and clears previous TenantContext on failure', function (): void {
     [$instA, $instB] = createTwoInstitutions();
     $user = User::factory()->create();

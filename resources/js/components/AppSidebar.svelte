@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Link, page } from '@inertiajs/svelte';
+    import { Link, page, router } from '@inertiajs/svelte';
     import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
     import GraduationCap from '@lucide/svelte/icons/graduation-cap';
     import Landmark from '@lucide/svelte/icons/landmark';
@@ -28,6 +28,11 @@
     import qr from '@/routes/qr';
     import type { NavItem } from '@/types';
 
+    type TenantNavigationData = {
+        activeInstitutionId: number;
+        institutions: { id: number; name: string }[];
+    };
+
     let {
         children,
     }: {
@@ -38,6 +43,17 @@
     const firstName = $derived(
         user?.name ? user.name.split(' ')[0] : 'Profesor',
     );
+    const tenant = $derived(
+        (page.props.tenant ?? null) as TenantNavigationData | null,
+    );
+
+    function switchInstitution(institutionId: string): void {
+        if (!institutionId) return;
+
+        router.visit(
+            `${window.location.pathname}?institution_id=${encodeURIComponent(institutionId)}`,
+        );
+    }
 
     const navSections: { label: string; items: NavItem[] }[] = [
         {
@@ -124,6 +140,22 @@
             <p class="mt-1 text-xs font-medium text-neutral-400">
                 Panel de gestión escolar
             </p>
+            {#if tenant?.institutions?.length > 0}
+                <label class="mt-3 block text-xs font-medium text-neutral-500" for="active-institution">
+                    Colegio activo
+                </label>
+                <select
+                    id="active-institution"
+                    class="mt-1 w-full rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+                    value={tenant.activeInstitutionId}
+                    onchange={(event) => switchInstitution(event.currentTarget.value)}
+                    aria-label="Seleccionar colegio activo"
+                >
+                    {#each tenant.institutions as institution (institution.id)}
+                        <option value={institution.id}>{institution.name}</option>
+                    {/each}
+                </select>
+            {/if}
         </div>
     </SidebarHeader>
 

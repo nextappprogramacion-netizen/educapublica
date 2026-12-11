@@ -13,6 +13,9 @@ class TenantPermissions
      * @var array<string, list<string>>
      */
     public const ROLE_PERMISSIONS = [
+        'platform_admin' => [
+            '*',
+        ],
         'director' => [
             'institutional.*',
             'students.*',
@@ -181,7 +184,7 @@ class TenantPermissions
 
     private function matches(string $granted, string $requested): bool
     {
-        if ($granted === $requested) {
+        if ($granted === '*' || $granted === $requested) {
             return true;
         }
 

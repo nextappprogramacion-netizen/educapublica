@@ -97,6 +97,47 @@ test('evaluates role permissions strictly within the active institution across t
     });
 });
 
+test('platform administrator permissions apply only inside an active platform membership', function (): void {
+    [$instA, $instB] = createPermissionTestInstitutions();
+    $platformAdmin = User::factory()->create(['role' => 'admin']);
+    $ordinaryUser = User::factory()->create(['role' => 'teacher']);
+
+    DB::table('institution_user')->insert([
+        [
+            'institution_id' => $instA->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'institution_id' => $instB->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'teacher',
+            'is_active' => true,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $permissions = app(TenantPermissions::class);
+
+    app(TenantContext::class)->runFor($instA->id, function () use ($permissions, $platformAdmin, $ordinaryUser): void {
+        expect($permissions->role($platformAdmin))->toBe('platform_admin')
+            ->and($permissions->allows($platformAdmin, 'institutional.settings.edit'))->toBeTrue()
+            ->and($permissions->allows($platformAdmin, 'attendance-register.justifications.approve'))->toBeTrue()
+            ->and($permissions->allows($ordinaryUser, 'institutional.settings.edit'))->toBeFalse();
+    });
+
+    app(TenantContext::class)->runFor($instB->id, function () use ($permissions, $platformAdmin): void {
+        expect($permissions->role($platformAdmin))->toBe('teacher')
+            ->and($permissions->allows($platformAdmin, 'institutional.settings.edit'))->toBeFalse();
+    });
+});
+
 test('enforces teacher, assistant, and student boundaries and supports extra granular permissions', function (): void {
     [$instA] = createPermissionTestInstitutions();
     $teacher = User::factory()->create();

@@ -7,6 +7,7 @@ use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -23,6 +24,9 @@ beforeEach(function (): void {
         ->get('/_test/tenant-boom', function () {
             throw new RuntimeException('downstream failure');
         });
+
+    Route::middleware(['web', 'auth', ResolveTenant::class])
+        ->get('/_test/tenant-props', fn () => Inertia::render('Test/Tenant'));
 });
 
 afterEach(function (): void {
@@ -116,6 +120,73 @@ test('honors authorized institution saved in session', function (): void {
         ->assertSessionHas(ResolveTenant::SESSION_KEY, $instA->id);
 
     expect(app(TenantContext::class)->has())->toBeFalse();
+});
+
+test('allows switching to another institution through the validated institution selector', function (): void {
+    [$instA, $instB] = createMiddlewareTestInstitutions();
+    $platformAdmin = User::factory()->create(['role' => 'admin']);
+
+    DB::table('institution_user')->insert([
+        [
+            'institution_id' => $instA->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'institution_id' => $instB->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $this->actingAs($platformAdmin)
+        ->get('/_test/tenant-context?institution_id='.$instB->id)
+        ->assertOk()
+        ->assertJson(['institution_id' => $instB->id])
+        ->assertSessionHas(ResolveTenant::SESSION_KEY, $instB->id);
+});
+
+test('shares only authorized institutions and the active institution with Inertia', function (): void {
+    [$instA, $instB] = createMiddlewareTestInstitutions();
+    $platformAdmin = User::factory()->create(['role' => 'admin']);
+
+    DB::table('institution_user')->insert([
+        [
+            'institution_id' => $instA->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'institution_id' => $instB->id,
+            'user_id' => $platformAdmin->id,
+            'role' => 'platform_admin',
+            'is_active' => true,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $this->actingAs($platformAdmin)
+        ->get('/_test/tenant-props?institution_id='.$instB->id)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('tenant.activeInstitutionId', $instB->id)
+            ->has('tenant.institutions', 2)
+            ->where('tenant.institutions.0.id', $instA->id)
+            ->where('tenant.institutions.1.id', $instB->id));
 });
 
 test('returns 403 and clears session and context when session institution is unauthorized', function (): void {

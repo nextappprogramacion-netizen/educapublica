@@ -12,6 +12,7 @@ class TenantResolver
      * @var list<string>
      */
     public const ALLOWED_INSTITUTIONAL_ROLES = [
+        'platform_admin',
         'director',
         'teacher',
         'assistant',

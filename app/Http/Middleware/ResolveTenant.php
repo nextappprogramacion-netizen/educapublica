@@ -39,7 +39,14 @@ class ResolveTenant
 
         $requestedInstitutionId = null;
 
-        if ($request->hasSession() && $request->session()->has(self::SESSION_KEY)) {
+        if ($request->query->has('institution_id')) {
+            $rawQueryValue = $request->query('institution_id');
+            if (is_int($rawQueryValue) || (is_string($rawQueryValue) && ctype_digit($rawQueryValue))) {
+                $requestedInstitutionId = (int) $rawQueryValue;
+            } else {
+                $requestedInstitutionId = 0;
+            }
+        } elseif ($request->hasSession() && $request->session()->has(self::SESSION_KEY)) {
             $rawSessionValue = $request->session()->get(self::SESSION_KEY);
             if (is_int($rawSessionValue) || (is_string($rawSessionValue) && ctype_digit($rawSessionValue))) {
                 $requestedInstitutionId = (int) $rawSessionValue;
@@ -50,6 +57,7 @@ class ResolveTenant
 
         try {
             $resolvedInstitutionId = $this->resolver->resolve($user, $requestedInstitutionId);
+            $request->attributes->set('activeInstitutionId', $resolvedInstitutionId);
 
             if ($request->hasSession()) {
                 $request->session()->put(self::SESSION_KEY, $resolvedInstitutionId);
