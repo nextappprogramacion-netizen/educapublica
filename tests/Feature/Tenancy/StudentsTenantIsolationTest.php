@@ -9,6 +9,7 @@ use App\Modules\Students\Models\StudentStatusLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -462,3 +463,398 @@ test('enforces 403 for missing membership or missing granular student write perm
     ])->assertForbidden();
     $this->actingAs($statusOnly)->patch("{$base}/{$studentA->id}/status", ['status' => 'INACTIVE', 'reason' => 'Motivo valido'])->assertSessionHasNoErrors();
 })->with(['/institutional/students', '/students']);
+
+test('student model isolates currentEnrollment, latestAttendanceEvent, and related collections across institutions in direct queries and eager loading without N+1', function () {
+    $schoolA = Institution::create(['name' => 'RELACIONES A', 'address' => 'AV. A', 'country' => 'PERU', 'is_active' => true]);
+    $schoolB = Institution::create(['name' => 'RELACIONES B', 'address' => 'AV. B', 'country' => 'PERU', 'is_active' => true]);
+    $operator = User::factory()->create();
+
+    $levelA = DB::table('educational_levels')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'name' => 'PRIMARIA A',
+        'code' => 'PRI-REL-A',
+        'is_active' => true,
+    ]);
+    $levelB = DB::table('educational_levels')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'name' => 'PRIMARIA B',
+        'code' => 'PRI-REL-B',
+        'is_active' => true,
+    ]);
+
+    $roomA2025 = DB::table('classrooms')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'educational_level_id' => $levelA,
+        'grade' => '1RO',
+        'section' => 'A',
+        'is_active' => true,
+    ]);
+    $roomA2026 = DB::table('classrooms')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'educational_level_id' => $levelA,
+        'grade' => '2DO',
+        'section' => 'A',
+        'is_active' => true,
+    ]);
+    $roomB2025 = DB::table('classrooms')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'educational_level_id' => $levelB,
+        'grade' => '1RO',
+        'section' => 'B',
+        'is_active' => true,
+    ]);
+    $roomB2026 = DB::table('classrooms')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'educational_level_id' => $levelB,
+        'grade' => '2DO',
+        'section' => 'B',
+        'is_active' => true,
+    ]);
+
+    // Each institution has its own inactive previous year (2025) and its own active current year (2026)
+    $yearA2025 = DB::table('school_years')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'name' => '2025',
+        'starts_at' => '2025-03-01',
+        'ends_at' => '2025-12-20',
+        'status' => 'CLOSED',
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+    $yearA2026 = DB::table('school_years')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'name' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => 'ACTIVE',
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+    $yearB2025 = DB::table('school_years')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'name' => '2025',
+        'starts_at' => '2025-03-01',
+        'ends_at' => '2025-12-20',
+        'status' => 'CLOSED',
+        'is_current' => false,
+        'is_active' => false,
+    ]);
+    $yearB2026 = DB::table('school_years')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'name' => '2026',
+        'starts_at' => '2026-03-01',
+        'ends_at' => '2026-12-20',
+        'status' => 'ACTIVE',
+        'is_current' => true,
+        'is_active' => true,
+    ]);
+
+    $studentA = new Student(['code' => 'REL-A-01', 'first_name' => 'Sofia', 'last_name' => 'Alvarez', 'status' => StudentStatus::Active]);
+    $studentA->forceFill(['institution_id' => $schoolA->id])->save();
+
+    $studentAPastOnly = new Student(['code' => 'REL-A-02', 'first_name' => 'Bruno', 'last_name' => 'Antiguo', 'status' => StudentStatus::Active]);
+    $studentAPastOnly->forceFill(['institution_id' => $schoolA->id])->save();
+
+    $studentB = new Student(['code' => 'REL-B-01', 'first_name' => 'Camila', 'last_name' => 'Benitez', 'status' => StudentStatus::Active]);
+    $studentB->forceFill(['institution_id' => $schoolB->id])->save();
+
+    $studentBExtra = new Student(['code' => 'REL-B-02', 'first_name' => 'Daniel', 'last_name' => 'Bravo', 'status' => StudentStatus::Active]);
+    $studentBExtra->forceFill(['institution_id' => $schoolB->id])->save();
+
+    // Enrollments: previous years (even with ACTIVE row status), current active years, and cross-institution anomaly
+    $enrollmentA2025 = DB::table('student_enrollments')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'classroom_id' => $roomA2025,
+        'school_year_id' => $yearA2025,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2025-03-02',
+    ]);
+    $enrollmentA2026 = DB::table('student_enrollments')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'classroom_id' => $roomA2026,
+        'school_year_id' => $yearA2026,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2026-03-02',
+    ]);
+    // Foreign enrollment pointing to B's active year with higher ID must never override A's enrollment
+    DB::table('student_enrollments')->insert([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentA->id,
+        'classroom_id' => $roomB2026,
+        'school_year_id' => $yearB2026,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2026-04-01',
+    ]);
+
+    // Student with only a previous-year enrollment must not receive it as currentEnrollment
+    DB::table('student_enrollments')->insert([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentAPastOnly->id,
+        'classroom_id' => $roomA2025,
+        'school_year_id' => $yearA2025,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2025-03-05',
+    ]);
+
+    $enrollmentB2025 = DB::table('student_enrollments')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentB->id,
+        'classroom_id' => $roomB2025,
+        'school_year_id' => $yearB2025,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2025-03-02',
+    ]);
+    $enrollmentB2026 = DB::table('student_enrollments')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentB->id,
+        'classroom_id' => $roomB2026,
+        'school_year_id' => $yearB2026,
+        'status' => 'ACTIVE',
+        'enrolled_at' => '2026-03-03',
+    ]);
+
+    // Status logs & QR codes (own vs foreign institution)
+    $logA = DB::table('student_status_logs')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'previous_status' => 'ACTIVE',
+        'new_status' => 'INACTIVE',
+        'reason' => 'PROPIO A',
+        'changed_by' => $operator->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('student_status_logs')->insert([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentA->id,
+        'previous_status' => 'INACTIVE',
+        'new_status' => 'ACTIVE',
+        'reason' => 'AJENO B',
+        'changed_by' => $operator->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $qrARevoked = DB::table('student_qr_codes')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'token_hash' => hash('sha256', 'qr-a-revoked'),
+        'status' => 'REVOKED',
+        'issued_at' => '2026-03-01 08:00:00',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $qrAForeignActive = DB::table('student_qr_codes')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentA->id,
+        'token_hash' => hash('sha256', 'qr-a-foreign-b'),
+        'status' => 'ACTIVE',
+        'issued_at' => '2026-03-02 08:00:00',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $qrBActive = DB::table('student_qr_codes')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentB->id,
+        'token_hash' => hash('sha256', 'qr-b-active'),
+        'status' => 'ACTIVE',
+        'issued_at' => '2026-03-02 08:00:00',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Gates and Attendance Events (own valid, own voided, foreign institution with newer timestamp, and null institution)
+    $gateA = DB::table('attendance_gates')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'name' => 'PUERTA A',
+        'code' => 'GATE-REL-A',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $gateB = DB::table('attendance_gates')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'name' => 'PUERTA B',
+        'code' => 'GATE-REL-B',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $eventAEarly = DB::table('attendance_events')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'student_qr_code_id' => $qrARevoked,
+        'attendance_gate_id' => $gateA,
+        'operator_id' => $operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => '2026-05-10 07:25:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $eventALatestValid = DB::table('attendance_events')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'student_qr_code_id' => $qrARevoked,
+        'attendance_gate_id' => $gateA,
+        'operator_id' => $operator->id,
+        'event_type' => 'EXIT',
+        'occurred_at' => '2026-05-10 13:30:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $eventAVoided = DB::table('attendance_events')->insertGetId([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentA->id,
+        'student_qr_code_id' => $qrARevoked,
+        'attendance_gate_id' => $gateA,
+        'operator_id' => $operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => '2026-05-10 14:00:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('attendance_event_adjustments')->insert([
+        'institution_id' => $schoolA->id,
+        'attendance_event_id' => $eventAVoided,
+        'adjustment_type' => 'VOID',
+        'reason' => 'LECTURA ERRONEA',
+        'created_by' => $operator->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Foreign event (School B) and unowned NULL event on studentA with newer occurred_at timestamps
+    DB::table('attendance_events')->insert([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentA->id,
+        'student_qr_code_id' => $qrAForeignActive,
+        'attendance_gate_id' => $gateB,
+        'operator_id' => $operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => '2026-05-10 16:00:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('attendance_events')->insert([
+        'institution_id' => null,
+        'student_id' => $studentA->id,
+        'student_qr_code_id' => $qrARevoked,
+        'attendance_gate_id' => $gateA,
+        'operator_id' => $operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => '2026-05-10 17:00:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $eventBLatestValid = DB::table('attendance_events')->insertGetId([
+        'institution_id' => $schoolB->id,
+        'student_id' => $studentB->id,
+        'student_qr_code_id' => $qrBActive,
+        'attendance_gate_id' => $gateB,
+        'operator_id' => $operator->id,
+        'event_type' => 'ENTRY',
+        'occurred_at' => '2026-05-10 07:45:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    // Foreign event (School A) on studentB with newer timestamp
+    DB::table('attendance_events')->insert([
+        'institution_id' => $schoolA->id,
+        'student_id' => $studentB->id,
+        'student_qr_code_id' => $qrBActive,
+        'attendance_gate_id' => $gateA,
+        'operator_id' => $operator->id,
+        'event_type' => 'EXIT',
+        'occurred_at' => '2026-05-10 18:00:00',
+        'idempotency_key' => (string) Str::uuid(),
+        'source' => 'SCANNER',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // 1. Direct relationship queries on fresh model instances
+    $directA = $studentA->fresh();
+    $directAPast = $studentAPastOnly->fresh();
+    $directB = $studentB->fresh();
+
+    expect($directA->currentEnrollment?->id)->toBe($enrollmentA2026)
+        ->and($directAPast->currentEnrollment)->toBeNull()
+        ->and($directB->currentEnrollment?->id)->toBe($enrollmentB2026)
+        ->and($directA->enrollments->pluck('id')->all())->toBe([$enrollmentA2026, $enrollmentA2025])
+        ->and($directB->enrollments->pluck('id')->all())->toBe([$enrollmentB2026, $enrollmentB2025])
+        ->and($directA->latestAttendanceEvent?->id)->toBe($eventALatestValid)
+        ->and($directAPast->latestAttendanceEvent)->toBeNull()
+        ->and($directB->latestAttendanceEvent?->id)->toBe($eventBLatestValid)
+        ->and($directA->attendanceEvents->pluck('id')->all())->toBe([$eventAVoided, $eventALatestValid, $eventAEarly])
+        ->and($directB->attendanceEvents->pluck('id')->all())->toBe([$eventBLatestValid])
+        ->and($directA->statusLogs->pluck('id')->all())->toBe([$logA])
+        ->and($directA->qrCodes->pluck('id')->all())->toBe([$qrARevoked])
+        ->and($directA->activeQrCode)->toBeNull()
+        ->and($directA->hasActiveQr())->toBeFalse()
+        ->and($directB->activeQrCode?->id)->toBe($qrBActive)
+        ->and($directB->hasActiveQr())->toBeTrue();
+
+    // 2. Eager loading across multiple students of both institutions without N+1 queries
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $eagerStudents = Student::query()
+        ->with([
+            'currentEnrollment',
+            'latestAttendanceEvent',
+            'enrollments',
+            'attendanceEvents',
+            'statusLogs',
+            'qrCodes',
+            'activeQrCode',
+        ])
+        ->whereIn('id', [$studentA->id, $studentAPastOnly->id, $studentB->id, $studentBExtra->id])
+        ->get()
+        ->keyBy('id');
+
+    $queriesDuringEagerLoad = count(DB::getQueryLog());
+    expect($queriesDuringEagerLoad)->toBe(8); // 1 parent query + 7 batched relationship queries (constant, no N+1)
+
+    DB::flushQueryLog();
+
+    $eagerA = $eagerStudents->get($studentA->id);
+    $eagerAPast = $eagerStudents->get($studentAPastOnly->id);
+    $eagerB = $eagerStudents->get($studentB->id);
+    $eagerBExtra = $eagerStudents->get($studentBExtra->id);
+
+    expect($eagerA->currentEnrollment?->id)->toBe($enrollmentA2026)
+        ->and($eagerAPast->currentEnrollment)->toBeNull()
+        ->and($eagerB->currentEnrollment?->id)->toBe($enrollmentB2026)
+        ->and($eagerBExtra->currentEnrollment)->toBeNull()
+        ->and($eagerA->enrollments->pluck('id')->all())->toBe([$enrollmentA2026, $enrollmentA2025])
+        ->and($eagerB->enrollments->pluck('id')->all())->toBe([$enrollmentB2026, $enrollmentB2025])
+        ->and($eagerA->latestAttendanceEvent?->id)->toBe($eventALatestValid)
+        ->and($eagerAPast->latestAttendanceEvent)->toBeNull()
+        ->and($eagerB->latestAttendanceEvent?->id)->toBe($eventBLatestValid)
+        ->and($eagerBExtra->latestAttendanceEvent)->toBeNull()
+        ->and($eagerA->attendanceEvents->pluck('id')->all())->toBe([$eventAVoided, $eventALatestValid, $eventAEarly])
+        ->and($eagerB->attendanceEvents->pluck('id')->all())->toBe([$eventBLatestValid])
+        ->and($eagerA->statusLogs->pluck('id')->all())->toBe([$logA])
+        ->and($eagerA->qrCodes->pluck('id')->all())->toBe([$qrARevoked])
+        ->and($eagerA->activeQrCode)->toBeNull()
+        ->and($eagerB->activeQrCode?->id)->toBe($qrBActive)
+        ->and(count(DB::getQueryLog()))->toBe(0);
+
+    DB::disableQueryLog();
+});
