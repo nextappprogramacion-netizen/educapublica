@@ -14,6 +14,7 @@ use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentImportBatch;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +26,16 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 class StudentImportService
 {
     public function __construct(
+        private TenantContext $context,
         protected StudentService $studentService,
         protected CreateStudent $createStudentAction,
         protected AssignStudentClassroom $assignStudentClassroomAction
     ) {}
+
+    private function importDirectory(int $institutionId): string
+    {
+        return "institutions/{$institutionId}/imports";
+    }
 
     /**
      * Preview an uploaded spreadsheet without committing.
@@ -37,12 +44,14 @@ class StudentImportService
      */
     public function preview(UploadedFile $file): array
     {
-        $extension = $file->getClientOriginalExtension() ?: 'xlsx';
+        $institutionId = $this->context->idOrFail();
+        $extension = strtolower($file->getClientOriginalExtension()) ?: 'xlsx';
+        $extension = in_array($extension, ['xls', 'xlsx', 'csv'], true) ? $extension : 'xlsx';
         $tempFilename = 'import_'.Str::uuid()->toString().'.'.$extension;
-        $tempPath = $file->storeAs('temp/imports', $tempFilename, 'local');
+        $tempPath = $file->storeAs($this->importDirectory($institutionId), $tempFilename, 'local');
 
         $fullPath = Storage::disk('local')->path($tempPath);
-        $parsed = $this->parseFile($fullPath);
+        $parsed = $this->parseFile($fullPath, $institutionId);
 
         return [
             'temp_path' => $tempPath,
@@ -60,14 +69,23 @@ class StudentImportService
      */
     public function confirm(string $tempPath, string $originalFilename, ?User $user = null): StudentImportBatch
     {
-        if (! Storage::disk('local')->exists($tempPath)) {
+        $institutionId = $this->context->idOrFail();
+        $normalizedPath = str_replace('\\', '/', $tempPath);
+
+        abort_unless(
+            dirname($normalizedPath) === $this->importDirectory($institutionId)
+            && preg_match('/^import_[a-f0-9-]{36}\.(?:xlsx?|csv)\z/', basename($normalizedPath)) === 1,
+            404
+        );
+
+        if (! Storage::disk('local')->exists($normalizedPath)) {
             throw new \RuntimeException('El archivo temporal de importación ha expirado o no existe.');
         }
 
-        $fullPath = Storage::disk('local')->path($tempPath);
-        $parsed = $this->parseFile($fullPath);
+        $fullPath = Storage::disk('local')->path($normalizedPath);
+        $parsed = $this->parseFile($fullPath, $institutionId);
 
-        $batch = StudentImportBatch::create([
+        $batch = new StudentImportBatch([
             'original_filename' => $originalFilename,
             'total_rows' => $parsed['total_rows'],
             'imported_rows' => 0,
@@ -77,6 +95,8 @@ class StudentImportService
             'errors_data' => $parsed['error_rows'],
             'started_at' => Carbon::now(),
         ]);
+        $batch->forceFill(['institution_id' => $institutionId]);
+        $batch->save();
 
         $importedCount = 0;
         $batchSize = 50;
@@ -127,7 +147,7 @@ class StudentImportService
         ]);
 
         // Clean up temp file
-        Storage::disk('local')->delete($tempPath);
+        Storage::disk('local')->delete($normalizedPath);
 
         return $batch;
     }
@@ -137,8 +157,9 @@ class StudentImportService
      *
      * @return array<string, mixed>
      */
-    protected function parseFile(string $fullPath): array
+    protected function parseFile(string $fullPath, ?int $institutionId = null): array
     {
+        $institutionId ??= $this->context->idOrFail();
         $reader = IOFactory::createReaderForFile($fullPath);
         $reader->setReadDataOnly(true);
         $spreadsheet = $reader->load($fullPath);
@@ -166,15 +187,19 @@ class StudentImportService
             return $cleaned;
         }, $rawRows[0]);
 
-        $levels = EducationalLevel::all();
-        $classrooms = Classroom::with(['educationalLevel', 'shift'])->get();
-        $schoolYears = SchoolYear::all();
-        $activeYear = SchoolYear::where('is_current', true)->first()
-            ?? SchoolYear::active()->first();
+        $owned = fn ($query) => $query->where('institution_id', $institutionId);
+        $levels = EducationalLevel::where('institution_id', $institutionId)->get();
+        $classrooms = Classroom::where('institution_id', $institutionId)
+            ->with(['educationalLevel' => $owned, 'shift' => $owned])
+            ->get();
+        $schoolYears = SchoolYear::where('institution_id', $institutionId)->get();
+        $activeYear = SchoolYear::where('institution_id', $institutionId)->where('is_current', true)->first()
+            ?? SchoolYear::where('institution_id', $institutionId)->active()->first();
 
         /** @var array<string, int> $occupiedSeatsMap */
         $occupiedSeatsMap = [];
         $enrollmentCounts = StudentEnrollment::query()
+            ->where('institution_id', $institutionId)
             ->where('status', EnrollmentStatus::Active->value)
             ->selectRaw('classroom_id, school_year_id, COUNT(*) as total')
             ->groupBy('classroom_id', 'school_year_id')
@@ -185,11 +210,28 @@ class StudentImportService
 
         $utf8Eq = static fn (?string $a, ?string $b): bool => mb_strtoupper(trim((string) $a), 'UTF-8') === mb_strtoupper(trim((string) $b), 'UTF-8');
 
-        $existingCodes = Student::withTrashed()->pluck('code')->all();
-        $existingCodesMap = array_fill_keys(array_map('strtoupper', $existingCodes), true);
+        $existingCodes = Student::withTrashed()
+            ->where('institution_id', $institutionId)
+            ->pluck('code')
+            ->all();
+        $existingCodesMap = array_fill_keys(
+            array_map(static fn (mixed $c): string => mb_strtoupper(trim((string) $c), 'UTF-8'), $existingCodes),
+            true
+        );
 
-        $existingDocs = Student::withTrashed()->whereNotNull('document_number')->pluck('document_number')->all();
-        $existingDocsMap = array_fill_keys($existingDocs, true);
+        $existingDocsMap = [];
+        $existingStudentsWithDocs = Student::query()
+            ->where('institution_id', $institutionId)
+            ->whereNotNull('document_number')
+            ->get(['document_type', 'document_number']);
+        foreach ($existingStudentsWithDocs as $existingStudent) {
+            $normalizedExistingDoc = mb_strtoupper(trim((string) $existingStudent->document_number), 'UTF-8');
+            if ($normalizedExistingDoc === '') {
+                continue;
+            }
+            $normalizedExistingType = mb_strtoupper(trim((string) ($existingStudent->document_type ?? '')), 'UTF-8');
+            $existingDocsMap["{$normalizedExistingType}:{$normalizedExistingDoc}"] = true;
+        }
 
         $fileCodesSeen = [];
         $fileDocsSeen = [];
@@ -234,7 +276,7 @@ class StudentImportService
             }
 
             // 2. Codigo
-            $code = ! empty($rowData['codigo']) ? strtoupper(trim($rowData['codigo'])) : null;
+            $code = ! empty($rowData['codigo']) ? mb_strtoupper(trim((string) $rowData['codigo']), 'UTF-8') : null;
             if ($code) {
                 if (isset($existingCodesMap[$code])) {
                     $rowErrors[] = "El código '{$code}' ya está registrado en el sistema.";
@@ -247,15 +289,19 @@ class StudentImportService
             }
 
             // 3. Documento
-            $doc = ! empty($rowData['numero_documento']) ? trim($rowData['numero_documento']) : null;
+            $docType = ! empty($rowData['tipo_documento'])
+                ? mb_strtoupper(trim((string) $rowData['tipo_documento']), 'UTF-8')
+                : 'DNI';
+            $doc = ! empty($rowData['numero_documento']) ? mb_strtoupper(trim((string) $rowData['numero_documento']), 'UTF-8') : null;
             if ($doc) {
-                if (isset($existingDocsMap[$doc])) {
+                $docKey = "{$docType}:{$doc}";
+                if (isset($existingDocsMap[$docKey]) || isset($existingDocsMap[":{$doc}"])) {
                     $rowErrors[] = "El número de documento '{$doc}' ya pertenece a otro alumno.";
                 }
-                if (isset($fileDocsSeen[$doc])) {
-                    $rowErrors[] = "El documento '{$doc}' está duplicado en el archivo (fila {$fileDocsSeen[$doc]}).";
+                if (isset($fileDocsSeen[$docKey])) {
+                    $rowErrors[] = "El documento '{$doc}' está duplicado en el archivo (fila {$fileDocsSeen[$docKey]}).";
                 } else {
-                    $fileDocsSeen[$doc] = $excelRowNum;
+                    $fileDocsSeen[$docKey] = $excelRowNum;
                 }
             }
 
@@ -352,7 +398,7 @@ class StudentImportService
                 'codigo' => $code,
                 'nombres' => $rowData['nombres'] ?? '',
                 'apellidos' => $rowData['apellidos'] ?? '',
-                'tipo_documento' => $rowData['tipo_documento'] ?? 'DNI',
+                'tipo_documento' => $docType,
                 'numero_documento' => $doc,
                 'fecha_nacimiento' => $birthDate,
                 'sexo' => ! empty($rowData['sexo']) ? strtoupper($rowData['sexo']) : null,

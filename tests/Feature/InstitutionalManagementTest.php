@@ -2051,7 +2051,7 @@ test('enforces classroom capacity and active state during direct student creatio
     DB::table('institution_user')
         ->where('user_id', $this->admin->id)
         ->where('institution_id', $this->institution->id)
-        ->update(['permissions' => json_encode(['students.create'])]);
+        ->update(['permissions' => json_encode(['students.create', 'students.import'])]);
     foreach ([$this->level, $this->shift, $year, $afternoonShift, $limitedRoom, $afternoonRoom, $inactiveRoom] as $fixture) {
         $fixture->forceFill(['institution_id' => $this->institution->id])->save();
     }

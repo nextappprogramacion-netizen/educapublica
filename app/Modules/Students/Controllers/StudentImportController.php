@@ -5,13 +5,14 @@ namespace App\Modules\Students\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Students\Exports\StudentImportErrorsExport;
 use App\Modules\Students\Exports\StudentTemplateExport;
-use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentImportBatch;
 use App\Modules\Students\Requests\ImportStudentsRequest;
 use App\Modules\Students\Services\StudentImportService;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -20,17 +21,35 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class StudentImportController extends Controller
 {
     public function __construct(
-        protected StudentImportService $importService
+        private TenantContext $context,
+        private TenantPermissions $permissions,
+        protected StudentImportService $importService,
     ) {}
+
+    private function authorizeImport(): void
+    {
+        $user = request()->user();
+        abort_unless($user && $this->permissions->allows($user, 'students.import'), 403);
+    }
 
     /**
      * Display the import wizard page with recent batches.
      */
-    public function index(): Response
+    public function index(Request $request): Response|RedirectResponse
     {
-        Gate::authorize('import', Student::class);
+        $this->authorizeImport();
+        $institutionId = $this->context->idOrFail();
 
-        $batches = StudentImportBatch::with('importedBy')
+        if ($request->routeIs('students.import.index')) {
+            return redirect()->route('institutional.students.import', $request->query());
+        }
+
+        $batches = StudentImportBatch::where('institution_id', $institutionId)
+            ->with([
+                'importedBy' => fn ($q) => $q->whereIn('users.id', function ($query) use ($institutionId) {
+                    $query->select('user_id')->from('institution_user')->where('institution_id', $institutionId);
+                }),
+            ])
             ->latest()
             ->take(10)
             ->get();
@@ -45,7 +64,8 @@ class StudentImportController extends Controller
      */
     public function template(): BinaryFileResponse
     {
-        Gate::authorize('import', Student::class);
+        $this->authorizeImport();
+        $this->context->idOrFail();
 
         return Excel::download(new StudentTemplateExport, 'plantilla_importacion_alumnos.xlsx');
     }
@@ -55,6 +75,9 @@ class StudentImportController extends Controller
      */
     public function preview(ImportStudentsRequest $request): JsonResponse
     {
+        $this->authorizeImport();
+        $this->context->idOrFail();
+
         $file = $request->file('file');
         $previewData = $this->importService->preview($file);
 
@@ -66,7 +89,8 @@ class StudentImportController extends Controller
      */
     public function confirm(Request $request): JsonResponse
     {
-        Gate::authorize('import', Student::class);
+        $this->authorizeImport();
+        $this->context->idOrFail();
 
         $request->validate([
             'temp_path' => ['required', 'string'],
@@ -90,7 +114,8 @@ class StudentImportController extends Controller
      */
     public function errors(StudentImportBatch $batch): BinaryFileResponse
     {
-        Gate::authorize('import', Student::class);
+        $this->authorizeImport();
+        abort_unless((int) $batch->institution_id === $this->context->idOrFail(), 404);
 
         $fileName = 'errores_lote_'.$batch->id.'_'.date('Ymd_His').'.xlsx';
 

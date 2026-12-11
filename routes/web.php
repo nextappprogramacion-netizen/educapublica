@@ -21,7 +21,6 @@ use App\Modules\QrIdentification\Controllers\StudentQrPrintController;
 use App\Modules\Students\Controllers\StudentController;
 use App\Modules\Students\Controllers\StudentEnrollmentController;
 use App\Modules\Students\Controllers\StudentImportController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -32,11 +31,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Compatibilidad de rutas anteriores /students/* -> redirige vistas a /institutional/students/*
     Route::prefix('students')->name('students.')->group(function () {
         Route::get('export', [StudentController::class, 'export'])->middleware(ResolveTenant::class)->name('export');
-        Route::get('import', fn (Request $request) => redirect()->route('institutional.students.import', $request->query()))->name('import.index');
-        Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
-        Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
-        Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
-        Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
+        Route::get('import', [StudentImportController::class, 'index'])->middleware(ResolveTenant::class)->name('import.index');
+        Route::get('import/template', [StudentImportController::class, 'template'])->middleware(ResolveTenant::class)->name('import.template');
+        Route::post('import/preview', [StudentImportController::class, 'preview'])->middleware(ResolveTenant::class)->name('import.preview');
+        Route::post('import/confirm', [StudentImportController::class, 'confirm'])->middleware(ResolveTenant::class)->name('import.confirm');
+        Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->middleware(ResolveTenant::class)->name('import.errors');
 
         Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
         Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');
@@ -223,11 +222,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->name('enrollments.store');
         Route::prefix('students')->name('students.')->group(function () {
             Route::get('export', [StudentController::class, 'export'])->middleware(ResolveTenant::class)->name('export');
-            Route::get('import', [StudentImportController::class, 'index'])->name('import');
-            Route::get('import/template', [StudentImportController::class, 'template'])->name('import.template');
-            Route::post('import/preview', [StudentImportController::class, 'preview'])->name('import.preview');
-            Route::post('import/confirm', [StudentImportController::class, 'confirm'])->name('import.confirm');
-            Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->name('import.errors');
+            Route::get('import', [StudentImportController::class, 'index'])->middleware(ResolveTenant::class)->name('import');
+            Route::get('import/template', [StudentImportController::class, 'template'])->middleware(ResolveTenant::class)->name('import.template');
+            Route::post('import/preview', [StudentImportController::class, 'preview'])->middleware(ResolveTenant::class)->name('import.preview');
+            Route::post('import/confirm', [StudentImportController::class, 'confirm'])->middleware(ResolveTenant::class)->name('import.confirm');
+            Route::get('import/{batch}/errors', [StudentImportController::class, 'errors'])->middleware(ResolveTenant::class)->name('import.errors');
 
             Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
             Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');

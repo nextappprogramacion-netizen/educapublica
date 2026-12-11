@@ -2,14 +2,22 @@
 
 namespace App\Modules\Students\Requests;
 
-use App\Modules\Students\Models\Student;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ImportStudentsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('import', Student::class) ?? false;
+        $user = $this->user();
+        if (! $user || ! app(TenantPermissions::class)->allows($user, 'students.import')) {
+            return false;
+        }
+
+        app(TenantContext::class)->idOrFail();
+
+        return true;
     }
 
     public function rules(): array
