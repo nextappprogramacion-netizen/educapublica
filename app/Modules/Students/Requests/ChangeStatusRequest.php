@@ -2,15 +2,24 @@
 
 namespace App\Modules\Students\Requests;
 
+use App\Modules\Students\Models\Student;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ChangeStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $student = $this->route('student');
+        $user = $this->user();
+        if (! $user || ! app(TenantPermissions::class)->allows($user, 'students.change_status')) {
+            return false;
+        }
 
-        return $this->user()?->can('changeStatus', $student) ?? false;
+        $student = $this->route('student');
+        abort_unless($student instanceof Student && (int) $student->institution_id === app(TenantContext::class)->idOrFail(), 404);
+
+        return true;
     }
 
     protected function prepareForValidation(): void

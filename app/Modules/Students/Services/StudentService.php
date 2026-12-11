@@ -28,11 +28,13 @@ class StudentService
      */
     public function generateNextCode(?int $year = null, ?int $institutionId = null): string
     {
+        $institutionId ??= app(TenantContext::class)->id();
         $year = $year ?? (int) date('Y');
         $prefix = "ALU-{$year}-";
 
         return DB::transaction(function () use ($prefix, $institutionId) {
-            $students = Student::withTrashed()->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
+            $students = Student::withTrashed()
+                ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
             $latestStudent = (clone $students)
                 ->where('code', 'LIKE', "{$prefix}%")
                 ->orderByRaw('LENGTH(code) DESC')
@@ -185,9 +187,12 @@ class StudentService
     {
         $extension = $file->getClientOriginalExtension() ?: 'jpg';
         $filename = Str::uuid()->toString().'.'.$extension;
-        $path = $file->storeAs('students', $filename, 'public');
+        $institutionId = app(TenantContext::class)->id();
+        $directory = $institutionId !== null
+            ? "institutions/{$institutionId}/students"
+            : 'students';
 
-        return $path;
+        return $file->storeAs($directory, $filename, 'public');
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentStatusLog;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +23,8 @@ class ChangeStudentStatus
         $statusEnum = is_string($newStatus) ? StudentStatus::from($newStatus) : $newStatus;
 
         return DB::transaction(function () use ($student, $statusEnum, $reason, $user) {
+            $institutionId = app(TenantContext::class)->idOrFail();
+            abort_unless((int) $student->institution_id === $institutionId, 404);
             $previousStatus = $student->status instanceof StudentStatus ? $student->status->value : (string) $student->status;
             $cleanReason = trim($reason);
 
@@ -37,7 +40,7 @@ class ChangeStudentStatus
             if ($statusEnum === StudentStatus::Withdrawn) {
                 $todayLima = Carbon::now('America/Lima')->toDateString();
 
-                StudentEnrollment::where('student_id', $student->id)
+                StudentEnrollment::where('institution_id', $institutionId)->where('student_id', $student->id)
                     ->where('status', EnrollmentStatus::Active)
                     ->update([
                         'status' => EnrollmentStatus::Withdrawn,
@@ -45,6 +48,10 @@ class ChangeStudentStatus
                     ]);
 
                 $student->qrCodes()
+                    ->where(function ($query) use ($institutionId) {
+                        $query->where('institution_id', $institutionId)
+                            ->orWhereNull('institution_id');
+                    })
                     ->where('status', QrCodeStatus::ACTIVE->value)
                     ->update([
                         'status' => QrCodeStatus::REVOKED->value,
@@ -54,13 +61,15 @@ class ChangeStudentStatus
                     ]);
             }
 
-            StudentStatusLog::create([
+            $log = new StudentStatusLog([
                 'student_id' => $student->id,
                 'previous_status' => $previousStatus,
                 'new_status' => $statusEnum->value,
                 'reason' => $cleanReason,
                 'changed_by' => $user?->id,
             ]);
+            $log->forceFill(['institution_id' => $institutionId]);
+            $log->save();
 
             return $student;
         });

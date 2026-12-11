@@ -6,6 +6,7 @@ use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Services\StudentService;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -25,14 +26,16 @@ class CreateStudent
     public function execute(array $data, ?UploadedFile $photo = null): Student
     {
         return DB::transaction(function () use ($data, $photo) {
-            $code = ! empty($data['code']) ? trim($data['code']) : $this->studentService->generateNextCode();
+            $context = app(TenantContext::class);
+            $institutionId = $context->has() ? $context->idOrFail() : null;
+            $code = ! empty($data['code']) ? trim($data['code']) : $this->studentService->generateNextCode(institutionId: $institutionId);
 
             $photoPath = null;
             if ($photo) {
                 $photoPath = $this->studentService->storePhoto($photo);
             }
 
-            $student = Student::create([
+            $student = new Student([
                 'code' => $code,
                 'document_type' => $data['document_type'] ?? null,
                 'document_number' => $data['document_number'] ?? null,
@@ -51,6 +54,10 @@ class CreateStudent
                 'guardian_document_number' => ! empty($data['guardian_document_number']) ? trim($data['guardian_document_number']) : null,
                 'guardian_email' => ! empty($data['guardian_email']) ? trim($data['guardian_email']) : null,
             ]);
+            if ($institutionId !== null) {
+                $student->forceFill(['institution_id' => $institutionId]);
+            }
+            $student->save();
 
             // Optional initial enrollment enforcing classroom active state, capacity, and open school year
             $classroomId = ! empty($data['classroom_id']) ? (int) $data['classroom_id'] : null;
@@ -58,8 +65,10 @@ class CreateStudent
 
             if ($classroomId) {
                 if (! $schoolYearId) {
-                    $schoolYearId = SchoolYear::where('is_current', true)->value('id')
-                        ?? SchoolYear::active()->value('id');
+                    $schoolYearQuery = SchoolYear::query()
+                        ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
+                    $schoolYearId = (clone $schoolYearQuery)->where('is_current', true)->value('id')
+                        ?? (clone $schoolYearQuery)->active()->value('id');
                 }
 
                 if ($schoolYearId) {

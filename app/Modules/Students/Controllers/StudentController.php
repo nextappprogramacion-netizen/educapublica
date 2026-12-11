@@ -99,8 +99,16 @@ class StudentController extends Controller
     /**
      * Store a newly created student.
      */
-    public function store(StoreStudentRequest $request, CreateStudent $createStudent): RedirectResponse
-    {
+    public function store(
+        StoreStudentRequest $request,
+        CreateStudent $createStudent,
+        TenantContext $context,
+        TenantPermissions $permissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $permissions->allows($user, 'students.create'), 403);
+        $context->idOrFail();
+
         $photo = $request->file('photo');
         $student = $createStudent->execute($request->validated(), $photo);
 
@@ -163,8 +171,17 @@ class StudentController extends Controller
     /**
      * Update the specified student.
      */
-    public function update(UpdateStudentRequest $request, Student $student, UpdateStudent $updateStudent): RedirectResponse
-    {
+    public function update(
+        UpdateStudentRequest $request,
+        Student $student,
+        UpdateStudent $updateStudent,
+        TenantContext $context,
+        TenantPermissions $permissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $permissions->allows($user, 'students.update'), 403);
+        abort_unless((int) $student->institution_id === $context->idOrFail(), 404);
+
         $photo = $request->file('photo');
         $updateStudent->execute($student, $request->validated(), $photo);
 
@@ -175,12 +192,20 @@ class StudentController extends Controller
     /**
      * Change student status (ACTIVE, INACTIVE, WITHDRAWN).
      */
-    public function changeStatus(ChangeStatusRequest $request, Student $student, ChangeStudentStatus $changeStudentStatus): RedirectResponse
-    {
-        $status = $request->input('status');
-        $reason = $request->input('reason');
+    public function changeStatus(
+        ChangeStatusRequest $request,
+        Student $student,
+        ChangeStudentStatus $changeStudentStatus,
+        TenantContext $context,
+        TenantPermissions $permissions,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $permissions->allows($user, 'students.change_status'), 403);
+        abort_unless((int) $student->institution_id === $context->idOrFail(), 404);
 
-        $changeStudentStatus->execute($student, $status, $reason, $request->user());
+        $validated = $request->validated();
+
+        $changeStudentStatus->execute($student, $validated['status'], $validated['reason'], $user);
 
         return back()->with('success', "Estado del alumno actualizado a {$student->status->label()}.");
     }

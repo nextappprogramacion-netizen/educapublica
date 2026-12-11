@@ -1754,6 +1754,15 @@ test('blocks student enrollments in closed/archived years, feeds Institution int
         'status' => StudentStatus::Active,
     ]);
 
+    grantMembership($this->admin, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $this->admin->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['students.update'])]);
+    foreach ([$this->level, $closedYear, $classroom, $student] as $fixture) {
+        $fixture->forceFill(['institution_id' => $this->institution->id])->save();
+    }
+
     // Cannot enroll student into a CLOSED school year
     $this->actingAs($this->admin)
         ->post(route('students.enrollments.store', $student), [
@@ -2037,6 +2046,15 @@ test('enforces classroom capacity and active state during direct student creatio
         'capacity' => 30,
         'is_active' => false,
     ]);
+
+    grantMembership($this->admin, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $this->admin->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['students.create'])]);
+    foreach ([$this->level, $this->shift, $year, $afternoonShift, $limitedRoom, $afternoonRoom, $inactiveRoom] as $fixture) {
+        $fixture->forceFill(['institution_id' => $this->institution->id])->save();
+    }
 
     // 1. Direct student creation into inactive classroom fails atomically (no orphan student created)
     $this->actingAs($this->admin)

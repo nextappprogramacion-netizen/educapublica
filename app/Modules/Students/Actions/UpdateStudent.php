@@ -4,6 +4,7 @@ namespace App\Modules\Students\Actions;
 
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Services\StudentService;
+use App\Support\Tenancy\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class UpdateStudent
     public function execute(Student $student, array $data, ?UploadedFile $photo = null): Student
     {
         return DB::transaction(function () use ($student, $data, $photo) {
+            $institutionId = app(TenantContext::class)->idOrFail();
+            abort_unless((int) $student->institution_id === $institutionId, 404);
             $photoPath = $student->photo_path;
 
             if ($photo) {

@@ -27,6 +27,7 @@ use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -777,6 +778,17 @@ test('enforces cross-module domain invariants across withdrawal, enrollment gate
         ->assertSessionHasErrors(['start_date']);
 
     // 4. Changing student status to WITHDRAWN closes active enrollment (freeing capacity) and revokes active QR
+    grantMembership($this->admin, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $this->admin->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['students.change_status'])]);
+    $this->year->forceFill(['institution_id' => $this->institution->id])->save();
+    $this->studentTardy->forceFill(['institution_id' => $this->institution->id])->save();
+    StudentEnrollment::where('student_id', $this->studentTardy->id)
+        ->where('school_year_id', $this->year->id)
+        ->update(['institution_id' => $this->institution->id]);
+
     $this->actingAs($this->admin)
         ->patch(route('students.status.update', $this->studentTardy), [
             'status' => 'WITHDRAWN',

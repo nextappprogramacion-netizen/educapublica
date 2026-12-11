@@ -2,6 +2,9 @@
 
 namespace App\Modules\Students\Requests;
 
+use App\Modules\Students\Models\Student;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,9 +12,15 @@ class UpdateStudentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $student = $this->route('student');
+        $user = $this->user();
+        if (! $user || ! app(TenantPermissions::class)->allows($user, 'students.update')) {
+            return false;
+        }
 
-        return $this->user()?->can('update', $student) ?? false;
+        $student = $this->route('student');
+        abort_unless($student instanceof Student && (int) $student->institution_id === app(TenantContext::class)->idOrFail(), 404);
+
+        return true;
     }
 
     protected function prepareForValidation(): void
@@ -56,21 +65,28 @@ class UpdateStudentRequest extends FormRequest
 
     public function rules(): array
     {
-        $studentId = $this->route('student')?->id ?? $this->route('student');
+        $institutionId = app(TenantContext::class)->idOrFail();
+        $student = $this->route('student');
+        $studentId = $student instanceof Student ? $student->id : $student;
+        $documentType = $this->filled('document_type') ? (string) $this->input('document_type') : null;
 
         return [
             'code' => [
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('students', 'code')->ignore($studentId)->whereNull('deleted_at'),
+                Rule::unique('students', 'code')->where('institution_id', $institutionId)->ignore($studentId)->whereNull('deleted_at'),
             ],
             'document_type' => ['nullable', 'string', 'max:20'],
             'document_number' => [
                 'nullable',
                 'string',
                 'max:20',
-                Rule::unique('students', 'document_number')->ignore($studentId)->whereNull('deleted_at'),
+                Rule::unique('students', 'document_number')
+                    ->where('institution_id', $institutionId)
+                    ->where('document_type', $documentType)
+                    ->ignore($studentId)
+                    ->whereNull('deleted_at'),
             ],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:150'],

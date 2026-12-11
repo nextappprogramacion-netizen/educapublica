@@ -2,7 +2,8 @@
 
 namespace App\Modules\Students\Requests;
 
-use App\Modules\Students\Models\Student;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +11,14 @@ class StoreStudentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('create', Student::class) ?? false;
+        $user = $this->user();
+        if (! $user || ! app(TenantPermissions::class)->allows($user, 'students.create')) {
+            return false;
+        }
+
+        app(TenantContext::class)->idOrFail();
+
+        return true;
     }
 
     protected function prepareForValidation(): void
@@ -55,19 +63,25 @@ class StoreStudentRequest extends FormRequest
 
     public function rules(): array
     {
+        $institutionId = app(TenantContext::class)->idOrFail();
+        $documentType = $this->filled('document_type') ? (string) $this->input('document_type') : null;
+
         return [
             'code' => [
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('students', 'code')->whereNull('deleted_at'),
+                Rule::unique('students', 'code')->where('institution_id', $institutionId)->whereNull('deleted_at'),
             ],
             'document_type' => ['nullable', 'string', 'max:20'],
             'document_number' => [
                 'nullable',
                 'string',
                 'max:20',
-                Rule::unique('students', 'document_number')->whereNull('deleted_at'),
+                Rule::unique('students', 'document_number')
+                    ->where('institution_id', $institutionId)
+                    ->where('document_type', $documentType)
+                    ->whereNull('deleted_at'),
             ],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:150'],
@@ -77,8 +91,8 @@ class StoreStudentRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
             'photo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
-            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
-            'school_year_id' => ['nullable', 'integer', 'exists:school_years,id'],
+            'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('institution_id', $institutionId)],
+            'school_year_id' => ['nullable', 'integer', Rule::exists('school_years', 'id')->where('institution_id', $institutionId)],
             'enrolled_at' => ['nullable', 'date'],
             'guardian_name' => ['nullable', 'string', 'max:150'],
             'guardian_relationship' => ['nullable', 'string', 'max:50'],

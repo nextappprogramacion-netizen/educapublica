@@ -40,14 +40,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
         Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');
-        Route::post('', [StudentController::class, 'store'])->name('store');
+        Route::post('', [StudentController::class, 'store'])->middleware(ResolveTenant::class)->name('store');
         Route::get('{student}', [StudentController::class, 'show'])->middleware(ResolveTenant::class)->name('show');
         Route::get('{student}/edit', [StudentController::class, 'edit'])->middleware(ResolveTenant::class)->name('edit');
-        Route::put('{student}', [StudentController::class, 'update'])->name('update');
-        Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
+        Route::put('{student}', [StudentController::class, 'update'])->middleware(ResolveTenant::class)->name('update');
+        Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->middleware(ResolveTenant::class)->name('status.update');
 
         // Enrollments
-        Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->name('enrollments.store');
+        Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->middleware(ResolveTenant::class)->name('enrollments.store');
     });
 
     // Módulo de Identificación QR
@@ -231,12 +231,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('', [StudentController::class, 'index'])->middleware(ResolveTenant::class)->name('index');
             Route::get('create', [StudentController::class, 'create'])->middleware(ResolveTenant::class)->name('create');
-            Route::post('', [StudentController::class, 'store'])->name('store');
+            Route::post('', [StudentController::class, 'store'])->middleware(ResolveTenant::class)->name('store');
             Route::get('{student}', [StudentController::class, 'show'])->middleware(ResolveTenant::class)->name('show');
             Route::get('{student}/edit', [StudentController::class, 'edit'])->middleware(ResolveTenant::class)->name('edit');
-            Route::put('{student}', [StudentController::class, 'update'])->name('update');
-            Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->name('status.update');
-            Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->name('enrollments.store');
+            Route::put('{student}', [StudentController::class, 'update'])->middleware(ResolveTenant::class)->name('update');
+            Route::patch('{student}/status', [StudentController::class, 'changeStatus'])->middleware(ResolveTenant::class)->name('status.update');
+            Route::post('{student}/enrollments', [StudentEnrollmentController::class, 'store'])->middleware(ResolveTenant::class)->name('enrollments.store');
         });
         Route::get('teachers', [TeacherController::class, 'index'])->middleware(ResolveTenant::class)->name('teachers.index');
         Route::get('teachers/import', [TeacherImportController::class, 'index'])->middleware(ResolveTenant::class)->name('teachers.import');

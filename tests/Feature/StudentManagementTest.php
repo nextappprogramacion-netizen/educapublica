@@ -12,33 +12,44 @@ use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
 use App\Modules\Students\Models\StudentStatusLog;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    $this->institution = Institution::firstOrCreate(
+        ['name' => 'I.E. Gestión Estudiantil'],
+        ['address' => 'Av. Principal 100', 'country' => 'Perú', 'is_active' => true]
+    );
+
     $this->admin = User::factory()->create([
         'role' => 'admin',
         'permissions' => ['*'],
     ]);
+    grantMembership($this->admin, $this->institution);
 
     $this->level = EducationalLevel::firstOrCreate(
-        ['code' => 'PRI'],
+        ['institution_id' => $this->institution->id, 'code' => 'PRI'],
         ['name' => 'Primaria', 'is_active' => true]
     );
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->year = SchoolYear::firstOrCreate(
-        ['name' => '2026'],
+        ['institution_id' => $this->institution->id, 'name' => '2026'],
         ['starts_at' => '2026-03-01', 'ends_at' => '2026-12-20', 'is_active' => true]
     );
+    $this->year->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->classroom = Classroom::firstOrCreate(
         [
+            'institution_id' => $this->institution->id,
             'educational_level_id' => $this->level->id,
             'grade' => '1.º grado',
             'section' => 'A',
         ],
         ['is_active' => true]
     );
+    $this->classroom->forceFill(['institution_id' => $this->institution->id])->save();
 });
 
 test('can create a student with auto-generated code and initial enrollment', function () {
@@ -136,12 +147,13 @@ test('student and guardian email are stored and saved in lowercase', function ()
 test('prevents duplicate student code', function () {
     $this->actingAs($this->admin);
 
-    Student::create([
+    $existing = Student::create([
         'code' => 'ALU-UNIQUE-01',
         'first_name' => 'Ana',
         'last_name' => 'García',
         'status' => StudentStatus::Active,
     ]);
+    $existing->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->post(route('students.store'), [
         'code' => 'ALU-UNIQUE-01',
@@ -155,7 +167,7 @@ test('prevents duplicate student code', function () {
 test('prevents duplicate document number', function () {
     $this->actingAs($this->admin);
 
-    Student::create([
+    $existing = Student::create([
         'code' => 'ALU-DOC-01',
         'document_type' => 'DNI',
         'document_number' => '44556677',
@@ -163,6 +175,7 @@ test('prevents duplicate document number', function () {
         'last_name' => 'López',
         'status' => StudentStatus::Active,
     ]);
+    $existing->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->post(route('students.store'), [
         'document_type' => 'DNI',
@@ -219,6 +232,7 @@ test('can update student information and change photo', function () {
         'phone' => '123456789',
         'status' => StudentStatus::Active,
     ]);
+    $student->forceFill(['institution_id' => $this->institution->id])->save();
 
     $newPhoto = UploadedFile::fake()->image('new.png');
 
@@ -250,6 +264,7 @@ test('can change student status and creates auditable log', function () {
         'last_name' => 'Tatis',
         'status' => StudentStatus::Active,
     ]);
+    $student->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response = $this->patch(route('students.status.update', $student), [
         'status' => 'INACTIVE',
@@ -298,6 +313,7 @@ test('enforces authorization on student enrollment endpoint for unauthorized, pe
         'last_name' => 'Rojas',
         'status' => StudentStatus::Active,
     ]);
+    $student->forceFill(['institution_id' => $this->institution->id])->save();
 
     $payload = [
         'classroom_id' => $this->classroom->id,
@@ -309,6 +325,7 @@ test('enforces authorization on student enrollment endpoint for unauthorized, pe
         'role' => 'viewer',
         'permissions' => ['students.view'],
     ]);
+    grantMembership($viewerUser, $this->institution, 'assistant');
 
     $this->actingAs($viewerUser)
         ->post(route('students.enrollments.store', $student), $payload)
@@ -318,6 +335,16 @@ test('enforces authorization on student enrollment endpoint for unauthorized, pe
     $pendingUser = User::factory()->create([
         'role' => 'pending',
         'permissions' => ['*'],
+    ]);
+    DB::table('institution_user')->insert([
+        'institution_id' => $this->institution->id,
+        'user_id' => $pendingUser->id,
+        'role' => 'pending',
+        'permissions' => json_encode(['*', 'students.update']),
+        'is_active' => true,
+        'is_default' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
     ]);
 
     $this->actingAs($pendingUser)
@@ -331,6 +358,11 @@ test('enforces authorization on student enrollment endpoint for unauthorized, pe
         'role' => 'operator',
         'permissions' => ['students.update'],
     ]);
+    grantMembership($authorizedOperator, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('institution_id', $this->institution->id)
+        ->where('user_id', $authorizedOperator->id)
+        ->update(['permissions' => json_encode(['students.update'])]);
 
     $this->actingAs($authorizedOperator)
         ->post(route('students.enrollments.store', $student), $payload)
@@ -350,6 +382,7 @@ test('enforces authorization on student enrollment endpoint for unauthorized, pe
         'section' => 'B',
         'is_active' => true,
     ]);
+    $secondClassroom->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->admin)
         ->post(route('students.enrollments.store', $student), [
@@ -377,6 +410,7 @@ test('enforces classroom capacity when assigning classroom to student', function
         'last_name' => 'Alumno',
         'status' => StudentStatus::Active,
     ]);
+    $student1->forceFill(['institution_id' => $this->institution->id])->save();
 
     // First student enrollment succeeds
     $response1 = $this->post(route('students.enrollments.store', $student1), [
@@ -392,6 +426,7 @@ test('enforces classroom capacity when assigning classroom to student', function
         'last_name' => 'Alumno',
         'status' => StudentStatus::Active,
     ]);
+    $student2->forceFill(['institution_id' => $this->institution->id])->save();
 
     $response2 = $this->post(route('students.enrollments.store', $student2), [
         'classroom_id' => $this->classroom->id,
@@ -426,6 +461,9 @@ test('loads classroom shift and filters students by school_shift_id', function (
         'section' => 'C',
         'is_active' => true,
     ]);
+    foreach ([$morningShift, $afternoonShift, $afternoonClassroom] as $model) {
+        $model->forceFill(['institution_id' => $school->id])->save();
+    }
 
     $this->post(route('students.store'), [
         'first_name' => 'Valeria',
@@ -441,11 +479,8 @@ test('loads classroom shift and filters students by school_shift_id', function (
         'school_year_id' => $this->year->id,
     ])->assertSessionHasNoErrors();
 
-    foreach ([$morningShift, $afternoonShift, $afternoonClassroom] as $model) {
-        $model->forceFill(['institution_id' => $school->id])->save();
-    }
-    Student::whereIn('first_name', ['VALERIA', 'JOAQUÍN'])->update(['institution_id' => $school->id]);
-    StudentEnrollment::whereIn('classroom_id', [$this->classroom->id, $afternoonClassroom->id])->update(['institution_id' => $school->id]);
+    expect(Student::whereIn('first_name', ['VALERIA', 'JOAQUÍN'])->where('institution_id', $school->id)->count())->toBe(2)
+        ->and(StudentEnrollment::whereIn('classroom_id', [$this->classroom->id, $afternoonClassroom->id])->where('institution_id', $school->id)->count())->toBe(2);
 
     $this->get(route('institutional.students.index', ['school_shift_id' => $morningShift->id]))
         ->assertOk()
@@ -478,7 +513,7 @@ test('supports full student CRUD and enrollment on primary institutional routes 
 
     $student = Student::where('document_number', '70112233')->firstOrFail();
 
-    $student->forceFill(['institution_id' => $school->id])->save();
+    expect((int) $student->institution_id)->toBe($school->id);
     $this->get(route('institutional.students.show', $student))->assertOk();
     $this->get(route('students.show', $student))->assertRedirect(route('institutional.students.show', $student));
 
@@ -497,7 +532,8 @@ test('supports full student CRUD and enrollment on primary institutional routes 
         'reason' => 'SOLICITUD DE LICENCIA',
     ])->assertSessionHas('success');
 
-    expect($student->fresh()->status)->toBe(StudentStatus::Inactive);
+    expect($student->fresh()->status)->toBe(StudentStatus::Inactive)
+        ->and((int) StudentStatusLog::where('student_id', $student->id)->latest('id')->value('institution_id'))->toBe($school->id);
 
     $this->post(route('institutional.students.enrollments.store', $student), [
         'classroom_id' => $this->classroom->id,
@@ -506,5 +542,6 @@ test('supports full student CRUD and enrollment on primary institutional routes 
 
     expect(StudentEnrollment::where('student_id', $student->id)
         ->where('classroom_id', $this->classroom->id)
+        ->where('institution_id', $school->id)
         ->exists())->toBeTrue();
 });
