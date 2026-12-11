@@ -4,31 +4,47 @@ use App\Models\User;
 use App\Modules\InstitutionalManagement\Enums\SchoolYearStatus;
 use App\Modules\InstitutionalManagement\Models\Classroom;
 use App\Modules\InstitutionalManagement\Models\EducationalLevel;
+use App\Modules\InstitutionalManagement\Models\Institution;
 use App\Modules\InstitutionalManagement\Models\SchoolShift;
 use App\Modules\InstitutionalManagement\Models\SchoolYear;
 use App\Modules\Students\Enums\EnrollmentStatus;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
 use App\Modules\Students\Models\StudentEnrollment;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
+    $this->institution = Institution::create([
+        'name' => 'I.E. Matrículas Prueba',
+        'address' => 'Av. Principal 100',
+        'country' => 'Perú',
+        'is_active' => true,
+    ]);
+
     $this->admin = User::factory()->create([
         'role' => 'admin',
         'permissions' => ['*'],
     ]);
+    grantMembership($this->admin, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $this->admin->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['institutional.enrollments.create'])]);
 
     $this->level = EducationalLevel::firstOrCreate(
-        ['code' => 'SEC-ENR'],
+        ['institution_id' => $this->institution->id, 'code' => 'SEC-ENR'],
         ['name' => 'Secundaria', 'is_active' => true]
     );
+    $this->level->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->shift = SchoolShift::firstOrCreate(
-        ['code' => 'MAN-ENR'],
+        ['institution_id' => $this->institution->id, 'code' => 'MAN-ENR'],
         ['name' => 'Mañana', 'start_time' => '07:30:00', 'end_time' => '13:30:00', 'is_active' => true]
     );
+    $this->shift->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->year = SchoolYear::firstOrCreate(
-        ['name' => '2026'],
+        ['institution_id' => $this->institution->id, 'name' => '2026'],
         [
             'starts_at' => '2026-03-01',
             'ends_at' => '2026-12-20',
@@ -37,6 +53,7 @@ beforeEach(function () {
             'is_active' => true,
         ]
     );
+    $this->year->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->classroom = Classroom::create([
         'educational_level_id' => $this->level->id,
@@ -46,6 +63,7 @@ beforeEach(function () {
         'capacity' => 2,
         'is_active' => true,
     ]);
+    $this->classroom->forceFill(['institution_id' => $this->institution->id])->save();
 });
 
 test('can view the institutional enrollment create page with live data', function () {
@@ -68,6 +86,11 @@ test('unauthorized user cannot view or submit enrollment create', function () {
         'role' => 'viewer',
         'permissions' => ['institution.view'],
     ]);
+    grantMembership($viewer, $this->institution, 'assistant');
+    DB::table('institution_user')
+        ->where('user_id', $viewer->id)
+        ->where('institution_id', $this->institution->id)
+        ->update(['permissions' => json_encode(['institutional.enrollments.view'])]);
 
     $this->actingAs($viewer)
         ->get(route('institutional.enrollments.create'))
@@ -129,6 +152,7 @@ test('can enroll an existing student for continuity and update guardian contact'
         'last_name' => 'Quispe Mamani',
         'status' => StudentStatus::Active,
     ]);
+    $existing->forceFill(['institution_id' => $this->institution->id])->save();
 
     $this->actingAs($this->admin)
         ->post(route('institutional.enrollments.store'), [

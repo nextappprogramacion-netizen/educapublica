@@ -217,9 +217,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('calendar.events.destroy');
 
         // Matrículas, Estudiantes y Docentes
-        Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->name('enrollments.index');
-        Route::get('enrollments/create', [AcademicStructureController::class, 'createEnrollment'])->name('enrollments.create');
-        Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->name('enrollments.store');
+        Route::get('enrollments', [AcademicStructureController::class, 'enrollments'])->middleware(ResolveTenant::class)->name('enrollments.index');
+        Route::get('enrollments/create', [AcademicStructureController::class, 'createEnrollment'])->middleware(ResolveTenant::class)->name('enrollments.create');
+        Route::post('enrollments', [AcademicStructureController::class, 'storeEnrollment'])->middleware(ResolveTenant::class)->name('enrollments.store');
         Route::prefix('students')->name('students.')->group(function () {
             Route::get('export', [StudentController::class, 'export'])->middleware(ResolveTenant::class)->name('export');
             Route::get('import', [StudentImportController::class, 'index'])->middleware(ResolveTenant::class)->name('import');
